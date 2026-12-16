@@ -32,7 +32,7 @@
   function paintPanel(keep) {
     var s = A.status;
     if (s === 'in') {
-      panel.innerHTML = '<div class="bb-who"><span class="bb-token in" aria-hidden="true"><span class="bb-face">' + esc(first(A.name)) + '</span></span><div><b>' + esc(A.name) + '</b><small>bbarcade 账号</small></div></div>' +
+      panel.innerHTML = '<div class="bb-who"><span class="bb-token in" aria-hidden="true"><span class="bb-face">' + esc(first(A.name)) + '</span></span><div><b>' + esc(A.name) + '</b><small>Big Brain Arcade 账号</small></div></div>' +
         '<button type="button" class="btn quiet small" data-bb="out">退出</button>';
       return;
     }

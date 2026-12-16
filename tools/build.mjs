@@ -68,10 +68,8 @@ const PATCHES = {
     { name: '加载登录界面', done: 'account-ui.js', find: '<script src="ui.js"></script>\n', to: '<script src="ui.js"></script>\n<script src="account-ui.js"></script>\n' },
   ],
   /* ---------- 首页 ---------- */
-  'hub.js': [
-    { name: '《长明》的入口改成本站的 /changming/', done: "href: 'changming/'", find: new RegExp("href: '" + GAME_URL.source + "',"), to: "href: 'changming/'," },
-    { name: '开始游戏在当前窗口打开', done: 'href="${esc(g.href)}" aria-describedby=', find: '" target="_blank" rel="noopener" aria-describedby=', to: '" aria-describedby=' },
-  ],
+  /* hub.js 不用改：12-16 起首页自己认域名，放在 bbarcade.fun（或 github.io）下时，
+     「开始」按钮直接在当前页面打开旁边的 changming/；只有没开脚本时的那个链接要改（下面 index.html 第一条）。 */
   'index.html': [
     { name: '没开脚本时的入口也改成 /changming/', done: 'href="changming/"', find: new RegExp('href="' + GAME_URL.source + '" target="_blank" rel="noopener"'), to: 'href="changming/"' },
     { name: '加载账号按钮的样式', done: 'bb/bb-account.css', find: '<link rel="stylesheet" href="style.css">\n', to: '<link rel="stylesheet" href="style.css">\n<link rel="stylesheet" href="bb/bb-account.css">\n' },

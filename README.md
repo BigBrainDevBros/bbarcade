@@ -1,55 +1,76 @@
-# bbarcade
+# bbarcade 后台和网站文件
 
-小游戏厅 **bbarcade** 的网站和后台文件。网站在 <https://bbarcade.fun>。
+2026-12-16 做的。bbarcade 的账号、《长明》的云存档、英雄榜和对台戏，后台都在 Supabase 的 **faceoff** 项目里。
 
-- 首页在 `/`，每个游戏在自己的路径下：`/changming/`（《长明》）、`/faceoff/`（FaceOff，现在先转到它原来的地址）。
-- 账号和 FaceOff 是同一个：同一个后台（Supabase）、同一套用户名规则。在首页登录一次，进每个游戏都认得。
+## 一句话说明
 
-## 这个仓库里有什么
+- **账号**：bbarcade 账号就是 FaceOff 账号，同一个 Supabase 项目、同一套用户名规则。FaceOff 的老玩家用原来的用户名和密码直接登录；在 bbarcade 新注册的号也能登录 FaceOff。
+- **Supabase 里只加了两张新表**：`cm_saves`（《长明》存档，只有本人读写）和 `cm_board`（英雄榜，谁都能读，只能写自己那一行）。FaceOff 原有的 8 张表、9 个账号和它们的数据都没动。
+- **网址**：首页 `bbarcade.fun/`，游戏在 `/changming/`、`/faceoff/`。同一个域名下登录一次，首页和每个游戏都认得。
 
-| 分支 | 内容 |
-| --- | --- |
-| `gh-pages` | 网站本身，GitHub Pages 从这里发布。**不要手改**，它是拼出来的。 |
-| `main` | 后台脚本和拼网站用的文件（下面这些）。 |
+## 文件
 
 | 文件 | 用处 |
 | --- | --- |
-| `supabase/schema.sql` | 《长明》的存档表和英雄榜表，已经在后台执行过。文件开头写了怎么撤销。 |
-| `site-kit/vendor/supabase.js` | Supabase 官方的浏览器库，放在自己站上，不依赖外部 CDN。 |
+| `supabase/schema.sql` | 建两张新表的脚本，已经在 faceoff 项目里执行过（迁移名 `bbarcade_changming_tables`）。文件开头写了怎么撤销。 |
+| `site-kit/vendor/supabase.js` | Supabase 官方的浏览器库（2.120.1），放在自己站上，不依赖外部 CDN。 |
 | `site-kit/bb-config.js` | 后台地址和公开钥匙（这把钥匙本来就是公开的，权限靠数据库规则管）。 |
 | `site-kit/bb-auth.js` | 账号：登录、注册、退出。首页和每个游戏共用。 |
-| `site-kit/hub/` | 首页右上角的账号按钮（一枚游戏币）和登录面板。 |
-| `site-kit/changming/` | 《长明》的云存档、英雄榜、对台戏房间和登录界面。 |
+| `site-kit/hub/bb-account.js`、`bb-account.css` | 首页右上角的账号按钮（一枚游戏币）和登录面板。 |
+| `site-kit/changming/cloud-bb.js` | 《长明》的云：存档、榜、对台戏房间，接到 Supabase。 |
+| `site-kit/changming/net-bb.js` | 登录状态变了重新取存档；游客进度并进账号；退出时先存再清。 |
+| `site-kit/changming/account-ui.js` | 《长明》戏牌里的登录 / 注册 / 退出界面，用游戏自己的样式。 |
 | `site-kit/faceoff/index.html` | `/faceoff/` 现在的样子：一页转到 FaceOff 现在的地址。 |
-| `tools/build.mjs` | 把首页和《长明》两个页面的文件，加上上面这些，拼成整站。 |
-| `tests/` | 用假后台把整站跑一遍的检查。 |
+| `site-kit/404.html` | 找不到页面时显示的页。 |
+| `tools/build.mjs` | 把两个页面的文件和上面这些拼成整站。 |
+| `tests/run.mjs`、`tests/fake-supabase.js` | 用假后台把整站跑一遍的检查（46 项）。 |
 
-## 更新网站
-
-首页和《长明》的页面文件不在这个仓库里（它们是单独做的页面）。拿到两个页面的文件后：
+## 怎么拼网站
 
 ```
 node tools/build.mjs --hub <首页文件夹> --changming <长明文件夹> --out <新的空文件夹>
 node tests/run.mjs <拼好的文件夹> <装有 jsdom 的 node_modules>
 ```
 
-检查通过后，把拼好的文件夹里的内容放到 `gh-pages` 分支（保留 `CNAME` 和 `.nojekyll` 两个文件）。
+拼好的文件夹整个上传到网站托管就行，`index.html` 在最外层。
 
-`build.mjs` 对两个页面只做几处很小的改动（都写在它的 `PATCHES` 里）；页面改了导致找不到原文时，它会停下来报是哪一处，不会改错地方。
+## 对两个页面的改动（都由 build.mjs 在拼好的那一份上做，原页面不动）
 
-## 账号规则（和 FaceOff 的 `src/meta/account.js` 一致）
+改动很小，而且不在 bbarcade 上时不起作用，所以也可以直接并进页面本身：
 
-- 用户名 2 到 16 个字符：字母、数字、下划线、汉字；不分大小写。密码至少 6 位，没有找回密码。
+1. `changming/net.js` 一行：`const cl = root.claude;` → `const cl = (root.BB && root.BB.cloud) || root.claude;`
+2. `changming/ui.js` 五个小口子：`chipHTML`、`accountNote`、`showProfile` 开头各加一行“有 `UI.xxx` 就用它”；开场右下角的 Claude 分享按钮和对台戏大厅里“要登录 Claude”的提示，换成“有 `UI.footExtra` / `UI.raceNote` 就用它”。
+3. `changming/index.html`：多加载 6 个脚本。
+4. 首页 `hub.js`、`index.html`：《长明》的入口从 claude.ai 的地址改成 `changming/`，在当前窗口打开；多加载账号按钮的样式和 4 个脚本。
+
+页面以后改了，build.mjs 找不到原文会停下来报是哪一处，不会改错地方。
+
+## 账号规则（和 FaceOff 的 `src/meta/account.js` 一致，测试里逐个对照过）
+
+- 用户名 2 到 16 个字符：字母、数字、下划线、汉字；不分大小写。
+- 密码至少 6 位。**没有找回密码**（FaceOff 也没有）。
 - 玩家只看得到用户名。用户名在后台换成一个内部地址：`p-` + 小写用户名（其他字符写成 `_` + 4 位编码）+ `@bigbraindevbros.github.io`，这个域名被拒时换 `@users.noreply.github.com`。
-- 登录状态存在浏览器里，键名 `bb.auth`。FaceOff 用的是另一个键，所以在 FaceOff 里要再登录一次，账号是同一个。
+- 登录状态存在浏览器里，键名 `bb.auth`。FaceOff 用的是另一个键（`faceoff.auth.v1`），所以 FaceOff 里要再登录一次，账号是同一个。
 
-## 数据放在哪
+## 还没有在真环境里验证的
 
-- `cm_saves`：《长明》的存档，每个账号一行，只有本人读得到、写得了。
-- `cm_board`：英雄榜，谁都能读，只能写自己那一行。
-- 对台戏只用实时通道互相通报进度，不存任何东西。
+写这些文件的地方连不上 Supabase，所以下面几件事要等网站上线后在浏览器里试一次：
 
-## 以后把 FaceOff 搬到 /faceoff/
+- 用一个 FaceOff 老账号登录；新注册一个号（看 FaceOff 的资料行有没有自动建好）。
+- 云存档、英雄榜在真后台上读写（数据库的权限规则已经单独测过：别人的存档读不到、别人的榜改不了、超范围的分数写不进）。
+- 对台戏用的是 Supabase 的实时通道，需要项目里“实时”功能开着并允许公开频道（默认是开的）。
+- 页面在浏览器里实际的样子，包括首页那枚币和登录面板。
+- 页面用了 Google 字体，中国大陆的玩家可能加载不出来，会退回系统字体。
 
-FaceOff 是纯静态网站，可以原样放进来：`node tools/build.mjs … --faceoff <FaceOff 仓库文件夹>`。
-搬之前要注意：没登录的玩家，进度只存在旧地址的浏览器里，换了地址就看不到了。更稳的顺序是先让存档进云端、给老玩家时间登录一次，再搬地址。
+## 已知的限制
+
+- 榜上的分数是玩家自己的浏览器报上来的，数据库只挡超范围的值，挡不住改分。要防作弊得把算分搬到服务器上，这次没做。
+- Supabase 是免费版：项目一周没人用会暂停，要手动恢复。
+
+## 以后把 FaceOff 真的搬到 /faceoff/
+
+FaceOff 是纯静态网站，文件可以原样放进来：`node tools/build.mjs … --faceoff <FaceOff 仓库文件夹>`。但搬之前要想清楚：
+
+- 没登录的玩家，段位、战绩、设置只存在旧地址（`bigbraindevbros.github.io`）的浏览器里，换了地址就看不到了。登录过的玩家，同步到账号里的进度会跟着账号走，设备上的设置不会。
+- 所以更稳的顺序是：先让存档进云端、给老玩家时间登录一次，再搬地址；旧地址留一页提示。
+- 这次没有改 FaceOff 的仓库和线上版本，`/faceoff/` 只是转过去。

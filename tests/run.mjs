@@ -170,8 +170,11 @@ try {
   await until(() => h.BB && h.BB.auth && h.BB.auth.status === 'in', '首页认出登录状态');
   let btn = h.document.querySelector('#bb-acct-btn');
   ok(btn.classList.contains('in') && btn.textContent.trim() === 'Z' && /Zoro/.test(btn.getAttribute('aria-label')), '首页右上角是亮着的币，写着用户名第一个字');
-  eq(h.document.querySelector('.machine[data-id="changming"] a.btn.go').getAttribute('href'), 'changming/', '《长明》的入口是 /changming/');
-  ok(!h.document.querySelector('.machine a[target="_blank"]'), '在当前窗口打开');
+  /* 首页自己认域名：在 bbarcade.fun 下「开始」按钮指向旁边的 changming/，在当前页面打开。测试跑在本机地址上，所以对着文件查。 */
+  ok(h.document.querySelector('.machine[data-id="changming"] a.cab-start'), '《长明》的机器上有开始按钮');
+  const hubSrc = fs.readFileSync(path.join(SITE, 'hub.js'), 'utf8'), hubHtml = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
+  ok(/bbarcade\\\.fun/.test(hubSrc) && /path: 'changming\/'/.test(hubSrc) && /if \(onSite\) \{ location\.href = url; return; \}/.test(hubSrc), '在 bbarcade.fun 下《长明》的入口是 /changming/，在当前窗口打开');
+  ok(/class="plain-go" href="changming\/"/.test(hubHtml) && !/claude\.ai\/artifact/.test(hubHtml), '没开脚本时的入口也是 /changming/');
   click(h, '#bb-acct-btn');
   ok(!h.document.querySelector('#bb-acct-panel').hidden && /Zoro/.test(h.document.querySelector('#bb-acct-panel').textContent), '点开面板看到用户名和退出');
   click(h, '[data-bb="out"]');
