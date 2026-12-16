@@ -1,6 +1,5 @@
 /* 由《长明》的牌表生成：首页展示用的牌面资料 */
 window.BB = window.BB || {};
-BB.COUNTS = {"cards":49,"relics":25,"enemies":24,"acts":3};
 BB.ACTS = [{"name":"后台","sub":"第一折","blurb":"戏箱堆到梁上。没人收的偶，自己学会了动。","boss":"master","bossName":"旧班主的影子","art":{"k":"human","id":"master"}},{"name":"台口","sub":"第二折","blurb":"锣鼓还在响。台上的角儿早忘了自己在演谁。","boss":"faceless","bossName":"无面大将","art":{"k":"human","id":"faceless"}},{"name":"灯阁","sub":"第三折","blurb":"越往上越亮，也越烫。长明灯就在头顶。","boss":"lampkeeper","bossName":"掌灯人","art":{"k":"human","id":"lampkeeper"}}];
 BB.CARDS = [{"id":"strike","name":"一刀","glyph":"刀","type":"atk","rar":"s","cost":1,"tn":"招","rn":"起始","desc":"造成 6 点伤害。"},
   {"id":"lead","name":"引线","glyph":"引","type":"atk","rar":"s","cost":1,"tn":"招","rn":"起始","desc":"造成 4 点伤害。给予 2 层牵丝。"},
