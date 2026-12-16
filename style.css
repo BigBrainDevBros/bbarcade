@@ -1,0 +1,164 @@
+/* bbarcade 首页
+   版面：一条竖着往下读的页，最宽 74rem。顶上只有 bbarcade 的灯牌，下面是一排三列的游戏机（窄屏一列），别的什么都不放。
+   平时每台机器只露出招牌、屏幕和按钮；鼠标放到机器上，这台游戏的介绍显示在它自己的屏幕里，不盖住别的机器。 */
+:root {
+  color-scheme: dark;
+  --night: #0b0c1a;      /* 夜里的厅 */
+  --panel: #15172b;      /* 机台、面板 */
+  --rule: #2c2f52;       /* 细线 */
+  --text: #efeefb;       /* 正文 */
+  --dim: #a7a8c8;        /* 次要文字 */
+  --bulb: #ffc04a;       /* 灯泡黄 */
+  --coin: #ff5d3b;       /* 投币红 */
+  --f-sign: 'Bungee', 'Arial Black', 'Impact', sans-serif;
+  --f-display: 'ZCOOL QingKe HuangYou', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --f-body: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  /* 《长明》自己的颜色和字，只用在它的戏台和牌面上 */
+  --cin: #b8301f; --mal: #1f7360; --ind: #2c3f86; --on-light: #2a160c;
+  --g-brush: 'Ma Shan Zheng', 'STXingkai', 'Xingkai SC', 'Kaiti SC', 'STKaiti', 'KaiTi', serif;
+  --g-title: 'ZCOOL XiaoWei', 'Songti SC', 'STSong', 'Noto Serif SC', serif;
+  --g-body: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+  --pad: clamp(1.1rem, 4.5vw, 3.2rem);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; color: var(--text); font-family: var(--f-body); font-size: 1rem; line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  background-color: var(--night);
+  /* 游戏厅的地毯：很淡的几何花纹 */
+  background-image:
+    radial-gradient(ellipse 70% 34rem at 78% 0, rgba(255, 150, 60, .16), transparent 70%),
+    radial-gradient(ellipse 50% 26rem at 0 14rem, rgba(70, 80, 190, .2), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' fill='none' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 40q8-12 16 0t16 0 16 0' stroke='%23ff5d3b' stroke-opacity='.11'/%3E%3Cpath d='M186 24l14 24h-28z' stroke='%23ffc04a' stroke-opacity='.09'/%3E%3Ccircle cx='118' cy='96' r='10' stroke='%237d83e0' stroke-opacity='.14'/%3E%3Cpath d='M224 118v18m-9-9h18' stroke='%2345cdb8' stroke-opacity='.10'/%3E%3Cpath d='M40 150l18 10-18 10z' stroke='%237d83e0' stroke-opacity='.12'/%3E%3Cpath d='M150 190q8-12 16 0t16 0 16 0' stroke='%23ffc04a' stroke-opacity='.07'/%3E%3Ccircle cx='74' cy='222' r='5' stroke='%23ff5d3b' stroke-opacity='.12'/%3E%3Cpath d='M214 214l12 12m0-12-12 12' stroke='%237d83e0' stroke-opacity='.12'/%3E%3Ccircle cx='20' cy='98' r='2' fill='%2345cdb8' fill-opacity='.14' stroke='none'/%3E%3Ccircle cx='130' cy='20' r='2' fill='%23ffc04a' fill-opacity='.14' stroke='none'/%3E%3Ccircle cx='170' cy='130' r='2' fill='%23ff5d3b' fill-opacity='.14' stroke='none'/%3E%3C/svg%3E");
+  background-repeat: no-repeat, no-repeat, repeat;
+}
+.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--bulb); outline-offset: 3px; border-radius: .3em; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: var(--pad); top: -4rem; z-index: 20; padding: .5em 1em; background: var(--bulb); color: #1a1203; font-weight: 700; border-radius: .4em; text-decoration: none; }
+.skip:focus { top: .6rem; }
+
+/* ---------- 灯牌 ---------- */
+.top { max-width: 74rem; margin: 0 auto; padding: clamp(1.6rem, 5vw, 3.4rem) 0 0; text-align: center; }
+.mark { display: block; margin: clamp(.9rem, 2.6vw, 1.6rem) 0; padding: 0 var(--pad); font-family: var(--f-sign); font-weight: 400; font-size: clamp(2.7rem, 12.5vw, 8rem); line-height: 1; letter-spacing: .01em; color: #fff2cf;
+  text-shadow: 0 .06em 0 #7a3a06, 0 0 .42em rgba(255, 176, 60, .5), 0 0 1.4em rgba(255, 150, 60, .22); }
+.mark b { font-weight: 400; color: var(--coin); text-shadow: 0 .06em 0 #6d1505, 0 0 .42em rgba(255, 93, 59, .55), 0 0 1.4em rgba(255, 93, 59, .25); }
+.bulbs { height: 1rem; max-width: 74rem; margin: 0 auto; padding: 0 var(--pad); background-clip: content-box; background-origin: content-box;
+  background-image: radial-gradient(circle at 50% 50%, #fff6d0 0, #fff6d0 16%, var(--bulb) 20%, var(--bulb) 32%, rgba(255, 192, 74, .22) 38%, rgba(255, 192, 74, 0) 52%);
+  background-size: 1.75rem 1rem; background-repeat: round no-repeat; animation: breathe 3.6s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .62; } }
+
+main { max-width: 74rem; margin: 0 auto; padding: 0 var(--pad) clamp(3rem, 9vw, 6rem); }
+section { padding-top: clamp(2.4rem, 6vw, 4.2rem); }
+h2 { font-family: var(--f-display); font-weight: 400; font-size: clamp(2rem, 5.2vw, 3.1rem); line-height: 1.15; letter-spacing: .04em; margin-top: .25em; }
+h3 { font-family: var(--f-display); font-weight: 400; letter-spacing: .08em; }
+
+/* ---------- 按钮 ---------- */
+.btn { flex: none; appearance: none; line-height: 1.2; display: inline-flex; align-items: center; justify-content: center; gap: .55em; min-height: 3.2em; padding: .5em 1.7em; border: 0; cursor: pointer;
+  font-family: var(--f-display); font-size: 1.2rem; letter-spacing: .16em; text-decoration: none; border-radius: 99em; white-space: nowrap; transition: transform .12s ease, box-shadow .12s ease; }
+.btn svg { width: 1em; height: 1em; flex: none; }
+.btn.go { color: #230a02; background: linear-gradient(#ff8a55, var(--coin) 58%, #ee4421); box-shadow: inset 0 .12em 0 rgba(255, 255, 255, .45), 0 .34em 0 #96230a, 0 .34em 1.6em rgba(255, 93, 59, .4); }
+.btn.go:hover { transform: translateY(-.08em); box-shadow: inset 0 .12em 0 rgba(255, 255, 255, .45), 0 .42em 0 #96230a, 0 .5em 2em rgba(255, 93, 59, .55); }
+.btn.go:active { transform: translateY(.26em); box-shadow: inset 0 .12em 0 rgba(255, 255, 255, .3), 0 .08em 0 #96230a; }
+.btn.quiet { color: var(--text); background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 2px var(--rule); }
+.btn.quiet:hover { box-shadow: inset 0 0 0 2px var(--bulb); color: var(--bulb); }
+.btn.small { font-size: 1rem; min-height: 2.75em; padding: .4em 1.3em; }
+
+
+/* ---------- 游戏厅：一排机器 ---------- */
+.hall { --gap: clamp(1rem, 2.4vw, 1.7rem); }
+.floor { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); margin-top: 1.5rem; }
+.machine { position: relative; min-width: 0; display: flex; flex-direction: column; }
+.cabinet { flex: 1 0 auto; display: flex; flex-direction: column; padding: .8rem .8rem 1rem; border-radius: 1.5rem 1.5rem .8rem .8rem; background-color: var(--panel);
+  background-image: linear-gradient(rgba(255, 255, 255, .05), rgba(255, 255, 255, 0) 30%);
+  box-shadow: 0 0 0 2px #05050d, inset 0 0 0 2px var(--rule), 0 1.2rem 2.4rem rgba(0, 0, 0, .5); }
+.marquee { display: flex; align-items: center; gap: .8rem; min-height: 4.2rem; padding: .3rem 1rem; margin-bottom: .8rem; border-radius: .9rem .9rem .3rem .3rem; background-color: #3a1408;
+  background-image: radial-gradient(ellipse 90% 140% at 50% 50%, rgba(255, 186, 84, .5), rgba(255, 150, 60, .12) 60%, rgba(255, 150, 60, 0));
+  box-shadow: inset 0 0 0 2px #07070f, inset 0 0 0 4px rgba(255, 192, 74, .5), 0 0 1.6rem rgba(255, 150, 60, .22); }
+.m-no { flex: none; font-family: var(--f-sign); font-size: 1rem; line-height: 1; color: #1a1203; background: var(--bulb); padding: .3em .5em .22em; border-radius: .3em; }
+.m-title { flex: 1; min-width: 0; font-family: var(--f-display); font-weight: 400; font-size: 1.9rem; line-height: 1.1; letter-spacing: .1em; color: #ffe9b4; text-shadow: 0 0 .3em rgba(255, 170, 60, .7); }
+.brush { font-family: var(--g-brush); }
+.m-title.brush { font-size: 2.7rem; letter-spacing: .12em; text-shadow: 0 .04em 0 #8a2a12, 0 0 .25em rgba(255, 170, 60, .7); }
+.cab.mini { --b: .85rem; padding: var(--b) .55rem; border-radius: .9rem; box-shadow: 0 0 0 2px #05050d, inset 0 0 0 2px #34386a; }
+.cab.mini::before { left: .4rem; right: .4rem; background-size: 1.3rem var(--b), 1.3rem var(--b); }
+.plate { margin-top: 1rem; padding: 0 .3rem .2rem; display: flex; flex-direction: column; gap: .8rem; flex: 1; }
+.m-actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: auto; }
+
+/* 空机位：没通电的机器 */
+.machine.empty .cabinet { background-color: rgba(21, 23, 43, .55); background-image: none; box-shadow: inset 0 0 0 2px var(--rule); }
+.machine.empty .marquee { background-color: #12142a; background-image: none; box-shadow: inset 0 0 0 2px #07070f, inset 0 0 0 4px var(--rule); }
+.cab.off { background-color: #14162c; box-shadow: 0 0 0 2px #05050d, inset 0 0 0 2px var(--rule); }
+.cab.off::before { display: none; }
+.cab.off .screen { background-color: #0a0b17; box-shadow: 0 0 0 3px #07070f; background-image: linear-gradient(115deg, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, .045) 39%, rgba(255, 255, 255, .045) 47%, rgba(255, 255, 255, 0) 48%, rgba(255, 255, 255, 0) 54%, rgba(255, 255, 255, .03) 55%, rgba(255, 255, 255, .03) 58%, rgba(255, 255, 255, 0) 59%); }
+
+/* 机台：一圈灯泡，里面是《长明》的灯影戏台 */
+.cab { --b: 1.2rem; position: relative; container-type: inline-size; padding: var(--b) .8rem; border-radius: 1.2rem; background-color: #1b1d38;
+  box-shadow: 0 0 0 2px #05050d, inset 0 0 0 2px #34386a, 0 1.6rem 3.4rem rgba(0, 0, 0, .6), 0 0 5rem rgba(255, 150, 60, .16); }
+.cab::before { content: ''; position: absolute; left: .55rem; top: 0; right: .55rem; bottom: 0; pointer-events: none; animation: breathe 3.6s ease-in-out infinite;
+  background-image:
+    radial-gradient(circle at 50% 50%, #fff6d0 0, #fff6d0 15%, var(--bulb) 19%, var(--bulb) 30%, rgba(255, 192, 74, .2) 36%, rgba(255, 192, 74, 0) 50%),
+    radial-gradient(circle at 50% 50%, #fff6d0 0, #fff6d0 15%, var(--bulb) 19%, var(--bulb) 30%, rgba(255, 192, 74, .2) 36%, rgba(255, 192, 74, 0) 50%);
+  background-size: 1.7rem var(--b), 1.7rem var(--b); background-position: 0 0, 0 100%; background-repeat: round no-repeat, round no-repeat; }
+.screen { position: relative; aspect-ratio: 5 / 4; overflow: hidden; border-radius: .5rem; background-color: #2a1408; box-shadow: 0 0 0 3px #07070f, inset 0 0 2.4rem rgba(40, 12, 0, .8); font-size: clamp(.7rem, 3cqw, 1.05rem); }
+.lamp { position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+  background-image: radial-gradient(ellipse 78% 86% at 50% 40%, #fff4d2 0%, #fae3a6 22%, #efc270 46%, #c98a38 68%, #6f3c14 88%, #2a1408 100%); }
+.lamp::after { content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-image: var(--tex, none); }
+.valance { position: absolute; left: 0; right: 0; top: 0; height: 1.5em; z-index: 3; background: linear-gradient(#4a1109, #81200f 70%, #6a180c); box-shadow: 0 .2em .8em rgba(0, 0, 0, .55); }
+.valance::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 1.15em;
+  background: radial-gradient(circle at 50% 0, #81200f 0, #6a180c 62%, #d9a441 63%, #d9a441 72%, rgba(217, 164, 65, 0) 73%) 0 0 / 3.2em 1.15em repeat-x; }
+.boards { position: absolute; left: 0; right: 0; bottom: 0; height: 15%; z-index: 2; background: linear-gradient(rgba(42, 20, 8, 0), rgba(30, 12, 4, .82) 55%, #1a0a04); border-top: 2px solid rgba(26, 13, 7, .55); }
+.screen .pup { position: absolute; bottom: 13%; z-index: 1; aspect-ratio: 250 / 362; }
+.screen .pup.hero { left: 4%; height: 58%; }
+.screen .pup.boss { right: 2%; height: 76%; }
+.puppet { display: block; height: 100%; width: auto; overflow: visible; }
+.screen .puppet { animation: bob 3.4s ease-in-out infinite; transform-origin: 50% 96%; will-change: transform; }
+.screen .boss .puppet { animation-duration: 4.3s; animation-delay: -1.3s; }
+@keyframes bob { 50% { transform: translateY(-1.2%) rotate(.7deg); } }
+
+
+/* ---------- 屏幕上的介绍 ----------
+   平时屏幕上是这台游戏的画面。鼠标放到机器上（触屏点屏幕或「介绍」），灯暗下来，介绍就写在这块屏幕里，
+   不盖住旁边的机器，机器的大小和位置也不变。 */
+.s-card { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .45em;
+  padding: 3.1em 1.3em .9em; text-align: center; color: #f6e3b8; font-family: var(--g-body); font-size: clamp(.7rem, 4.9cqw, 1.15rem); line-height: 1.55;
+  background-color: rgba(24, 9, 3, .9); background-image: radial-gradient(ellipse 75% 70% at 50% 46%, rgba(120, 52, 14, .55), rgba(24, 9, 3, 0) 75%);
+  opacity: 0; visibility: hidden; transition: opacity .22s ease, visibility 0s linear .22s; }
+.s-sub { font-family: var(--g-title); font-size: 1.22em; line-height: 1.3; letter-spacing: .1em; color: #ffe9b4; text-shadow: 0 0 .5em rgba(255, 160, 60, .5); }
+.s-sub::after { content: ''; display: block; width: 3.2em; height: 2px; margin: .45em auto 0; background: linear-gradient(90deg, rgba(217, 164, 65, 0), #d9a441 30%, #d9a441 70%, rgba(217, 164, 65, 0)); }
+.s-pitch { font-size: .92em; max-width: 19em; }
+.s-tally { display: flex; justify-content: center; gap: 1.15em; margin: .1em 0 0; }
+.s-tally > div { display: flex; flex-direction: column; align-items: center; }
+.s-tally dd { order: -1; font-family: var(--g-title); font-size: 1.5em; line-height: 1.1; color: #ffc04a; text-shadow: 0 .05em 0 #6a2c06; }
+.s-tally dt { font-size: .72em; letter-spacing: .14em; color: #d8bd8c; white-space: nowrap; }
+.s-modes { font-size: .74em; letter-spacing: .2em; color: #c9a877; white-space: nowrap; }
+.machine.open .s-card, .machine:focus-within .s-card { opacity: 1; visibility: visible; transition: opacity .22s ease, visibility 0s; }
+.cabinet { transition: box-shadow .2s ease; }
+.marquee { transition: box-shadow .2s ease; }
+.machine.open .marquee, .machine:focus-within .marquee { box-shadow: inset 0 0 0 2px #07070f, inset 0 0 0 4px rgba(255, 210, 110, .85), 0 0 2.4rem rgba(255, 150, 60, .45); }
+/* 有鼠标：放到机器上就看得到介绍，「介绍」按钮用不着 */
+@media (hover: hover) {
+  .machine[data-id]:hover .s-card { opacity: 1; visibility: visible; transition: opacity .22s ease, visibility 0s; }
+  .machine[data-id]:hover .marquee { box-shadow: inset 0 0 0 2px #07070f, inset 0 0 0 4px rgba(255, 210, 110, .85), 0 0 2.4rem rgba(255, 150, 60, .45); }
+  .more { display: none; }
+}
+/* 触屏：点屏幕或「介绍」 */
+@media (hover: none) { .machine[data-id] .cab.mini { cursor: pointer; } }
+
+/* ---------- 窄屏 ---------- */
+@media (max-width: 54rem) {
+  .floor { grid-template-columns: minmax(0, 1fr); }
+  .machine { width: 100%; max-width: 34rem; margin: 0 auto; }
+  .machine.empty { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .bulbs, .cab::before, .screen .puppet { animation: none; }
+  .btn, .s-card, .cabinet, .marquee { transition: none; }
+  .btn { transform: none; }
+}

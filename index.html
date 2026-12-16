@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<title>bbarcade</title>
+<meta name="claude:search" content="bbarcade 是一个小游戏系列的首页。页面上只有 bbarcade 的灯牌和一排游戏机，每台亮着的机器是一个小游戏，现在摆着皮影戏题材的爬塔卡牌游戏《长明》。把鼠标放到一台机器上，这台游戏的介绍会显示在它自己的屏幕里；点开始游戏就能玩。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@400;600&family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="bb/bb-account.css">
+</head>
+<body id="top">
+<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false"><defs id="defs"></defs></svg>
+<a class="skip" href="#hall">跳到游戏</a>
+
+<header class="top">
+  <div class="bulbs" aria-hidden="true"></div>
+  <h1 class="mark"><b>bb</b>arcade</h1>
+  <div class="bulbs" aria-hidden="true"></div>
+</header>
+
+<main id="main">
+  <section class="hall" id="hall" aria-labelledby="hall-h">
+    <h2 id="hall-h" class="vh">游戏</h2>
+    <ul class="floor" id="floor">
+      <li class="machine">
+        <article class="cabinet">
+          <div class="marquee"><span class="m-no">01</span><h3 class="m-title">长明</h3></div>
+          <div class="plate">
+            <p class="m-kind">爬塔卡牌 · 单机 / 对台戏</p>
+            <div class="m-actions"><a class="btn go small" href="changming/">开始游戏</a></div>
+          </div>
+        </article>
+      </li>
+    </ul>
+  </section>
+</main>
+
+<script src="art.js"></script>
+<script src="hubdata.js"></script>
+<script src="hub.js"></script>
+<script src="bb/vendor/supabase.js"></script>
+<script src="bb/bb-config.js"></script>
+<script src="bb/bb-auth.js"></script>
+<script src="bb/bb-account.js"></script>
+</body>
+</html>
