@@ -1,0 +1,91 @@
+/* 测试用的假 supabase 库：接口和真库里我们用到的那一小部分一样，数据放在测试进程里的 window.__backend。
+   只给 tests/run.mjs 用，不进网站。权限规则照 supabase/schema.sql 里的写：
+   cm_saves 只有本人能读写；cm_board 谁都能读，只有本人能写自己那一行。 */
+(function (root) {
+  'use strict';
+  var B = root.__backend;
+  var later = function (v, ms) { return new Promise(function (res) { setTimeout(function () { res(v); }, ms || 1); }); };
+  function net() { if (B.offline) { var e = new TypeError('fetch failed'); e.name = 'AuthRetryableFetchError'; e.status = 0; throw e; } }
+  function createClient(url, key, opts) {
+    var skey = (opts && opts.auth && opts.auth.storageKey) || 'sb';
+    var session = null, cbs = [];
+    try { session = JSON.parse(root.localStorage.getItem(skey) || 'null'); } catch (e) { session = null; }
+    if (session && !B.users[session.user.email]) session = null;
+    function setSession(s, ev) { session = s; try { if (s) root.localStorage.setItem(skey, JSON.stringify(s)); else root.localStorage.removeItem(skey); } catch (e) { /* */ } cbs.forEach(function (cb) { cb(ev, s); }); }
+    function sess(u) { return { access_token: 't-' + u.id, user: { id: u.id, email: u.email, user_metadata: u.meta } }; }
+    var auth = {
+      onAuthStateChange: function (cb) { cbs.push(cb); setTimeout(function () { cb('INITIAL_SESSION', session); }, 2); return { data: { subscription: { unsubscribe: function () {} } } }; },
+      getSession: function () { return later({ data: { session: session }, error: null }); },
+      signUp: function (o) {
+        return later().then(function () {
+          net(); B.calls.push(['signUp', o.email]);
+          var dom = o.email.split('@')[1];
+          if (B.badDomains.indexOf(dom) >= 0) return { data: {}, error: { code: 'email_address_invalid', message: 'Email address is invalid', status: 400 } };
+          if (B.users[o.email]) return { data: {}, error: { code: 'user_already_exists', message: 'User already registered', status: 422 } };
+          if (String(o.password).length < 6) return { data: {}, error: { code: 'weak_password', message: 'weak', status: 422 } };
+          var u = { id: B.newId(), email: o.email, pass: o.password, meta: (o.options && o.options.data) || {} };
+          B.users[o.email] = u;
+          var s = sess(u); setSession(s, 'SIGNED_IN');
+          return { data: { user: s.user, session: s }, error: null };
+        });
+      },
+      signInWithPassword: function (o) {
+        return later().then(function () {
+          net(); B.calls.push(['signIn', o.email]);
+          var u = B.users[o.email];
+          if (!u || u.pass !== o.password) return { data: {}, error: { code: 'invalid_credentials', message: 'Invalid login credentials', status: 400 } };
+          var s = sess(u); setSession(s, 'SIGNED_IN');
+          return { data: { user: s.user, session: s }, error: null };
+        });
+      },
+      signOut: function () { return later().then(function () { setSession(null, 'SIGNED_OUT'); return { error: null }; }); },
+    };
+    function uid() { return session ? session.user.id : null; }
+    function from(table) {
+      var t = B.tables[table], f = [], ord = null, lim = null, single = false, up = null;
+      var q = {
+        select: function () { return q; },
+        eq: function (c, v) { f.push(function (r) { return r[c] === v; }); return q; },
+        gt: function (c, v) { f.push(function (r) { return r[c] > v; }); return q; },
+        order: function (c, o) { ord = [c, o && o.ascending === false ? -1 : 1]; return q; },
+        limit: function (n) { lim = n; return q; },
+        maybeSingle: function () { single = true; return q; },
+        upsert: function (row) { up = row; return q; },
+        then: function (ok, bad) {
+          return later().then(function () {
+            net(); B.calls.push([up ? 'upsert' : 'select', table]);
+            if (!t) return { data: null, error: { code: '42P01', message: 'no table' } };
+            if (up) {
+              if (!uid() || up.user_id !== uid()) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } };
+              if (table === 'cm_board' && (up.best < 0 || up.best > 99999)) return { data: null, error: { code: '23514', message: 'check' } };
+              t[up.user_id] = Object.assign({}, t[up.user_id] || {}, up);
+              return { data: null, error: null };
+            }
+            if (table === 'cm_saves' && !uid()) return { data: null, error: { code: '42501', message: 'permission denied for table cm_saves' } };
+            var rows = Object.keys(t).map(function (k) { return t[k]; });
+            if (table === 'cm_saves') rows = rows.filter(function (r) { return r.user_id === uid(); });
+            f.forEach(function (fn) { rows = rows.filter(fn); });
+            if (ord) rows.sort(function (a, b) { return (a[ord[0]] - b[ord[0]]) * ord[1]; });
+            if (lim != null) rows = rows.slice(0, lim);
+            return { data: single ? (rows[0] ? JSON.parse(JSON.stringify(rows[0])) : null) : JSON.parse(JSON.stringify(rows)), error: null };
+          }).then(ok, bad);
+        },
+      };
+      return q;
+    }
+    function channel(name, o) {
+      var key = (o && o.config && o.config.presence && o.config.presence.key) || 'k' + Math.random();
+      var room = (B.rooms[name] = B.rooms[name] || { state: {}, chans: [] });
+      var ch = { _sync: null, _name: name, _key: key,
+        on: function (type, f, cb) { if (type === 'presence' && f.event === 'sync') ch._sync = cb; return ch; },
+        subscribe: function (cb) { setTimeout(function () { if (B.offline) return cb('CHANNEL_ERROR'); room.chans.push(ch); cb('SUBSCRIBED'); }, 2); return ch; },
+        track: function (obj) { return later().then(function () { room.state[key] = [Object.assign({ presence_ref: 'r' }, JSON.parse(JSON.stringify(obj)))]; room.chans.forEach(function (c) { if (c._sync) c._sync(); }); return 'ok'; }); },
+        presenceState: function () { return JSON.parse(JSON.stringify(room.state)); },
+      };
+      return ch;
+    }
+    function removeChannel(ch) { var room = B.rooms[ch._name]; if (room) { delete room.state[ch._key]; room.chans = room.chans.filter(function (c) { return c !== ch; }); room.chans.forEach(function (c) { if (c._sync) c._sync(); }); } return later('ok'); }
+    return { auth: auth, from: from, channel: channel, removeChannel: removeChannel };
+  }
+  root.supabase = { createClient: createClient };
+})(window);
