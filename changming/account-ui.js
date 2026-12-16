@@ -82,8 +82,8 @@
         <div style="text-align:center;margin-top:1.1em"><button class="btn gold" type="submit" data-act="lg-go">${tab === 'in' ? '登录' : '注册并登录'}</button></div>
       </form>
       <div class="note">${tab === 'in'
-        ? 'bbarcade 的账号和 FaceOff 是同一个：在 FaceOff 注册过的，直接用那边的用户名和密码。'
-        : '注册好的账号在 bbarcade 的所有游戏和 FaceOff 里通用。<b>没有找回密码</b>，请记牢。'}</div>` });
+        ? 'Big Brain Arcade 的账号和 FaceOff 是同一个：在 FaceOff 注册过的，直接用那边的用户名和密码。'
+        : '注册好的账号在 Big Brain Arcade 的所有游戏和 FaceOff 里通用。<b>没有找回密码</b>，请记牢。'}</div>` });
     const el = UI.openOv(html(), { lock: true });
     el.addEventListener('submit', ev => ev.preventDefault());
     const say = t => { const e = $('#lg-err', el); if (!e) return; e.textContent = t || ''; e.hidden = !t; };
@@ -115,7 +115,7 @@
   UI.showLogin = showLogin;
 
   /* ---------- 开场右下角：回首页 ---------- */
-  UI.footExtra = () => `<a class="ibtn" href="../" style="text-decoration:none" aria-label="回 bbarcade 首页">bbarcade</a>`;
+  UI.footExtra = () => `<a class="ibtn" href="../" style="text-decoration:none" aria-label="回 Big Brain Arcade 游戏厅" title="Big Brain Arcade"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M7.2 2.4h9.6a1 1 0 0 1 1 1v8.4l1.7 2.3a1 1 0 0 1 .2.6v6a1 1 0 0 1-1 1H5.3a1 1 0 0 1-1-1v-6a1 1 0 0 1 .2-.6l1.7-2.3V3.4a1 1 0 0 1 1-1Zm1.3 3.1v5.2h7V5.5h-7Zm2 10.6v2.7h3v-2.7h-3Z"/><circle cx="8.3" cy="13.4" r=".9"/><circle cx="15.7" cy="13.4" r=".9"/></svg></a>`;
 
   /* ---------- 对台戏大厅里的那句提示 ---------- */
   UI.raceNote = () => `<div class="note">把暗号发给朋友，对方打开这一页、填同一个暗号就能进班。不登录也能对台。</div>`;

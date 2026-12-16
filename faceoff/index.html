@@ -2,7 +2,7 @@
 <html lang="zh-Hans">
 <head>
 <meta charset="utf-8">
-<title>FaceOff · bbarcade</title>
+<title>FaceOff · Big Brain Arcade</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- bbarcade.fun/faceoff：现在先把人送到 FaceOff 现在的地址，玩家的进度都在那边，不受影响。
      以后把 FaceOff 的文件放进这个文件夹（打包时加 --faceoff），这一页就会被游戏本身替换掉。 -->
@@ -11,7 +11,10 @@
 <link rel="stylesheet" href="../style.css">
 <style>
   .way { max-width: 30rem; margin: 0 auto; padding: clamp(2rem, 8vw, 4rem) var(--pad); text-align: center; }
-  .way .btn { margin-top: 1.6rem; }
+  .way .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75em; margin-top: 1.6rem; padding: .4em 1.6em; border-radius: 99em; text-decoration: none; font: 400 1rem/1.2 var(--f-display, 'PingFang SC', 'Microsoft YaHei', sans-serif); letter-spacing: .22em; text-indent: .22em;
+    color: #230a02; background: linear-gradient(#ff8a55, var(--coin, #ff5d3b) 58%, #ee4421); box-shadow: inset 0 .12em 0 rgba(255, 255, 255, .45), 0 .34em 0 #96230a, 0 .34em 1.6em rgba(255, 93, 59, .4); }
+  .way .btn:active { transform: translateY(.26em); box-shadow: inset 0 .12em 0 rgba(255, 255, 255, .3), 0 .08em 0 #96230a; }
+  .way a:not(.btn) { color: var(--bulb, #ffc04a); }
   .way p { color: var(--dim); letter-spacing: .08em; }
 </style>
 </head>
@@ -24,7 +27,7 @@
 <main class="way">
   <p>正在进场…</p>
   <a class="btn go" href="https://bigbraindevbros.github.io/FaceOff/">进入 FaceOff</a>
-  <p style="margin-top:1.4rem"><a href="../">回 bbarcade</a></p>
+  <p style="margin-top:1.4rem"><a href="../">回 Big Brain Arcade</a></p>
 </main>
 </body>
 </html>

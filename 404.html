@@ -2,19 +2,22 @@
 <html lang="zh-Hans">
 <head>
 <meta charset="utf-8">
-<title>bbarcade</title>
+<title>Big Brain Arcade</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/style.css">
 <style>
   .way { max-width: 30rem; margin: 0 auto; padding: clamp(2rem, 8vw, 4rem) var(--pad); text-align: center; }
   .way p { color: var(--dim); letter-spacing: .08em; }
-  .way .btn { margin-top: 1.6rem; }
+  .way .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75em; margin-top: 1.6rem; padding: .4em 1.6em; border-radius: 99em; text-decoration: none; font: 400 1rem/1.2 var(--f-display, 'PingFang SC', 'Microsoft YaHei', sans-serif); letter-spacing: .22em; text-indent: .22em;
+    color: #230a02; background: linear-gradient(#ff8a55, var(--coin, #ff5d3b) 58%, #ee4421); box-shadow: inset 0 .12em 0 rgba(255, 255, 255, .45), 0 .34em 0 #96230a, 0 .34em 1.6em rgba(255, 93, 59, .4); }
+  .way .btn:active { transform: translateY(.26em); box-shadow: inset 0 .12em 0 rgba(255, 255, 255, .3), 0 .08em 0 #96230a; }
+  .way a:not(.btn) { color: var(--bulb, #ffc04a); }
 </style>
 </head>
 <body>
 <header class="top">
   <div class="bulbs" aria-hidden="true"></div>
-  <h1 class="mark"><b>bb</b>arcade</h1>
+  <h1 class="mark"><b>Big Brain</b> Arcade</h1>
   <div class="bulbs" aria-hidden="true"></div>
 </header>
 <main class="way">
