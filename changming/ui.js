@@ -11,44 +11,59 @@
   const wait = ms => new Promise(r => setTimeout(r, ms * G.spd));
   Object.assign(UI, { $, $$, esc, wait });
 
-  /* ---------- 声音：全部现场合成，不带任何音频文件 ---------- */
-  let ac = null;
-  function tone(freq, dur, type, vol, slide) {
-    const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
-    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
-    g.gain.setValueAtTime(vol || 0.1, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+  /* ---------- 声音：锣鼓家伙在 sound.js 里现算（不带任何音频文件），这里只管敲 ---------- */
+  let ac = null, bus = null;
+  const sndCache = {}, sndLast = {}, sndAt = {};
+  function audioBus() {
+    if (bus) return bus;
+    const out = ac.createDynamicsCompressor ? ac.createDynamicsCompressor() : ac.createGain();
+    if (out.threshold) { out.threshold.value = -10; out.knee.value = 8; out.ratio.value = 4; out.attack.value = 0.004; out.release.value = 0.2; }
+    const master = ac.createGain(); master.gain.value = 0.85; out.connect(master); master.connect(ac.destination);
+    let rev = null;
+    try {   // 戏台的回响：左右耳各一份，声音才有地方落
+      const sr = ac.sampleRate, l = CM.snd.room(sr, 5), r = CM.snd.room(sr, 11), ir = ac.createBuffer(2, l.length, sr);
+      ir.getChannelData(0).set(l); ir.getChannelData(1).set(r);
+      rev = ac.createConvolver(); rev.buffer = ir;
+      const rg = ac.createGain(); rg.gain.value = 0.9; rev.connect(rg); rg.connect(out);
+    } catch (e) { rev = null; }
+    return (bus = { out, rev });
   }
-  function noise(dur, vol, hp) {
-    const n = Math.floor(ac.sampleRate * dur), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
-    const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
-    f.type = 'highpass'; f.frequency.value = hp || 800; g.gain.value = vol || 0.1; s.buffer = buf; s.connect(f); f.connect(g); g.connect(ac.destination); s.start();
+  function sndBuf(name, v) {
+    const key = name + '#' + v; if (sndCache[key]) return sndCache[key];
+    const d = CM.snd.render(name, v, ac.sampleRate), b = ac.createBuffer(1, d.length, ac.sampleRate);
+    b.getChannelData(0).set(d);
+    return (sndCache[key] = b);
   }
-  const SFX = {
-    card: () => { noise(0.05, 0.05, 2500); },
-    hit: () => { noise(0.09, 0.16, 500); tone(150, 0.14, 'triangle', 0.16, 60); },
-    block: () => { tone(880, 0.07, 'square', 0.035); noise(0.03, 0.05, 4000); },
-    burn: () => { noise(0.22, 0.07, 1800); },
-    buff: () => { tone(520, 0.12, 'sine', 0.06, 780); },
-    debuff: () => { tone(300, 0.16, 'sawtooth', 0.035, 180); },
-    heal: () => { tone(660, 0.16, 'sine', 0.06, 990); },
-    coin: () => { tone(1320, 0.07, 'square', 0.03); setTimeout(() => ac && tone(1760, 0.1, 'square', 0.03), 60); },
-    gong: () => { [196, 293.7, 415, 622].forEach((f, i) => tone(f, 1.3 - i * 0.2, 'sine', 0.07 - i * 0.012, f * 0.97)); noise(0.12, 0.05, 300); },
-    drum: () => { tone(110, 0.2, 'sine', 0.2, 50); noise(0.04, 0.06, 200); },
-    die: () => { tone(220, 0.35, 'triangle', 0.1, 55); },
-    click: () => { tone(700, 0.04, 'triangle', 0.04); },
-    turn: () => { tone(392, 0.09, 'triangle', 0.06); setTimeout(() => ac && tone(523, 0.14, 'triangle', 0.06), 90); },
-    win: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => ac && tone(f, 0.3, 'triangle', 0.07), i * 110)); },
-    lose: () => { [330, 262, 196].forEach((f, i) => setTimeout(() => ac && tone(f, 0.5, 'sine', 0.08), i * 220)); },
-  };
   function sfx(name) {
     if (!G.settings.sfx || !ac || ac.state !== 'running') return;
-    try { SFX[name] && SFX[name](); } catch (e) { /* 没声音不碍事 */ }
+    try {
+      const def = CM.snd.defs[name]; if (!def) return;
+      const now = ac.currentTime; if (sndAt[name] != null && now - sndAt[name] < (def.gap || 0.03)) return; sndAt[name] = now;
+      /* 每次换一个版本，音高和轻重再稍微偏一点：真人敲的家伙没有两下是一样的 */
+      let v = Math.floor(Math.random() * def.n); if (def.n > 1 && v === sndLast[name]) v = (v + 1) % def.n; sndLast[name] = v;
+      const B = audioBus(), src = ac.createBufferSource(), g = ac.createGain();
+      src.buffer = sndBuf(name, v); src.playbackRate.value = 1 + (Math.random() * 2 - 1) * def.jit;
+      g.gain.value = def.vol * (0.88 + Math.random() * 0.24);
+      src.connect(g);
+      let tail = g;
+      if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = (Math.random() * 2 - 1) * 0.18; g.connect(p); tail = p; }
+      tail.connect(B.out);
+      if (B.rev) { const w = ac.createGain(); w.gain.value = def.wet; tail.connect(w); w.connect(B.rev); }
+      src.start();
+    } catch (e) { /* 没声音不碍事 */ }
+  }
+  /* 趁空闲把各种声音先算好，用到的时候不卡 */
+  function warmAudio() {
+    if (warmAudio.on || !ac || !CM.snd) return; warmAudio.on = 1;
+    const jobs = []; CM.snd.names.forEach(n => { for (let v = 0; v < CM.snd.defs[n].n; v++) jobs.push([n, v]); });
+    jobs.sort((a, b) => a[1] - b[1]);
+    const idle = root.requestIdleCallback ? f => root.requestIdleCallback(f, { timeout: 600 }) : f => setTimeout(f, 60);
+    const step = () => { const j = jobs.shift(); if (!j || !ac) return; try { sndBuf(j[0], j[1]); } catch (e) { return; } idle(step); };
+    idle(step);
   }
   function wakeAudio() {
     if (!G.settings.sfx) return;
-    try { const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return; if (!ac) ac = new AC(); if (ac.state === 'suspended') ac.resume(); } catch (e) { ac = null; }
+    try { const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return; if (!ac) ac = new AC(); if (ac.state === 'suspended') ac.resume(); warmAudio(); } catch (e) { ac = null; }
   }
   UI.sfx = sfx;
 
@@ -92,6 +107,27 @@
   };
   const NODE = { fight: ['斗', '小战', '打一场寻常的架。'], elite: ['煞', '硬茬', '更难对付，赢了能得一件行头。'], rest: ['茶', '歇脚', '喝茶回血，或者磨一张牌。'], shop: ['市', '货郎', '买牌、买行头，或者花钱拿掉一张牌。'], event: ['缘', '奇遇', '不知道会碰上什么。'], chest: ['匣', '戏箱', '白捡一件行头。'], boss: ['魁', '压轴', '这一折的首领。'] };
 
+  /* ---------- 小图标：按钮和地图上的记号都用画的，不写单个字 ---------- */
+  const ic = (body, o) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"${o || ''}>${body}</svg>`;
+  const SWORD = '<path d="M6.2 16.4 17.6 4.3 20.4 3.6 19.7 6.4 7.6 17.8Z"/><path d="M3.9 14.2 9.8 20.1" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M6.4 17.6 3.6 20.4" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"/>';
+  const IC = {
+    gear: ic('<path fill-rule="evenodd" d="M12 5.6a6.4 6.4 0 1 0 0 12.8a6.4 6.4 0 0 0 0-12.8Zm0 3.7a2.7 2.7 0 1 1 0 5.4a2.7 2.7 0 0 1 0-5.4Z"/>' + [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<rect x="10.3" y="1.6" width="3.4" height="5" rx="1" transform="rotate(${a} 12 12)"/>`).join('')),
+    deck: ic('<rect x="3.6" y="5.2" width="10.6" height="15" rx="1.7" transform="rotate(-11 9 12.7)" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="9.2" y="3.6" width="10.8" height="15.6" rx="1.8" transform="rotate(9 14.6 11.4)"/>'),
+    fight: ic(SWORD + `<g transform="matrix(-1 0 0 1 24 0)">${SWORD}</g>`),
+    elite: ic('<path d="M6.3 9.6C3.4 8.2 2.2 5 3 1.8C4.6 4.6 6.8 6.4 9.6 7.4ZM17.7 9.6C20.6 8.2 21.8 5 21 1.8C19.4 4.6 17.2 6.4 14.4 7.4Z"/><path fill-rule="evenodd" d="M12 22.4C7.4 20.6 5 16.6 5 11.2C7 9.4 9.4 8.6 12 8.6C14.6 8.6 17 9.4 19 11.2C19 16.6 16.6 20.6 12 22.4ZM7.2 12.4 10.9 14 10.4 15.5C8.6 15.5 7.5 14.4 7.2 12.4ZM16.8 12.4 13.1 14 13.6 15.5C15.4 15.5 16.5 14.4 16.8 12.4ZM9.3 18.1H14.7L13.4 19.4H10.6Z"/>'),
+    rest: ic('<path d="M3.8 10.6H18.2C18.2 15.6 15.6 18.6 11 18.6C6.4 18.6 3.8 15.6 3.8 10.6Z"/><path d="M17.8 12.1C21.4 11.8 21.6 16.4 16.9 16.5M5.4 21.2H16.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M8.2 8.2C7 6.6 9.2 5.4 8.2 3.6M12.6 8.2C11.4 6.6 13.6 5.4 12.6 3.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'),
+    shop: ic('<path d="M8.3 7.4 6.6 3.2 9.9 4.9 12 2.8 14.1 4.9 17.4 3.2 15.7 7.4Z"/><path fill-rule="evenodd" d="M8 8.6H16C20.2 11.6 21.2 15.4 19.6 19.2C18 21.9 6 21.9 4.4 19.2C2.8 15.4 3.8 11.6 8 8.6ZM9.9 12.8V17H14.1V12.8Z"/>'),
+    event: ic('<path d="M8 8.6C8 5.6 9.9 4 12.2 4C14.8 4 16.6 5.6 16.6 7.9C16.6 11 12.5 11.2 12.3 15" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"/><circle cx="12.3" cy="19.6" r="1.8"/>'),
+    chest: ic('<path d="M3.6 10.8C3.6 7.4 5.6 5.4 8.4 5.4H15.6C18.4 5.4 20.4 7.4 20.4 10.8Z"/><path fill-rule="evenodd" d="M3.6 12.4H20.4V20H3.6ZM10.4 12.4V15.2A1.6 1.6 0 0 0 13.6 15.2V12.4Z"/>'),
+    boss: ic('<path d="M3.8 17.2 2.4 6.6 7.9 11 12 3.4 16.1 11 21.6 6.6 20.2 17.2Z"/><rect x="3.8" y="18.8" width="16.4" height="2.6" rx=".8"/>'),
+    play: ic('<path d="M7.2 4.2 19.4 12 7.2 19.8Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'),
+    curtain: ic('<rect x="2.6" y="2.6" width="18.8" height="2.6" rx=".8"/><path d="M3.4 6.4H10.8C10.6 11.4 8.2 14.6 5 16.4L3.4 21.4ZM20.6 6.4H13.2C13.4 11.4 15.8 14.6 19 16.4L20.6 21.4Z"/>'),
+    sun: ic('<circle cx="12" cy="12" r="4.4"/>' + [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M12 1.8V5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" transform="rotate(${a} 12 12)"/>`).join('')),
+    cup: ic('<path d="M7 3.6H17V9C17 12.6 15 14.8 12 14.8C9 14.8 7 12.6 7 9Z"/><path d="M7 5.4H4.2C4.2 8.6 5.4 10.4 7.6 10.8M17 5.4H19.8C19.8 8.6 18.6 10.4 16.4 10.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M11 14.4H13V17.6H16.4V20.6H7.6V17.6H11Z"/>'),
+    book: ic('<path d="M11.2 6.6C8.6 5 5.8 4.6 2.8 5.4V18.8C5.8 18 8.6 18.4 11.2 20ZM12.8 6.6C15.4 5 18.2 4.6 21.2 5.4V18.8C18.2 18 15.4 18.4 12.8 20Z"/>'),
+  };
+  UI.IC = IC;
+
   /* ---------- 牌与行头的样子 ---------- */
   const roseCache = {};
   const TCOL = { atk: '#b8301f', skl: '#1f7360', pow: '#2c3f86', cur: '#4a2f52', sta: '#4a2f52' };
@@ -104,6 +140,12 @@
       `<div class="c-art">${A.cardArt(k.id)}<span class="c-seal">${d.glyph}</span></div>` +
       `<div class="c-type">${CM.TYPE_NAME[d.type]}${rar ? ' · ' + rar : ''}</div><div class="c-desc">${rich(CM.cardDesc(k))}</div></div>`;
   }
+  /* 打仗时手里的牌：数字跟着状态走，变高的标绿，变低的标红 */
+  UI.liveDesc = (c, k) => {
+    const lv = c.liveVals(k), v = lv.v;
+    Object.keys(lv.diff).forEach(key => (v[key] = '\u27e6' + (lv.diff[key] > 0 ? '+' : '-') + v[key] + '\u27e7'));
+    return rich(C[k.id].d(v)).replace(/\u27e6([+-])<b>(\d+)<\/b>\u27e7/g, (m, sg, n) => `<b class="nv ${sg === '+' ? 'up' : 'down'}">${n}</b>`);
+  };
   const relicHTML =(id, cls) => `<span class="relic ${R[id].rar}${cls ? ' ' + cls : ''}" data-tip="relic|${id}">${R[id].glyph}</span>`;
   Object.assign(UI, { cardHTML, relicHTML });
 
@@ -146,9 +188,22 @@
         x = cand.sort((a, b) => out(a) - out(b))[0]; y = Math.max(top, hr.bottom - h + w * 0.15 - th);
       } else { x = ar.left + aw / 2 - tw / 2; y = ar.top + (parseFloat(root.getComputedStyle(app).fontSize) || 16) * 4.4; }
     } else {
-      const r = el.getBoundingClientRect();
-      x = r.left + r.width / 2 - tw / 2; y = r.top - th - 8;
-      if (y < ar.top + 4) y = r.bottom + 8;
+      /* 说明框不许盖住的地方：顶栏、面板的标题、这个人物自己的血条。几个方位里挑一个不碰它们的 */
+      const r = el.getBoundingClientRect(), keep = [], rectOf = q => (q && q !== el && !q.contains(el) ? q.getBoundingClientRect() : null);
+      const unit = el.closest('.unit'), sh = el.closest('.sheet');
+      [rectOf($('.bar')), sh && rectOf($('header', sh)), unit && rectOf($('.hpbar', unit)), unit && rectOf($('.u-name', unit))].forEach(k => k && k.width && keep.push(k));
+      const mx = r.left + r.width / 2 - tw / 2, my = r.top + r.height / 2 - th / 2;
+      const spots = { up: [mx, r.top - th - 8], down: [mx, r.bottom + 8], right: [r.right + 8, my], left: [r.left - tw - 8, my] };
+      const order = unit && el.closest('.u-st') ? ['down', 'right', 'left', 'up'] : ['up', 'down', 'right', 'left'];
+      const cost = ([px, py]) => {
+        const cx = Math.max(ar.left + 6, Math.min(px, ar.right - tw - 6)), cy = Math.max(ar.top + 6, Math.min(py, ar.bottom - th - 6));
+        let c = Math.abs(cx - px) + Math.abs(cy - py) > 1 && cx < r.right && cx + tw > r.left && cy < r.bottom && cy + th > r.top ? 1e6 : 0;   // 挪回屏幕里以后反倒盖住了自己指的东西
+        keep.forEach(k => { const ox = Math.min(cx + tw, k.right) - Math.max(cx, k.left), oy = Math.min(cy + th, k.bottom) - Math.max(cy, k.top); if (ox > 0 && oy > 0) c += ox * oy; });
+        return c;
+      };
+      let best = order[0], bc = Infinity;
+      order.forEach(k => { const c = cost(spots[k]); if (c < bc - 0.5) { bc = c; best = k; } });
+      x = spots[best][0]; y = spots[best][1];
     }
     x = Math.max(ar.left + 6, Math.min(x, ar.right - tw - 6)); y = Math.max(ar.top + 6, Math.min(y, ar.bottom - th - 6));
     tip.style.left = x - ar.left + 'px'; tip.style.top = y - ar.top + 'px';
@@ -176,7 +231,7 @@
     return el;
   }
   function closeOv(el, silent) { if (!el || !el.parentNode) return; el.remove(); hideTip(); if (!silent && el._close) el._close(); }
-  function closeAll() { $$('#overlays .ov').forEach(el => el.remove()); }
+  function closeAll() { $$('#overlays .ov').forEach(el => el.remove()); hideTip(); }
   function topOv() { const l = $$('#overlays .ov'); return l[l.length - 1] || null; }
   function sheet(o) {
     return `<div class="sheet panel ${o.cls || 'mid'}">${o.x ? '<button class="x" data-act="close" aria-label="关闭">✕</button>' : ''}` +
@@ -272,9 +327,9 @@
     const mode = r.mode === 'daily' ? '每日一折 · ' : r.mode === 'race' ? '对台戏 · ' : '';
     return `<div class="bar"><span class="stat hp" data-tip="txt|生命|归零就散戏。灯也跟着暗。">${A.icon.heart}<b id="bar-hp">${hp}</b>/${r.maxHp}</span>` +
       `<span class="stat gold" data-tip="txt|铜钱|在货郎那儿花。">${A.icon.coin}<b id="bar-gold">${r.gold}</b></span>` +
-      `<span class="where">${mode}${act.sub} · ${act.name} · 第 ${r.floor} 步</span>` +
+      `<span class="where">${mode}${act.sub} · ${act.name}${r.path.length ? ' · 第 ' + r.path.length + ' 步' : ''}</span>` +
       `<span class="relics">${r.relics.map(id => relicHTML(id)).join('')}</span>` +
-      `<button class="ibtn" data-act="deck">牌组 <small>${r.deck.length}${(r.spare || []).length ? '＋' + r.spare.length : ''}</small></button><button class="ibtn" data-act="settings" aria-label="设置">设</button></div>`;
+      `<button class="ibtn" data-act="deck" aria-label="牌组" data-tip="txt|牌组|看上台的牌和箱底的牌。">${IC.deck}<small>${r.deck.length}${(r.spare || []).length ? '＋' + r.spare.length : ''}</small></button><button class="ibtn" data-act="settings" aria-label="设置" data-tip="txt|设置|声音、节奏，还有存档和戏谱。">${IC.gear}</button></div>`;
   }
   UI.barHTML = barHTML; UI.setLamp = setLamp;
   UI.refreshBar = () => { const b = $('.bar'); if (b && G.run) b.outerHTML = barHTML(); setLamp(); };
@@ -289,7 +344,7 @@
   function showTitle() {
     G.run = null; G.combat = null; closeAll(); setLamp(); UI.raceHud();
     const has = !!savedRun();
-    const pl = (act, text, sub, cls, dis) => `<button class="plaque${cls ? ' ' + cls : ''}" data-act="${act}"${dis ? ' disabled' : ''}><span>${text}</span>${sub ? `<small>${sub}</small>` : ''}</button>`;
+    const pl = (act, text, sub, cls, dis, icon) => `<button class="plaque${cls ? ' ' + cls : ''}" data-act="${act}"${dis ? ' disabled' : ''}>${IC[icon] || ''}<span>${text}</span>${sub ? `<small>${sub}</small>` : ''}</button>`;
     $('#view').innerHTML = `<section class="title">
       <div class="t-stage">
         <div class="t-lamp">${A.icon.flame}</div>
@@ -300,9 +355,9 @@
         <div class="t-name"><h1>长明</h1><div><div class="t-sub">皮影爬塔牌戏</div><span class="seal">离杆人</span></div></div>
       </div>
       <nav class="t-menu">
-        ${has ? pl('continue', '续戏', '', 'main') : ''}${pl('new', '开戏', '', has ? '' : 'main')}${pl('race', '对台戏', '联机')}${pl('daily', '每日一折')}${pl('board', '英雄榜')}${pl('book', '戏谱', '玩法')}
+        ${has ? pl('continue', '续戏', '', 'main', 0, 'play') : ''}${pl('new', '开戏', '', has ? '' : 'main', 0, 'curtain')}${pl('race', '对台戏', '联机', '', 0, 'fight')}${pl('daily', '每日一折', '', '', 0, 'sun')}${pl('board', '英雄榜', '', '', 0, 'cup')}${pl('book', '戏谱', '玩法', '', 0, 'book')}
       </nav>
-      <div class="t-foot"><span id="chipbox">${chipHTML()}</span><span class="claude-row"><button class="ibtn" data-act="settings">设置</button>${UI.footExtra ? UI.footExtra() : '<claude-people></claude-people><claude-share></claude-share>'}</span></div>
+      <div class="t-foot"><span id="chipbox">${chipHTML()}</span><span class="claude-row"><button class="ibtn" data-act="settings" aria-label="设置">${IC.gear}</button>${UI.footExtra ? UI.footExtra() : '<claude-people></claude-people><claude-share></claude-share>'}</span></div>
     </section>`;
   }
   UI.showTitle = showTitle;
@@ -335,8 +390,8 @@
   }
   const jit = (seed, r, c, k) => ((CM.hash(seed + '|j|' + r + '|' + c + '|' + k) % 1000) / 1000 - 0.5);
   function nodePos(run, n) {
-    if (n.type === 'boss') return [50, 7.5];
-    return [(n.c + 0.5) / CM.MAP.COLS * 100 + jit(run.seed + run.act, n.r, n.c, 'x') * 9, 91 - n.r * 9.9 + jit(run.seed + run.act, n.r, n.c, 'y') * 3];
+    if (n.type === 'boss') return [50, 9.2];
+    return [(n.c + 0.5) / CM.MAP.COLS * 100 + jit(run.seed + run.act, n.r, n.c, 'x') * 9, 94.5 - n.r * 10.46 + jit(run.seed + run.act, n.r, n.c, 'y') * 2.4];
   }
   function renderMap() {
     const run = G.run, map = (G.map = CM.genMap(run.seed, run.act)), act = CM.ACTS[run.act];
@@ -359,15 +414,16 @@
       const [x, y] = nodePos(run, n), k = n.r + '-' + n.c;
       const here = run.pos && run.pos.r === n.r && run.pos.c === n.c;
       const cls = `node ${n.type}${walked[k] ? ' done' : ''}${here ? ' here' : ''}${isOpen(n) ? ' open' : ''}`;
-      nodes += `<button class="${cls}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%" data-act="node" data-r="${n.r}" data-c="${n.c}" data-tip="node|${n.type}"${isOpen(n) ? '' : ' disabled'} aria-label="${NODE[n.type][1]}">${NODE[n.type][0]}</button>`;
+      nodes += `<button class="${cls}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%" data-act="node" data-r="${n.r}" data-c="${n.c}" data-tip="node|${n.type}"${isOpen(n) ? '' : ' disabled'} aria-label="${NODE[n.type][1]}">${IC[n.type]}</button>`;
     });
     $('#view').innerHTML = `<section class="mapscreen">${barHTML()}
       <div class="body"><aside class="act-card"><h2>${act.name}</h2><div class="a-sub">${act.sub}</div><p class="a-blurb">${act.blurb}</p></aside>
       <div class="mapwrap" id="mapwrap"><div class="map"><svg class="lines" viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${nodes}</div></div></div>
-      <div class="legend">${Object.keys(NODE).map(k => `<span><b>${NODE[k][0]}</b>${NODE[k][1]}</span>`).join('')}</div></section>`;
+      <div class="legend">${Object.keys(NODE).map(k => `<span><b>${IC[k]}</b>${NODE[k][1]}</span>`).join('')}</div></section>`;
     setLamp(); UI.raceHud();
     const first = $('.node.open') || $('.node.here');
-    if (first && first.scrollIntoView) { try { first.scrollIntoView({ block: 'center' }); } catch (e) { /* 老浏览器 */ } }
+    /* 只滚地图自己这一块；scrollIntoView 会连外层一起推，把顶栏和图例压到地图上 */
+    const wrap = $('#mapwrap'); if (first && wrap) wrap.scrollTop = Math.max(0, first.offsetTop - wrap.clientHeight / 2);
   }
   function enterNode(r, c) {
     const run = G.run, map = G.map; if (!run || run.phase !== 'map') return;
@@ -392,7 +448,9 @@
 
   /* ---------- 战后 ---------- */
   function showReward() {
-    const run = G.run, rw = CM.rewardFor(run), st = run.node.rw || (run.node.rw = { got: 0, card: 0, brel: 0 });
+    const run = G.run, st = run.node.rw || (run.node.rw = { got: 0, card: 0, brel: 0 });
+    /* 奖励只算一次，记在这一步上：刷新再续戏看到的还是同一份，不会像又发了一遍 */
+    const rw = st.r || (st.r = CM.rewardFor(run));
     if (!st.got) { st.got = 1; run.gold += rw.gold; if (rw.relic) CM.gainRelic(run, rw.relic); sfx('coin'); }
     save(true);
     if ($('.combat')) renderMap();
@@ -443,7 +501,7 @@
   function showRest() {
     const run = G.run, heal = CM.restHeal(run), noHeal = CM.has(run, 'mask');
     const el = openOv(sheet({ cls: 'mid', title: '歇脚', brush: true, body: `<div class="scene"><div class="glyphbox"><span>茶</span></div><div class="text"><p class="story">幕后有一张条凳，一壶温着的茶。锣鼓声隔着几层布，听起来很远。</p><div class="opts">
-      <button class="opt" data-act="tea"${noHeal ? ' disabled' : ''}><b>喝茶</b><span>${noHeal ? '戴着无常面具，喝不下去' : `回复 ${Math.min(heal, run.maxHp - run.hp)} 点生命`}</span></button>
+      <button class="opt" data-act="tea"${noHeal ? ' disabled' : ''}><b>喝茶</b><span>${noHeal ? '戴着无常面具，喝不下去' : run.hp >= run.maxHp ? '你没受伤，喝一口只是歇歇' : `回复 ${Math.min(heal, run.maxHp - run.hp)} 点生命`}</span></button>
       <button class="opt" data-act="hone"${run.deck.some(CM.canUpgrade) ? '' : ' disabled'}><b>磨戏</b><span>挑一张牌升级</span></button></div></div></div>` }), { lock: true });
     el._acts = {
       tea() { CM.heal(run, heal); run.node.done = 1; sfx('heal'); toast('缓过来了'); leaveNode(); },
@@ -456,7 +514,7 @@
   }
 
   function showShop() {
-    const run = G.run, sh = CM.shopFor(run), sold = run.node.sold || (run.node.sold = []);
+    const run = G.run, sh = run.node.shop || (run.node.shop = CM.shopFor(run)), sold = run.node.sold || (run.node.sold = []);
     const pr = p => CM.price(run, p);
     const priceTag = p => `<span class="price${run.gold < p ? ' no' : ''}">${A.icon.coin}${p}</span>`;
     const draw = () => sheet({ cls: 'wide shop', title: '货郎', brush: true, x: false, sub: `影子里伸出一副担子。“随便看，都是好东西。”　你有 <b style="color:var(--gold)">${run.gold}</b> 铜钱`,
@@ -593,15 +651,16 @@
     tab = tab || 'how';
     const tabs = [['how', '玩法'], ['kw', '词条'], ['cards', '戏牌'], ['relics', '行头'], ['foes', '群偶']];
     const body = () => {
-      if (tab === 'how') return `<div class="howto">
-        <h4>这出戏</h4><p>大幕后头只有一盏长明灯。灯亮着，幕上的影子就活着。如今灯油快干了，偶们一个个发了疯。你是一只自己挣断了杆子的偶，要一层层爬上灯阁，去给灯添油。</p>
-        <h4>怎么走</h4><p>一局三折：后台、台口、灯阁。每一折是一张岔路图，从下往上挑一条路走到顶，打倒压轴的首领，才能上下一层。生命不会自己回满，走哪条路要掂量。</p>
-        <h4>怎么打</h4><p>每回合你有 3 点火，从牌库最上面抽 5 张牌。打牌要花火，火用完或者不想打了就结束回合，轮到对手。对手头顶的牌子写着它下一步要干什么。红色的「招」打人，绿色的「技」防守或做手脚，蓝色的「功」打出后整场都生效。</p>
-        <h4>牵丝</h4><p>这出戏的窍门。很多牌会往对手身上系线，线越多，你每一下打得越疼。连打几下的牌和牵丝最配。有些牌还能把线收回来，换成别的好处。</p>
-        <h4>牌库</h4><p>上台的牌永远是 30 张，开打时洗成一摞牌库。打出去的牌、回合结束时没打的牌，都按先后顺序塞回最底下。所以这一轮你怎么出，下一轮它们就按什么顺序回来。有些牌、行头和对手会把牌库打乱，顺序就得重新来。打仗时点「牌库」能看接下来的先后。</p>
-        <h4>攒家当</h4><p>打赢了能学新牌，硬茬和戏箱给「行头」，行头整局都生效。牌组只放 30 张：新牌到手，要么换下一张旧的，要么先收进箱底。不打仗的时候点右上角「牌组」，你拿到过的牌都在里面，上台的和箱底的随便对调。歇脚的时候可以磨牌。</p>
-        <h4>怎么点</h4><p>电脑上：点牌就打出，要选对手的牌点完牌再点对手。数字键 1 到 0 出牌，E 结束回合。手机上：先点一下牌看清楚，再点一下打出，或者点对手。</p>
-        <h4>对台戏和每日一折</h4><p>对台戏是和朋友拿同一张戏单比谁走得远。每日一折每天换一张戏单，所有人都一样，只演第一折，成绩记在榜上。</p></div>`;
+      if (tab === 'how') return `<div class="howto">${[
+        ['curtain', '这出戏', '大幕后头只有一盏长明灯。灯亮着，幕上的影子就活着。灯油快干了，你是一只挣断了杆子的偶，要爬上灯阁去添油。'],
+        ['boss', '怎么走', '一局三折。每一折是一张岔路图，从下往上挑一条路，打倒压轴的首领才能上楼。生命不会自己回满。'],
+        ['fight', '怎么打', '每回合 3 点火，抽 5 张牌。打牌花火，打完就结束回合。对手头顶的牌子写着它下一步要干什么。'],
+        ['event', '牵丝', '这出戏的窍门。往对手身上系线，线越多，你每一下打得越疼。连打几下的牌和它最配。'],
+        ['deck', '牌库', '上台的牌永远是 30 张。打出去的和没打的，都按先后塞回最底下。有的牌和对手会把顺序打乱。'],
+        ['chest', '攒家当', '打赢了学新牌，硬茬和戏箱给行头。新牌到手，换下一张旧的，或者先收进箱底。歇脚时可以磨牌。'],
+        ['play', '怎么点', '电脑：点牌打出，要选对手的再点对手。数字键出牌，E 结束回合。手机：先点一下看清，再点一下打出。'],
+        ['cup', '对台戏和每日一折', '对台戏是和朋友拿同一张戏单比谁走得远。每日一折每天一张戏单，只演第一折，成绩上榜。'],
+      ].map(x => `<section><i>${IC[x[0]]}</i><div><h4>${x[1]}</h4><p>${x[2]}</p></div></section>`).join('')}</div>`;
       if (tab === 'kw') return `<div class="kwlist">${Object.keys(CM.KEYWORDS).map(k => `<div>${kwSeal(k)}<b>${k}</b>${esc(CM.KEYWORDS[k])}</div>`).join('')}</div>`;
       if (tab === 'cards') return `<div class="cards-grid">${sortCards(Object.keys(C).filter(id => C[id].rar !== 'x').map(id => ({ id, up: 0 }))).map(k => cardHTML(k)).join('')}</div>`;
       if (tab === 'relics') return `<div class="shoprow">${Object.keys(R).map(id => `<div class="relicitem" style="cursor:default">${relicHTML(id, 'big')}<h5>${R[id].name}</h5><p>${R[id].d}</p></div>`).join('')}</div>`;
@@ -784,6 +843,9 @@
     app.addEventListener('pointerdown', ev => { G.touch = ev.pointerType === 'touch' || ev.pointerType === 'pen'; }, true);
     app.addEventListener('mouseover', ev => { if (G.touch) return; let t = ev.target.closest('[data-tip]'); if (t && t.closest('#hand')) { const cd = t.closest('.card'); if (!cd || !(cd.classList.contains('hov') || cd.classList.contains('sel'))) t = null; } if (t) { if (t !== tipFor) showTip(t); } else if (tipFor) hideTip(); });
     app.addEventListener('mouseleave', hideTip);
+    /* 点了以后画面常常整块重画：说明框指的东西要是已经不在了，就把框收掉，别留在原地 */
+    const dropStale = () => setTimeout(() => { if (tipFor && !tipFor.isConnected) hideTip(); }, 0);
+    app.addEventListener('click', dropStale); document.addEventListener('keyup', dropStale);
     app.addEventListener('click', ev => { if (!G.touch) return; const t = ev.target.closest('[data-tip]'); if (t && !t.closest('#hand')) { showTip(t); clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, 4200); } else hideTip(); }, true);
     document.addEventListener('keydown', ev => {
       if (ev.target && /^(INPUT|TEXTAREA)$/.test(ev.target.tagName)) { if (ev.key === 'Enter') { const ov = ev.target.closest('.ov'); const b = ov && $('.field .btn, footer .btn:last-child', ov); if (b) b.click(); } return; }

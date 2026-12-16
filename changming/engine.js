@@ -247,6 +247,13 @@
     startTurn() {
       if (this.over) return;
       const p = this.player, s = p.st;
+      /* 灼：等对手这一回合全演完才烧。先烧敌人身上的，下面再烧你身上的 */
+      if (this.turn > 0) for (const e of this.enemies.slice()) {
+        if (e.dead || !(e.st.burn > 0)) continue;
+        const n = e.st.burn; if (!s.wildfire) e.st.burn--;
+        this.fx.push({ t: 'burn', who: e, n }); this.loseHp(e, n);
+        if (this.over) return;
+      }
       this.turn++; this.run.stats.turns++; this.phase = 'player';
       if (this.turn > 1) p.block = 0;
       this.energy = Math.max(0, this.maxEnergy + (this.turn === 1 && this.has('oilpot') ? 1 : 0) + (s.everlamp || 0) + (s.nextEnergy || 0) - (s.drain || 0));
@@ -318,11 +325,6 @@
     enemyStep(e) {
       if (e.dead || this.over) return;
       e.block = 0;
-      if (e.st.burn > 0) {
-        const n = e.st.burn; if (!this.player.st.wildfire) e.st.burn--;
-        this.fx.push({ t: 'burn', who: e, n }); this.loseHp(e, n);
-        if (e.dead || this.over) return;
-      }
       if (e.st.stun > 0) { e.st.stun = 0; this.fx.push({ t: 'note', who: e, text: '眩晕' }); }
       else { const m = e.def.moves[e.move]; this.fx.push({ t: 'move', who: e, name: m.name, it: m.it }); m.fn(this, e); }
       if (this.over) return;
@@ -335,6 +337,23 @@
       const o = { it: m.it, name: m.name, mix: m.mix || 0 };
       if (m.d) { o.dmg = this.calcAtk(e, this.player, m.d, {}); o.hits = m.h || 1; }
       return o;
+    }
+    /* 牌面上该写的数：把你身上的气势、乏力、身段、怯场算进去；台上只剩一个对手时，连它身上的牵丝、破绽也算。
+       只改显示，不动结算。diff 记每个数比原来高了还是低了 */
+    liveVals(k, tgt) {
+      const d = CM.CARDS[k.id], v = Object.assign({}, CM.cardVals(k)), s = this.player.st, out = { v, diff: {} };
+      const al = this.alive(), t = tgt || (al.length === 1 ? al[0] : null);
+      const put = (key, n) => { if (n !== v[key]) { out.diff[key] = n > v[key] ? 1 : -1; v[key] = n; } };
+      if (d.type === 'atk' && typeof v.d === 'number') {
+        const tt = { st: t ? Object.assign({}, t.st) : {} };
+        if (k.id === 'reel') tt.st.thread = 0;
+        const scaled = s.weary > 0 || tt.st.expose > 0;   // 这两张牌的加成是后算的，有乘除时牌面只写得出大概，干脆不改
+        if (!((k.id === 'reel' || k.id === 'canter') && scaled)) put('d', this.calcAtk(this.player, tt, v.d, k.id === 'heft' ? { mightMul: 3 } : {}));
+      }
+      const blk = key => { if (typeof v[key] !== 'number') return; let n = v[key] + (s.poise || 0); if (s.fright > 0) n = Math.floor(n * 0.75); put(key, Math.max(0, n)); };
+      if (k.id !== 'swallow' && k.id !== 'muddle') blk('b');
+      if (k.id === 'dodge') blk('x');
+      return out;
     }
     /* —— 伤害与状态 —— */
     calcAtk(src, tgt, base, opt) {

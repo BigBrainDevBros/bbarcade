@@ -94,6 +94,7 @@
       else { hand.insertAdjacentHTML('beforeend', UI.cardHTML(k, { attr: `data-act="hand" data-uid="${k.uid}"`, cls: 'enter' })); el = hand.lastElementChild; setTimeout(() => el.classList.remove('enter'), 420 * G.spd); }
       el.classList.toggle('no', !c.canPlay(k, null));
       el.classList.toggle('sel', sel === k.uid);
+      const ld = UI.liveDesc(c, k), box = el._ld !== ld && $('.c-desc', el); if (box) { el._ld = ld; box.innerHTML = ld; }
     });
     Object.keys(have).forEach(id => have[id].remove());
     if (sel != null && !c.hand.some(k => k.uid === sel)) sel = null;
