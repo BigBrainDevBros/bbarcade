@@ -88,7 +88,12 @@
   };
   UI.ST = ST;
   const KW_ST = {}; Object.keys(ST).forEach(k => { if (CM.KEYWORDS[ST[k][1]] && !KW_ST[ST[k][1]]) KW_ST[ST[k][1]] = k; });
-  const kwSeal = k => KW_ST[k] ? `<span class="st ${KW_ST[k]}">${ST[KW_ST[k]][0]}</span>` : `<span class="st plain">${k === '格挡' ? '挡' : k.charAt(0)}</span>`;
+  // 状态、行头这些小牌子上画什么：有画用画，没画才退回那个字
+  const ICN = CM.ICN || { relic: {}, st: {}, intent: {}, scene: {}, misc: {} };
+  const stGlyph = k => ICN.st[k] || (ST[k] ? ST[k][0] : '');
+  const KW_IC = { '格挡': 'shield', '焚': 'burnt', '虚': 'ghost', '火': 'flame', '牌库': 'deck', '打乱': 'shuffle', '箱底': 'chest' };
+  const kwSeal = k => KW_ST[k] ? `<span class="st ${KW_ST[k]}">${stGlyph(KW_ST[k])}</span>` : `<span class="st plain">${ICN.misc[KW_IC[k]] || (k === '格挡' ? '挡' : k.charAt(0))}</span>`;
+  Object.assign(UI, { ICN, stGlyph });
   // 台上某个状态此刻到底意味着什么：把层数代进去说
   const stNow = (k, n) => {
     switch (k) {
@@ -146,7 +151,7 @@
     Object.keys(lv.diff).forEach(key => (v[key] = '\u27e6' + (lv.diff[key] > 0 ? '+' : '-') + v[key] + '\u27e7'));
     return rich(C[k.id].d(v)).replace(/\u27e6([+-])<b>(\d+)<\/b>\u27e7/g, (m, sg, n) => `<b class="nv ${sg === '+' ? 'up' : 'down'}">${n}</b>`);
   };
-  const relicHTML =(id, cls) => `<span class="relic ${R[id].rar}${cls ? ' ' + cls : ''}" data-tip="relic|${id}">${R[id].glyph}</span>`;
+  const relicHTML =(id, cls) => `<span class="relic ${R[id].rar}${cls ? ' ' + cls : ''}" data-tip="relic|${id}" role="img" aria-label="${R[id].name}">${ICN.relic[id] || R[id].glyph}</span>`;
   Object.assign(UI, { cardHTML, relicHTML });
 
   /* ---------- 提示框 ---------- */
@@ -159,7 +164,7 @@
     }
     if (p[0] === 'kw') return CM.KEYWORDS[p[1]] ? `<div class="tk">${kwSeal(p[1])}<p><b>${p[1]}</b>${esc(CM.KEYWORDS[p[1]])}</p></div>` : '';
     if (p[0] === 'relic') return `<h6>${R[p[1]].name}</h6><p>${rich(R[p[1]].d)}</p>`;
-    if (p[0] === 'st') { const s = ST[p[1]]; return s ? `<div class="tk"><span class="st ${s[3] || p[1]}">${s[0]}<b>${p[2]}</b></span><p><b>${s[1]}</b>${esc(stNow(p[1], +p[2]))}</p></div>` : ''; }
+    if (p[0] === 'st') { const s = ST[p[1]]; return s ? `<div class="tk"><span class="st ${s[3] || p[1]}">${stGlyph(p[1])}<b>${p[2]}</b></span><p><b>${s[1]}</b>${esc(stNow(p[1], +p[2]))}</p></div>` : ''; }
     if (p[0] === 'node') { const n = NODE[p[1]]; return `<h6>${n[1]}</h6><p>${n[2]}</p>`; }
     if (p[0] === 'txt') return `<h6>${esc(p[1])}</h6>${p[2] ? `<p>${esc(p[2])}</p>` : ''}`;
     if (p[0] === 'intent' && G.combat) { const e = G.combat.enemies.find(x => x.uid === +p[1]); return e ? UI.intentTip(e) : ''; }
@@ -500,7 +505,7 @@
 
   function showRest() {
     const run = G.run, heal = CM.restHeal(run), noHeal = CM.has(run, 'mask');
-    const el = openOv(sheet({ cls: 'mid', title: '歇脚', brush: true, body: `<div class="scene"><div class="glyphbox"><span>茶</span></div><div class="text"><p class="story">幕后有一张条凳，一壶温着的茶。锣鼓声隔着几层布，听起来很远。</p><div class="opts">
+    const el = openOv(sheet({ cls: 'mid', title: '歇脚', brush: true, body: `<div class="scene"><div class="glyphbox"><span>${ICN.scene.rest || '茶'}</span></div><div class="text"><p class="story">幕后有一张条凳，一壶温着的茶。锣鼓声隔着几层布，听起来很远。</p><div class="opts">
       <button class="opt" data-act="tea"${noHeal ? ' disabled' : ''}><b>喝茶</b><span>${noHeal ? '戴着无常面具，喝不下去' : run.hp >= run.maxHp ? '你没受伤，喝一口只是歇歇' : `回复 ${Math.min(heal, run.maxHp - run.hp)} 点生命`}</span></button>
       <button class="opt" data-act="hone"${run.deck.some(CM.canUpgrade) ? '' : ' disabled'}><b>磨戏</b><span>挑一张牌升级</span></button></div></div></div>` }), { lock: true });
     el._acts = {
@@ -520,7 +525,7 @@
     const draw = () => sheet({ cls: 'wide shop', title: '货郎', brush: true, x: false, sub: `影子里伸出一副担子。“随便看，都是好东西。”　你有 <b style="color:var(--gold)">${run.gold}</b> 铜钱`,
       body: `<div class="shopgrid"><div class="shoprow pick">${sh.cards.map((k, i) => `<div class="priced${sold.indexOf('c' + i) >= 0 ? ' sold' : ''}">${cardHTML(k, { attr: `data-act="buyc" data-i="${i}"`, cls: run.gold < pr(k.price) ? 'off' : '' })}${priceTag(pr(k.price))}</div>`).join('')}</div>
         <div class="shoprow">${sh.relics.map((x, i) => `<div class="priced${sold.indexOf('r' + i) >= 0 ? ' sold' : ''}"><div class="relicitem" data-act="buyr" data-i="${i}">${relicHTML(x.id, 'big')}<h5>${R[x.id].name}</h5><p>${R[x.id].d}</p></div>${priceTag(pr(x.price))}</div>`).join('')}
-        <div class="priced${sold.indexOf('x') >= 0 ? ' sold' : ''}"><div class="relicitem${run.deck.some(CM.isCurse) ? '' : ' off'}" data-act="buyx"><span class="relic s big">解</span><h5>解咒</h5><p>拿掉牌组里的一张咒牌，空位从箱底补一张。</p></div>${priceTag(pr(run.removeCost))}</div></div></div>`,
+        <div class="priced${sold.indexOf('x') >= 0 ? ' sold' : ''}"><div class="relicitem${run.deck.some(CM.isCurse) ? '' : ' off'}" data-act="buyx"><span class="relic s big">${ICN.misc.uncurse || '解'}</span><h5>解咒</h5><p>拿掉牌组里的一张咒牌，空位从箱底补一张。</p></div>${priceTag(pr(run.removeCost))}</div></div></div>`,
       foot: `<button class="btn" data-act="go">走了</button>` });
     const el = openOv(draw(), { lock: true });
     const redraw = () => { el.innerHTML = draw(); save(false); UI.refreshBar(); };
@@ -541,7 +546,7 @@
 
   function showEvent() {
     const run = G.run, ev = CM.eventFor(run);
-    const el = openOv(sheet({ cls: 'mid', title: ev.name, brush: true, body: `<div class="scene"><div class="glyphbox"><span>${ev.glyph}</span></div><div class="text"><p class="story">${ev.text}</p><div class="opts" id="ev-opts">${ev.opts.map((o, i) => `<button class="opt" data-act="evo" data-i="${i}"${o.need && !o.need(run) ? ' disabled' : ''}><b>${o.t}</b><span>${o.d}</span></button>`).join('')}</div></div></div>` }), { lock: true });
+    const el = openOv(sheet({ cls: 'mid', title: ev.name, brush: true, body: `<div class="scene"><div class="glyphbox"><span>${ICN.scene[ev.id] || ev.glyph}</span></div><div class="text"><p class="story">${ev.text}</p><div class="opts" id="ev-opts">${ev.opts.map((o, i) => `<button class="opt" data-act="evo" data-i="${i}"${o.need && !o.need(run) ? ' disabled' : ''}><b>${o.t}</b><span>${o.d}</span></button>`).join('')}</div></div></div>` }), { lock: true });
     el._acts = {
       async evo(b) {
         const o = ev.opts[+b.dataset.i]; if (o.need && !o.need(run)) return;

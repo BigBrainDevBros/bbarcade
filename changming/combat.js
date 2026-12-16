@@ -5,7 +5,8 @@
 
   let c = null, sel = null, shown = new Map();
 
-  const IT = { atk: ['攻', ''], atkdebuff: ['攻', ''], atkdef: ['攻', ''], def: ['守', 'def', '防守'], buff: ['势', 'buff', '壮胆'], debuff: ['咒', 'debuff', '使坏'], summon: ['唤', 'summon', '叫人'], charge: ['蓄', 'charge', '蓄力'], stun: ['晕', 'stun', '眩晕'] };
+  const IT = { atk: ['攻', '', '', 'atk'], atkdebuff: ['攻', '', '', 'atk'], atkdef: ['攻', '', '', 'atk'], def: ['守', 'def', '防守', 'def'], buff: ['势', 'buff', '壮胆', 'buff'], debuff: ['咒', 'debuff', '使坏', 'debuff'], summon: ['唤', 'summon', '叫人', 'summon'], charge: ['蓄', 'charge', '蓄力', 'charge'], stun: ['晕', 'stun', '眩晕', 'stun'] };
+  const ICN = UI.ICN;
   const IT_TIP = { atk: '', atkdebuff: '还会顺手给你添点麻烦。', atkdef: '同时给自己加格挡。', def: '它要防守，这回合不打你。', buff: '它要给自己或同伙加强。', debuff: '它要给你添麻烦，不直接打你。', summon: '它要叫帮手上台。', charge: '它在憋一个大的，下一手会很疼。', stun: '它晕着，这回合什么也做不了。' };
   const BAD = { thread: 1, burn: 1, expose: 1, weary: 1, fright: 1, stun: 1, drain: 1 };
 
@@ -16,8 +17,8 @@
     if (e.dead || !c || c.over) return '';
     const it = c.intent(e), g = IT[it.it] || IT.buff;
     let txt = g[2] || '';
-    if (it.dmg != null) txt = `<b>${it.dmg}</b>${it.hits > 1 ? '×' + it.hits : ''}${it.it === 'atkdebuff' ? ' <small>咒</small>' : it.it === 'atkdef' ? ' <small>守</small>' : ''}`;
-    return `<span class="intent ${g[1]}" data-tip="intent|${e.uid}"><em>${g[0]}</em>${txt}</span>`;
+    if (it.dmg != null) txt = `<b>${it.dmg}</b>${it.hits > 1 ? '×' + it.hits : ''}${it.it === 'atkdebuff' ? ` <small>${ICN.misc.eye || '咒'}</small>` : it.it === 'atkdef' ? ` <small>${ICN.misc.shield || '守'}</small>` : ''}`;
+    return `<span class="intent ${g[1]}" data-tip="intent|${e.uid}"><em>${ICN.intent[g[3]] || g[0]}</em>${txt}</span>`;
   }
   UI.intentTip = e => {
     const it = c.intent(e);
@@ -39,7 +40,7 @@
     el._acts = {};
   }
   function stHTML(st) {
-    return Object.keys(st).filter(k => st[k] > 0 && ST[k]).map(k => { const s = ST[k]; return `<span class="st ${s[3] || k}" data-k="${k}" data-tip="st|${k}|${st[k]}">${s[0]}<b>${st[k]}</b></span>`; }).join('');
+    return Object.keys(st).filter(k => st[k] > 0 && ST[k]).map(k => { const s = ST[k]; return `<span class="st ${s[3] || k}" data-k="${k}" data-tip="st|${k}|${st[k]}">${UI.stGlyph(k)}<b>${st[k]}</b></span>`; }).join('');
   }
   function plateHTML(name, s, maxHp) {
     return `<div class="u-plate"><div class="u-name">${esc(name)}</div><div class="hpbar${s.block > 0 ? ' blk' : ''}"><i style="width:${Math.max(0, s.hp / maxHp * 100)}%"></i><span>${s.hp}/${maxHp}</span></div>` +
@@ -304,9 +305,9 @@
         <div class="side-foes" id="foes">${c.enemies.map(foeHTML).join('')}</div>
       </div>
       <div class="deskbar">
-        <div class="desk-l"><div class="energy" id="energy" data-tip="txt|火|出牌要花的点数，每回合回满。"></div><button class="pile" id="p-draw" data-act="pile" data-p="draw">牌库 <b id="n-draw">0</b></button></div>
+        <div class="desk-l"><div class="energy" id="energy" data-tip="txt|火|出牌要花的点数，每回合回满。"></div><button class="pile" id="p-draw" data-act="pile" data-p="draw" aria-label="牌库" data-tip="txt|牌库|点开看牌库里还有哪些牌、按什么顺序抽。">${ICN.misc.deck || '牌库 '}<b id="n-draw">0</b></button></div>
         <div class="hand" id="hand"><div class="hintline" id="hint"></div></div>
-        <div class="desk-r"><button class="btn endturn" id="endturn" data-act="endturn">结束回合</button><button class="pile" id="p-exh" data-act="pile" data-p="exh" hidden>焚 <b id="n-exh">0</b></button></div>
+        <div class="desk-r"><button class="btn endturn" id="endturn" data-act="endturn">结束回合</button><button class="pile" id="p-exh" data-act="pile" data-p="exh" aria-label="焚去的牌" data-tip="txt|焚去的牌|这场戏里已经焚掉、不再回牌库的牌。" hidden>${ICN.misc.burnt || '焚 '}<b id="n-exh">0</b></button></div>
       </div></section>`;
     c.enemies.forEach(e => { if (e.dead) { const el = unitEl(e); if (el) el.classList.add('dead', 'gone'); } });
     if (back) setTimeout(() => toast('接着上次的地方往下演'), 500);

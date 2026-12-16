@@ -464,3 +464,13 @@ table.board td.n { font-family: var(--f-title); color: var(--gold); width: 2.5em
 .sheet .cards-row.pick { padding-top: .7em; }
 .sheet .cards-row.pick .card:hover { transform: translateY(-.3em) scale(1.03); }
 @media (max-aspect-ratio: 5/6) { .unit, .unit.small { --hh: var(--h); } }
+
+/* ---------- 小画：行头、状态、出招牌子、牌库都画出来，不写单个字 ---------- */
+.relic .ic { width: 1.4em; height: 1.4em; filter: drop-shadow(0 .04em 0 rgba(0, 0, 0, .35)); }
+.relic.big .ic { width: 1.5em; height: 1.5em; }
+.st .ic { width: 1.06em; height: 1.06em; }
+.intent em .ic { width: 1.14em; height: 1.14em; }
+.intent small { display: inline-flex; align-items: center; }
+.intent small .ic { width: .95em; height: .95em; }
+.pile .ic { width: 1.3em; height: 1.3em; color: var(--gold); }
+.scene .glyphbox .ic { width: 1.06em; height: 1.06em; }
