@@ -53,7 +53,7 @@
   UI.sfx = sfx;
 
   /* ---------- 文字 ---------- */
-  const KW_HI = ['牵丝', '破绽', '乏力', '怯场', '气势', '身段', '眩晕', '倒刺', '格挡', '打乱', '牌库', '灼', '焚', '虚'];
+  const KW_HI = ['牵丝', '破绽', '乏力', '怯场', '气势', '身段', '眩晕', '倒刺', '格挡', '打乱', '牌库', '灼', '焚', '虚', '火'];
   const kwRe = new RegExp('(' + KW_HI.join('|') + ')', 'g');
   const rich = s => esc(s).replace(/(\d+)/g, '<b>$1</b>').replace(kwRe, '<span class="kw" data-tip="kw|$1">$1</span>');
   const kwOf = s => Object.keys(CM.KEYWORDS).filter(k => k !== '火' && s.indexOf(k) >= 0);
@@ -381,7 +381,7 @@
   function runNode() {
     const run = G.run, t = run.node.type;
     if (t === 'fight' || t === 'elite' || t === 'boss') return run.node.won ? showReward() : UI.startCombat();
-    if (run.node.done) return leaveNode();
+    if (run.node.done) return run.node.pend && run.node.pend.length ? showEventRest() : leaveNode();
     if (t === 'chest') return showChest();
     if (t === 'rest') return showRest();
     if (t === 'shop') return showShop();
@@ -468,7 +468,7 @@
     const redraw = () => { el.innerHTML = draw(); save(false); UI.refreshBar(); };
     const pay = p => { if (run.gold < p) { toast('铜钱不够'); return false; } run.gold -= p; sfx('coin'); return true; };
     el._acts = {
-      async buyc(b) { const i = +b.dataset.i, k = sh.cards[i]; if (sold.indexOf('c' + i) >= 0 || !pay(pr(k.price))) return; sold.push('c' + i); redraw(); await gainCard(k.id, k.up); redraw(); },
+      async buyc(b) { const i = +b.dataset.i, k = sh.cards[i]; if (sold.indexOf('c' + i) >= 0 || !pay(pr(k.price))) return; sold.push('c' + i); const nk = CM.addCard(run, k.id, k.up); redraw(); await placeCard(nk); redraw(); },
       buyr(b) { const i = +b.dataset.i, x = sh.relics[i]; if (sold.indexOf('r' + i) >= 0 || !pay(pr(x.price))) return; CM.gainRelic(run, x.id); sold.push('r' + i); toast('买下「' + R[x.id].name + '」'); redraw(); },
       async buyx() {
         if (sold.indexOf('x') >= 0) return;
@@ -490,19 +490,39 @@
         if (run.evSeen.indexOf(ev.id) < 0) run.evSeen.push(ev.id);
         run.node.done = 1;
         const res = CM.runOps(run, o.ops, CM.rngFor(run, 'evr|' + run.act + '|' + run.node.r + '|' + run.node.c));
+        /* 还要玩家挑牌才算完的事先记进存档：挑到一半页面没了，续戏时接着挑，不会白丢 */
+        run.node.evn = ev.name;
+        run.node.pend = res.pending.filter(p => p.k !== 'gain').map(p => p.k === 'rare' ? { k: p.k, cards: p.cards } : { k: p.k });
         save(false); sfx('click'); UI.refreshBar();
-        for (const p of res.pending) {
-          if (p.k === 'remove') { if (await uncurse(false)) res.log.push('解掉了一张咒牌'); }
-          if (p.k === 'gain') await placeCard(p.card, p.forced);
-          if (p.k === 'upgrade') { if (run.deck.some(CM.canUpgrade)) { const k = await pickCard({ title: '磨哪一出', cards: run.deck, ok: CM.canUpgrade, upgrade: true, confirm: '磨它' }); if (k) { k.up = 1; res.log.push('「' + CM.cardName(k) + '」磨好了'); } } }
-          if (p.k === 'rare') { const k = await pickCard({ title: '学哪一手绝活', cards: p.cards, confirm: '学这个' }); if (k) { await gainCard(k.id, k.up); res.log.push('学会了「' + CM.cardName(k) + '」'); } }
-        }
-        save(false); UI.refreshBar();
-        const box = $('#ev-opts', el);
-        box.innerHTML = `<ul class="lines">${(res.log.length ? res.log : ['什么也没发生。']).map(t => `<li><span>${esc(t)}</span></li>`).join('')}</ul><div style="display:flex;justify-content:flex-end;margin-top:.6em"><button class="btn" data-act="go">继续赶路</button></div>`;
+        await settle(res.pending, res.log);
+        evDone(el, res.log);
       },
       go() { leaveNode(); },
     };
+  }
+  async function settle(list, log) {
+    const run = G.run, nd = run.node;
+    for (const p of list) {
+      if (p.k === 'remove') { if (await uncurse(false)) log.push('解掉了一张咒牌'); }
+      if (p.k === 'gain') await placeCard(p.card, p.forced);
+      if (p.k === 'upgrade') { if (run.deck.some(CM.canUpgrade)) { const k = await pickCard({ title: '磨哪一出', cards: run.deck, ok: CM.canUpgrade, upgrade: true, confirm: '磨它' }); if (k) { k.up = 1; log.push('「' + CM.cardName(k) + '」磨好了'); } } }
+      if (p.k === 'rare') { const k = await pickCard({ title: '学哪一手绝活', cards: p.cards, confirm: '学这个' }); if (k) { const nk = CM.addCard(run, k.id, k.up); if (nd.pend) nd.pend.shift(); save(false); await placeCard(nk); log.push('学会了「' + CM.cardName(k) + '」'); continue; } }
+      if (p.k !== 'gain' && nd.pend) { nd.pend.shift(); save(false); }
+    }
+    delete nd.pend;
+    save(false); UI.refreshBar();
+  }
+  function evDone(el, log) {
+    const box = $('#ev-opts', el); if (!box) return;
+    box.innerHTML = `<ul class="lines">${(log.length ? log : ['什么也没发生。']).map(t => `<li><span>${esc(t)}</span></li>`).join('')}</ul><div style="display:flex;justify-content:flex-end;margin-top:.6em"><button class="btn" data-act="go">继续赶路</button></div>`;
+  }
+  /* 续戏时，奇遇里还没挑完的牌接着挑 */
+  async function showEventRest() {
+    const run = G.run, log = [];
+    const el = openOv(sheet({ cls: 'mid', title: run.node.evn || '奇遇', brush: true, body: `<div class="scene"><div class="text"><p class="story">上回这桩事办到一半，接着把它了结。</p><div class="opts" id="ev-opts"></div></div></div>` }), { lock: true });
+    el._acts = { go() { leaveNode(); } };
+    await settle(run.node.pend.slice(), log);
+    evDone(el, log.length ? log : ['这桩事了结了。']);
   }
 
   /* ---------- 散戏 ---------- */

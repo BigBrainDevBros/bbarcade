@@ -289,7 +289,12 @@
       for (let i = 0; i < owe; i++) c.addCard('boo', 'draw');
       if (owe > 0) { run.boosTaken = (run.boosTaken || 0) + owe; setTimeout(() => toast('对面冲你喝了倒彩，牌库里混进了 ' + owe + ' 张废牌'), 600); }
     }
+    /* 这一场的每一步都记在存档里：中途刷新再续戏，照着记录走回原地，不能重打 */
+    const nd = run.node, keep = run.mode !== 'race';
+    let back = 0;
+    if (keep) { if (nd.st0) run.stats = Object.assign({}, nd.st0); else nd.st0 = Object.assign({}, run.stats); }
     c.start();
+    if (keep) { if (nd.log && nd.log.length) back = replay(c, nd.log); else nd.log = []; }
     sel = null; shown = new Map();
     [c.player].concat(c.enemies).forEach(u => shown.set(u, snap(u)));
     $('#view').innerHTML = `<section class="combat ${type}">${UI.barHTML()}
@@ -302,6 +307,8 @@
         <div class="hand" id="hand"><div class="hintline" id="hint"></div></div>
         <div class="desk-r"><button class="btn endturn" id="endturn" data-act="endturn">结束回合</button><button class="pile" id="p-exh" data-act="pile" data-p="exh" hidden>焚 <b id="n-exh">0</b></button></div>
       </div></section>`;
+    c.enemies.forEach(e => { if (e.dead) { const el = unitEl(e); if (el) el.classList.add('dead', 'gone'); } });
+    if (back) setTimeout(() => toast('接着上次的地方往下演'), 500);
     UI.raceHud();
     G.busy = true; syncDesk();
     const boss = type === 'boss', lead = c.enemies[0];
@@ -311,6 +318,28 @@
     if (G.combat !== c) return;
     syncAll(); checkOver();
   };
+
+  /* 照着记录把一场戏重走一遍。记录里：[第几张手牌, 打第几个对手或 -1] 是出牌，'e' 是结束回合 */
+  function replay(cb, log) {
+    let n = 0;
+    for (; n < log.length && !cb.over; n++) {
+      const a = log[n];
+      if (a === 'e') {
+        if (cb.phase !== 'player') break;
+        cb.endTurn();
+        for (const e of cb.enemies.slice()) { if (cb.over) break; if (e.dead) continue; cb.enemyStep(e); }
+        if (!cb.over) cb.startTurn();
+      } else if (!Array.isArray(a) || !cb.play(a[0], a[1] < 0 ? null : cb.enemies[a[1]])) break;
+    }
+    log.length = n; cb.fx.length = 0;
+    return n;
+  }
+  function note(a) {
+    const run = G.run, nd = run && run.node;
+    if (!nd || !nd.log || run.mode === 'race') return;
+    nd.log.push(a); UI.save(false);
+  }
+  CM.replayCombat = replay;
 
   async function checkOver() {
     if (!c || !c.over || c._done) return;
@@ -322,6 +351,7 @@
     G.busy = false;
     if (G.combat !== me) return;
     CM.finishCombat(run, c);
+    delete run.node.log; delete run.node.st0;
     c = G.combat = null;
     if (won) { run.node.won = 1; UI.save(false); UI.showReward(); } else UI.finishRun();
   }
@@ -332,8 +362,9 @@
     const me = c;
     G.busy = true; sel = null; UI.hideTip(); hint('');
     $$('.unit.foe').forEach(el => el.classList.remove('target'));
+    const ti = target ? c.enemies.indexOf(target) : -1;
     const ok = c.play(i, target);
-    if (ok) await playFx();
+    if (ok) { note([i, ti]); await playFx(); }
     G.busy = false;
     if (G.combat !== me) return;
     syncAll(); checkOver();
@@ -363,7 +394,7 @@
     if (G.busy || !c || c.over || c.phase !== 'player') return;
     const me = c;
     G.busy = true; sel = null; paintTargets(); UI.hideTip(); syncDesk();
-    c.endTurn(); await playFx();
+    c.endTurn(); note('e'); await playFx();
     if (G.combat !== me) { G.busy = false; return; }
     syncUnits(); syncHand(); syncDesk();
     if (!c.over) {
