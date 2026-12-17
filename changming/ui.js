@@ -503,11 +503,14 @@
   }
 
   function showRest() {
-    const run = G.run, heal = CM.restHeal(run), noHeal = CM.has(run, 'mask');
+    const run = G.run, heal = CM.restHeal(run), noHeal = CM.has(run, 'mask'), canHone = run.deck.some(CM.canUpgrade);
+    /* 戴着无常面具、牌又都磨过了：两样都做不了，得给一条出路，不然这一局就卡在这儿 */
     const el = openOv(sheet({ cls: 'mid', title: '歇脚', brush: true, body: `<div class="scene"><div class="glyphbox"><span>${ICN.scene.rest || '茶'}</span></div><div class="text"><p class="story">幕后有一张条凳，一壶温着的茶。锣鼓声隔着几层布，听起来很远。</p><div class="opts">
       <button class="opt" data-act="tea"${noHeal ? ' disabled' : ''}><b>喝茶</b><span>${noHeal ? '戴着无常面具，喝不下去' : run.hp >= run.maxHp ? '你没受伤，喝一口只是歇歇' : `回复 ${Math.min(heal, run.maxHp - run.hp)} 点生命`}</span></button>
-      <button class="opt" data-act="hone"${run.deck.some(CM.canUpgrade) ? '' : ' disabled'}><b>磨戏</b><span>挑一张牌升级</span></button></div></div></div>` }), { lock: true });
+      <button class="opt" data-act="hone"${canHone ? '' : ' disabled'}><b>磨戏</b><span>${canHone ? '挑一张牌升级' : '牌都磨过了，没有能再磨的'}</span></button>${noHeal && !canHone ? `
+      <button class="opt" data-act="leave"><b>坐一会儿就走</b><span>什么也不做，接着赶路</span></button>` : ''}</div></div></div>` }), { lock: true });
     el._acts = {
+      leave() { run.node.done = 1; leaveNode(); },
       tea() { CM.heal(run, heal); run.node.done = 1; sfx('heal'); toast('缓过来了'); leaveNode(); },
       async hone() {
         const k = await pickCard({ title: '磨哪一出', sub: '升级后的牌名后面多一个＋', cards: run.deck, ok: CM.canUpgrade, upgrade: true, skip: '再想想', confirm: '磨它' });
