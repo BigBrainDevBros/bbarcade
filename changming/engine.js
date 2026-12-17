@@ -254,7 +254,7 @@
         this.fx.push({ t: 'burn', who: e, n }); this.loseHp(e, n);
         if (this.over) return;
       }
-      this.turn++; this.run.stats.turns++; this.phase = 'player';
+      this.turn++; this.run.stats.turns++; this.phase = 'player'; this.ending = false;
       if (this.turn > 1) p.block = 0;
       this.energy = Math.max(0, this.maxEnergy + (this.turn === 1 && this.has('oilpot') ? 1 : 0) + (s.everlamp || 0) + (s.nextEnergy || 0) - (s.drain || 0));
       if (s.drain) this.fx.push({ t: 'note', text: '灯暗了，少 ' + s.drain + ' 点火' });
@@ -309,6 +309,7 @@
     endTurn() {
       if (this.over || this.phase !== 'player') return;
       const p = this.player, s = p.st;
+      this.ending = true;
       if (s.anchor) this.block(s.anchor, { raw: 1 });
       if (this.has('sleeve') && p.block === 0) this.block(5, { raw: 1 });
       const hand = this.hand; this.hand = [];
@@ -392,7 +393,8 @@
       if (e.def.boss) this.enemies.forEach(x => { if (!x.dead) { x.dead = true; x.hp = 0; this.fx.push({ t: 'die', who: x }); } });
       if (!this.alive().length) { this.over = 'win'; return; }
       if (e.def.deathBurn) this.pApply('burn', e.def.deathBurn);
-      if (this.has('spool')) { this.drawCards(1); this.gainEnergy(1); }
+      /* 线轴：在你的回合外倒下的（回合开始被灼烧死、回合结束焚牌时被余烬打死），火留到你下个回合，免得回合开始重算火时被盖掉 */
+      if (this.has('spool')) { this.drawCards(1); if (this.phase === 'player' && !this.ending) this.gainEnergy(1); else this.pApply('nextEnergy', 1); }
     }
     block(n, opt = {}) {
       const s = this.player.st;
