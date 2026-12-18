@@ -22,8 +22,10 @@
 | `site-kit/changming/account-ui.js` | 《长明》戏牌里的登录 / 注册 / 退出界面，用游戏自己的样式。 |
 | `site-kit/faceoff/index.html` | `/faceoff/` 现在的样子：一页转到 FaceOff 现在的地址。 |
 | `site-kit/404.html` | 找不到页面时显示的页。 |
+| `changming/` | 《长明》页面本身的文件（claude.ai 上「长明」页面的源文件，拼站时作为 `--changming`）。 |
 | `tools/build.mjs` | 把两个页面的文件和上面这些拼成整站。 |
 | `tests/run.mjs`、`tests/fake-supabase.js` | 用假后台把整站跑一遍的检查（46 项）。 |
+| `tests/changming/` | 《长明》玩法本身的检查：规则引擎测试、机器人整局模拟、乱打、无头浏览器整局三折（见下面）。 |
 
 ## 怎么拼网站
 
@@ -33,6 +35,20 @@ node tests/run.mjs <拼好的文件夹> <装有 jsdom 的 node_modules>
 ```
 
 拼好的文件夹整个上传到网站托管就行，`index.html` 在最外层。
+
+## 怎么测《长明》
+
+都在本机跑，不连 Supabase、不连 claude.ai。
+
+```
+node --test tests/changming/*.test.mjs        # 规则引擎：几秒钟
+node tests/changming/fuzz.mjs 20000           # 乱打两万场：查报错、数值越界、续戏重放对不上
+node tests/changming/sim.mjs 3000             # 机器人连演三千局：每一折通过率、各场战斗掉血、死在哪
+node tests/changming/balance.mjs 1000         # 每张牌换掉起始的一张「一刀」，比通关率（看牌强不强）
+node tests/changming/browser.mjs --shots <截图文件夹>   # 无头浏览器真点鼠标演完整局，第二、三折里各处刷新再续戏
+```
+
+`browser.mjs` 要用机器上装好的 Playwright 和 Chromium。机器人的水平大概是认真但不算账的新手，通关率只用来比较，不代表真人。
 
 ## 对两个页面的改动（都由 build.mjs 在拼好的那一份上做，原页面不动）
 
