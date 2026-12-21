@@ -15,12 +15,12 @@
 
 .cz-card { position: relative; box-sizing: border-box; width: min(calc(100vw - 8 * var(--u)), calc(104 * var(--u))); min-width: min(calc(100vw - 16px), 264px);
   display: grid; gap: calc(3 * var(--u)); justify-items: stretch; margin: 0;
-  border-style: solid; border-color: transparent; border-width: calc(6 * var(--u)); padding: calc(15 * var(--u)) calc(4 * var(--u)) calc(3 * var(--u));
+  border-style: solid; border-color: transparent; border-width: calc(6 * var(--u)); padding: calc(18 * var(--u)) calc(4 * var(--u)) calc(3 * var(--u));
   border-image: url(assets/ui/panel.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated;
   animation: cz-up 160ms steps(4) both; }
 @keyframes cz-up { from { transform: translateY(calc(4 * var(--u))); opacity: 0; } }
 /* 房子探出面板上沿 */
-.cz-logo { position: absolute; left: 50%; top: calc(-36 * var(--u)); width: calc(48 * var(--u)); height: calc(56 * var(--u)); margin-left: calc(-24 * var(--u));
+.cz-logo { position: absolute; left: 50%; top: calc(-40 * var(--u)); width: calc(48 * var(--u)); height: calc(56 * var(--u)); margin-left: calc(-24 * var(--u));
   background: url(../bb/cz/logo-house.png) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
 .cz-title { margin: 0; text-align: center; font-size: calc(10 * var(--u)); font-weight: 900; line-height: 1; letter-spacing: .32em; text-indent: .32em; color: var(--text, #4A3020); }
 .cz-sub { margin: calc(-1 * var(--u)) 0 calc(1 * var(--u)); text-align: center; font-size: 11px; font-weight: 800; letter-spacing: .42em; text-indent: .42em; color: var(--muted, #93714F); }
