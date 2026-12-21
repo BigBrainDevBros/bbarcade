@@ -74,7 +74,6 @@ for x, y, k in [(14, 38, 'tree_pine'), (40, 30, 'tree_oak_a'), (300, 34, 'tree_o
 for x, k in [(84, 'house_a'), (236, 'house_b')]:
     put(cv, 'props', k, x, 70)
 put(cv, 'props', 'mailbox', 116, 70); put(cv, 'props', 'mailbox', 204, 70)
-put(cv, 'props', 'lamp', 160, 78)
 put(cv, 'props', 'well', 24, 96)
 put(cv, 'props', 'bench', 296, 92)
 put(cv, 'props', 'bush_berry', 54, 74); put(cv, 'props', 'bush', 268, 74)

@@ -31,7 +31,7 @@
 .cz-ico.on { visibility: visible; }
 .cz-field > .cz-ico { position: absolute; left: calc(3 * var(--u)); z-index: 1; opacity: .8; pointer-events: none; }
 .cz-input { box-sizing: border-box; width: 100%; min-width: 0; min-height: calc(16 * var(--u)); margin: 0;
-  border-style: solid; border-color: transparent; border-width: calc(3 * var(--u)); padding: 0 calc(1 * var(--u)) 0 calc(13 * var(--u));
+  border-style: solid; border-color: transparent; border-width: calc(3 * var(--u)); padding: 0 calc(1 * var(--u)) 0 calc(2 * var(--u) + 32px);
   border-image: url(assets/ui/inset.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; background: none; border-radius: 0;
   font: inherit; font-size: 16px; font-weight: 800; color: var(--text, #4A3020); outline: none; -webkit-user-select: text; user-select: text; -webkit-appearance: none; appearance: none; }
 .cz-input::placeholder { color: var(--muted, #93714F); opacity: .8; font-weight: 700; }
@@ -65,5 +65,7 @@
   border-style: solid; border-color: transparent; border-width: calc(3 * var(--u)) calc(4 * var(--u)); border-image: url(assets/ui/tooltip.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated;
   font-family: var(--ui-font, system-ui, sans-serif); font-size: 13px; font-weight: 800; color: var(--cream, #FFF4DF); white-space: nowrap; }
 .cz-chip[hidden] { display: none; }
+/* 竖屏时两块地在画面外，小人走最下面，不从面板后头钻过去 */
+@media (max-aspect-ratio: 1/1) { .cz-walker { bottom: 5%; } }
 @media (max-height: 520px) { .cz-logo { display: none; } .cz-card { padding-top: calc(4 * var(--u)); } }
 @media (prefers-reduced-motion: reduce) { .cz-walker { display: none; } .cz-card { animation: none; } }
