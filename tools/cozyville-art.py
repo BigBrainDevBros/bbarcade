@@ -86,8 +86,8 @@ field(cv, 256, 152, [[(0, 'crop_corn_4'), (1, 'crop_pumpkin_4'), (1, 'crop_tomat
 put(cv, 'props', 'scarecrow', 74, 176)
 put(cv, 'props', 'flower_patch_a', 244, 182); put(cv, 'props', 'flower_patch_b', 86, 196); put(cv, 'props', 'herb_patch', 232, 132); put(cv, 'props', 'mushroom_patch', 96, 136)
 put(cv, 'props', 'tree_oak_b', 306, 136); put(cv, 'props', 'tree_oak_a', 8, 140)
-# 两个邻居
-for style, frame, x, y, flip in [('h1t2', 'idle_down_0', 138, 92, False), ('h2tn', 'idle_side_0', 196, 100, True)]:
+# 两个邻居（站在两边，中间留给登录的面板）
+for style, frame, x, y, flip in [('h1t2', 'idle_down_0', 66, 126, False), ('h2tn', 'idle_side_0', 258, 122, True)]:
     shadow(cv, x, y - 1); put(cv, 'chars', f'{style}/{frame}', x, y, flip)
 cv.crop((0, 4, 320, 204)).save(out / 'gate.png', optimize=True)
 
