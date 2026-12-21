@@ -6,8 +6,8 @@
 .cz-gate[hidden] { display: none; }
 .cz-gate.out { opacity: 0; transition: opacity 240ms steps(4); pointer-events: none; }
 .cz-bg { position: absolute; inset: 0; background: url(../bb/cz/gate.png) 50% 58% / cover no-repeat; image-rendering: pixelated; image-rendering: crisp-edges; }
-/* 路过的邻居：戴草帽的小人从左走到右 */
-.cz-walker { position: absolute; left: 0; bottom: 9%; width: calc(24 * var(--u)); height: calc(32 * var(--u)); image-rendering: pixelated;
+/* 路过的邻居：戴草帽的小人从左走到右（走在两块地上面的空地上，不踩菜） */
+.cz-walker { position: absolute; left: 0; bottom: 30%; width: calc(24 * var(--u)); height: calc(32 * var(--u)); image-rendering: pixelated;
   background: url(../bb/cz/walker.png) 0 0 / calc(96 * var(--u)) calc(32 * var(--u)) no-repeat;
   animation: cz-step 640ms steps(4) infinite, cz-cross 26s linear infinite; }
 @keyframes cz-step { to { background-position: calc(-96 * var(--u)) 0; } }
