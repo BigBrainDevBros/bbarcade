@@ -1,0 +1,307 @@
+/* 规则内部共用的小工具：出错、克隆、校验、背包、体力、经验。
+   这里的函数要么是只读的，要么只改“已经克隆出来的那份”状态（名字以 mut 结尾或在 apply 内部用）。 */
+import {
+  ITEMS, STAMINA, PLOT, LIMITS, LEVELS, STAMINA_PER_LEVEL, PERKS, CONTESTS, CRAFT_KINDS, TRIAL,
+} from '../data/content.js';
+import { dayIndex, season, msToNextDay } from './time.js';
+
+// ---------------------------------------------------------------------------
+// 出错：每个出错分支都给一个稳定的 code（程序看）和一句中文短句（玩家看）
+// ---------------------------------------------------------------------------
+export const MSG = {
+  bad_state: '存档坏了，刷新一下试试',
+  bad_time: '时间不对，刷新一下试试',
+  bad_action: '这个操作不认识',
+  bad_cell: '这里不是你的地',
+  bad_item: '没有这种东西',
+  bad_qty: '数量不对',
+  no_stamina: '体力不够了',
+  no_coins: '铜板不够',
+  not_enough: '东西不够',
+  bag_full: '背包里放不下了',
+  rich: '铜板太多，放不下了',
+  not_tilled: '先锄地',
+  already_tilled: '这块已经锄过了',
+  occupied: '这里已经种了东西',
+  not_seed: '这不是种子',
+  not_in_season: '这个季节种不了',
+  already_wet: '已经浇过了',
+  no_crop: '这里没种东西',
+  not_ripe: '还没熟呢',
+  nothing_here: '这里没什么可铲的',
+  bad_node: '这里采不了东西',
+  node_cooldown: '还没长回来',
+  bad_spot: '这里钓不了鱼',
+  fishing_busy: '已经在钓了',
+  not_fishing: '你没在钓鱼',
+  bad_token: '这一竿不算数',
+  bad_quality: '数据不对',
+  bad_recipe: '没有这道菜',
+  missing_ingredients: '材料不够',
+  not_food: '这个不能吃',
+  stamina_full: '体力是满的',
+  full_today: '今天吃太饱了',
+  not_sold_here: '这里不卖这个',
+  cant_sell: '这个不收',
+  bad_look: '外观选项不对',
+  bad_name: '名字不行',
+  // 完整版
+  need_craft: '要精通这门手艺才行',
+  bad_crafts: '手艺选得不对',
+  same_crafts: '没有变化',
+  crafts_today: '今天已经改过手艺了，明天再来',
+  no_trial: '体验日已经过完了',
+  locked_look: '这件还没解锁',
+  not_wearable: '这个不能穿',
+  need_kit: '要有野外工具包才能来这里',
+  wild_full: '今天采够了，明天再来',
+  bad_spot_home: '这里放不下',
+  not_furniture: '这不是家具',
+  fixed: '床和衣柜不能收',
+  home_full: '家里摆满了',
+  bad_index: '没有这件家具',
+  help_full: '今天帮得够多了',
+  no_prize: '上一季没有奖可领',
+  claimed: '已经领过了',
+  taken: '被人抢先了',
+  // 跨玩家的（后端用，local 和服务器同一套说法）
+  stall_taken: '这个摊位有人了',
+  has_stall: '你已经租着一个摊位了',
+  bad_slot: '没有这个摊位',
+  no_user: '没有叫这个名字的人',
+  already: '已经是好友了',
+  friends_full: '好友最多 30 个',
+  self: '不能加自己',
+  not_friend: '不是好友',
+  empty: '写点什么吧',
+  too_fast: '一分钟只能发一条',
+  no_note: '这条留言没了',
+  not_mine: '只能删自己的',
+  signed_today: '今天已经给这家留过言了',
+  own_book: '自己的留言本不用签',
+  no_home: '找不到这户人家',
+  no_cell: '这格不是地',
+  not_dry: '这格不用浇',
+  project_done: '工程都盖完了',
+  not_needed: '工程不要这个',
+  enough: '这样东西已经够了',
+  // 采矿、打怪
+  bad_mob: '这里没有这只怪',
+  mob_gone: '这只怪已经被打跑了，等它回来',
+  too_fast_hunt: '打得太快了，歇口气',
+};
+
+export function fail(code, msg) {
+  return { ok: false, error: { code, msg: msg || MSG[code] || '不行' } };
+}
+
+/** 规则里用的“抛错”：深处直接 throw，apply 外层接住变成 { ok:false } */
+export class RuleError extends Error {
+  constructor(code, msg) {
+    super(code);
+    this.code = code;
+    this.msg = msg || MSG[code] || '不行';
+  }
+}
+export function deny(code, msg) {
+  throw new RuleError(code, msg);
+}
+
+// 状态保证能 JSON 序列化，所以 JSON 克隆够用，三个运行环境都一样，还顺手丢掉 undefined
+export function clone(st) {
+  return JSON.parse(JSON.stringify(st));
+}
+
+// ---------------------------------------------------------------------------
+// 校验
+// ---------------------------------------------------------------------------
+const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
+export const isItem = id => typeof id === 'string' && own(ITEMS, id);
+export const has = own;
+
+/** 正整数（1..max），不接受 1.5、'3'、NaN、Infinity */
+export function needQty(n, max = LIMITS.perAction) {
+  if (!Number.isSafeInteger(n) || n < 1 || n > max) deny('bad_qty');
+  return n;
+}
+
+export function needCell(x, y) {
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= PLOT.w || y >= PLOT.h) deny('bad_cell');
+  return x + ',' + y;
+}
+
+export function needItem(id) {
+  if (!isItem(id)) deny('bad_item');
+  return id;
+}
+
+// ---------------------------------------------------------------------------
+// 背包和铜板（改克隆出来的状态）
+// ---------------------------------------------------------------------------
+export function count(st, id) {
+  const n = st.inv && own(st.inv, id) ? st.inv[id] : 0;
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+}
+
+export function give(st, id, n, events) {
+  if (!isItem(id)) deny('bad_item');
+  const have = count(st, id);
+  if (have + n > LIMITS.stack) deny('bag_full');
+  st.inv[id] = have + n;
+  if (events) events.push({ type: 'item', id, n });
+}
+
+export function take(st, id, n, events) {
+  const have = count(st, id);
+  if (have < n) deny('not_enough');
+  if (have === n) delete st.inv[id];
+  else st.inv[id] = have - n;
+  if (events) events.push({ type: 'item', id, n: -n });
+}
+
+export function coinsMut(st, n, events) {
+  const c = (Number.isSafeInteger(st.coins) ? st.coins : 0) + n;
+  if (c < 0) deny('no_coins');
+  if (c > LIMITS.coins) deny('rich');
+  st.coins = c;
+  if (events && n !== 0) events.push({ type: 'coins', n });
+}
+
+// ---------------------------------------------------------------------------
+// 体力：存的是“某一天剩多少”，换了一天就当满的。这样不用定时器，读的时候算就行。
+// ---------------------------------------------------------------------------
+export function levelOf(xp) {
+  let lv = 1;
+  for (let i = 1; i < LEVELS.length; i++) if ((xp || 0) >= LEVELS[i]) lv = i + 1;
+  return lv;
+}
+
+export function staminaMax(st) {
+  const lv = levelOf(st && st.xp);
+  return STAMINA.max + Math.min(40, (lv - 1) * STAMINA_PER_LEVEL) + perkSum(st, 'stamina');
+}
+
+// ---------------------------------------------------------------------------
+// 完整版：专精、工具、工程好处、比赛
+// ---------------------------------------------------------------------------
+/** 精通了这门手艺没有。体验日里 CRAFT_KINDS 的每一门都算精通。
+ *  now 可以不传：规则里 apply 一开头已经把过期的体验日结束掉了，不传也准；界面想更准就传 now。 */
+export function masters(st, kind, now) {
+  if (!st) return false;
+  if (own(CRAFT_KINDS, kind) && trialOn(st, now)) return true;
+  return Array.isArray(st.crafts) && st.crafts.includes(kind);
+}
+
+// ---------------------------------------------------------------------------
+// 体验日（数据见 content.js 的 TRIAL）。state.trial = { day, done, got, over? }：
+//   day 体验日最后一天的 dayIndex；done 做完的步骤 id；got 碰到过的条件（'步骤:第几条'）；over 结束了（留着给信里看做过哪些）。
+//   老存档没有这个字段 → null，永远没有体验日。
+// ---------------------------------------------------------------------------
+/** 体验日还开着没有（不传 now 就只看有没有结束的记号） */
+export function trialOn(st, now) {
+  const t = st && st.trial;
+  if (!t || typeof t !== 'object' || t.over) return false;
+  return now === undefined || dayIndex(now) <= t.day;
+}
+/** 新号的体验日：今天；离换日不到 lateMs 就顺延到明天 */
+export function newTrial(now) {
+  const d = dayIndex(now);
+  return { day: msToNextDay(now) < TRIAL.lateMs ? d + 1 : d, done: [], got: [] };
+}
+export function endTrialMut(st, why, ev) {
+  if (!st.trial || st.trial.over) return;
+  st.trial.over = true;
+  if (ev) ev.push({ type: 'trial_end', why });
+}
+/** 过了体验日最后一天就结束（apply 每个动作开头调一次） */
+export function expireTrialMut(st, now, ev) {
+  if (st.trial && !st.trial.over && dayIndex(now) > st.trial.day) endTrialMut(st, 'day', ev);
+}
+function matches(e, m) {
+  for (const k of Object.keys(m)) {
+    if (k === 'not') { if (m.not && Object.keys(m.not).every((q) => e[q] === m.not[q])) return false; continue; }
+    if (e[k] !== m[k]) return false;
+  }
+  return true;
+}
+/** 动作成功以后：看这次的事件碰到了哪些体验步骤，做完一步发 trial_step，全做完再发 trial_all */
+export function trackTrialMut(st, ev) {
+  const t = st.trial;
+  if (!t || t.over || !ev.length) return;
+  const added = [];
+  for (const step of TRIAL.steps) {
+    if (t.done.includes(step.id)) continue;
+    step.need.forEach((m, i) => {
+      const key = step.id + ':' + i;
+      if (!t.got.includes(key) && ev.some((e) => matches(e, m))) t.got.push(key);
+    });
+    if (step.need.every((m, i) => t.got.includes(step.id + ':' + i))) {
+      t.done.push(step.id);
+      t.got = t.got.filter((k) => !k.startsWith(step.id + ':'));
+      added.push(step.id);
+    }
+  }
+  for (const id of added) ev.push({ type: 'trial_step', id, done: t.done.length, of: TRIAL.steps.length });
+  if (added.length && t.done.length >= TRIAL.steps.length) ev.push({ type: 'trial_all' });
+}
+/** 背包里有这件好工具（放着就生效，不消耗） */
+export function hasGear(st, id) { return count(st, id) > 0; }
+/** 全城工程的好处：把已盖好的工程里某一项加起来（乘法项见 perkMul） */
+export function perkSum(st, key) {
+  let t = 0;
+  for (const p of (st && Array.isArray(st.perks) ? st.perks : [])) if (own(PERKS, p) && typeof PERKS[p][key] === 'number') t += PERKS[p][key];
+  return t;
+}
+export function perkMul(st, key) {
+  let t = 1;
+  for (const p of (st && Array.isArray(st.perks) ? st.perks : [])) if (own(PERKS, p) && typeof PERKS[p][key] === 'number') t *= PERKS[p][key];
+  return t;
+}
+/** 第几周（= 第几季，比赛按这个分） */
+export function weekOf(now) { return Math.floor(dayIndex(now) / 7); }
+/** 换季了就把分数清零，上一季的分数留在 last 里等着领奖 */
+export function rollSeason(st, now) {
+  const w = weekOf(now);
+  const cur = st.season && typeof st.season === 'object' ? st.season : null;
+  if (cur && cur.id === w) return;
+  st.season = { id: w, score: 0, last: cur && cur.id === w - 1 ? { id: cur.id, score: cur.score || 0 } : null, claimed: cur ? cur.claimed ?? null : null };
+}
+/** 比赛记分：只有这一季的主题对得上才加 */
+export function bumpContest(st, theme, n, now) {
+  if (!n) return;
+  const c = CONTESTS[season(now)];
+  if (!c || c.theme !== theme) return;
+  rollSeason(st, now);
+  st.season.score += n;
+}
+
+export function staminaNow(st, now) {
+  if (!st) return 0;
+  const max = staminaMax(st);
+  if (st.staminaDay !== dayIndex(now)) return max;
+  const s = Number(st.stamina);
+  return Number.isFinite(s) ? Math.max(0, Math.min(max, s)) : 0;
+}
+
+export function spend(st, cost, now, events) {
+  if (!cost) return;
+  const cur = staminaNow(st, now);
+  if (cur < cost) deny('no_stamina');
+  st.stamina = cur - cost;
+  st.staminaDay = dayIndex(now);
+  if (events) events.push({ type: 'stamina', n: -cost });
+}
+
+export function addXp(st, n, events) {
+  if (!n) return;
+  const before = levelOf(st.xp);
+  st.xp = (st.xp || 0) + n;
+  const after = levelOf(st.xp);
+  if (events) events.push({ type: 'xp', n });
+  if (after > before && events) events.push({ type: 'levelup', level: after, staminaMax: staminaMax(st) });
+}
+
+export function stat(st, key, n = 1) {
+  st.stats = st.stats || {};
+  st.stats[key] = (st.stats[key] || 0) + n;
+}

@@ -1,0 +1,36 @@
+/* 根布局：画布铺满，界面盖在上面。界面组的样式在 src/ui/ui.css。 */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #2B2228; color: #4A3020;
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; overscroll-behavior: none; }
+#game { position: fixed; left: 0; top: 0; display: block; image-rendering: pixelated; image-rendering: crisp-edges; outline: none; }
+#ui { position: fixed; inset: 0; pointer-events: none; }
+#fade { position: fixed; inset: 0; background: #2B2228; opacity: 0; pointer-events: none; transition: opacity 180ms steps(4); z-index: 50; }
+#fade.on { opacity: 1; }
+#boot { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #7CC576;
+  background-image: linear-gradient(#8FD07A 0 0), linear-gradient(#8FD07A 0 0); background-size: 8px 8px, 8px 8px; background-position: 24px 40px, 120px 96px; background-repeat: repeat; background-size: 192px 144px; }
+#boot.gone { opacity: 0; pointer-events: none; transition: opacity 240ms steps(4); }
+.boot-card { display: grid; justify-items: center; gap: 16px; padding: 28px 36px 24px; background: #FFF4DF; box-shadow: 0 0 0 4px #2B2228, 0 0 0 12px #B07A4F, 0 0 0 16px #2B2228; font-weight: 800; letter-spacing: .3em; text-indent: .3em; font-size: 15px; color: #4A3020; }
+.boot-house { width: 48px; height: 28px; background: #FFE2A8; box-shadow: 0 0 0 4px #2B2228; position: relative; margin-top: 28px; }
+.boot-house::before { content: ""; position: absolute; left: -12px; right: -12px; top: -24px; height: 20px; background: #C46F2A; box-shadow: 0 0 0 4px #2B2228; }
+.boot-house i { position: absolute; left: 18px; bottom: 0; width: 12px; height: 18px; background: #7E5131; box-shadow: 0 0 0 4px #2B2228; }
+.boot-bar { width: 168px; height: 8px; background: #F1DDB9; box-shadow: 0 0 0 4px #2B2228; overflow: hidden; }
+.boot-bar i { display: block; width: 100%; height: 100%; background: #F0A04B; transform: scaleX(.05); transform-origin: 0 0; transition: transform 200ms steps(6); }
+.boot-err { max-width: 280px; letter-spacing: 0; text-indent: 0; font-weight: 600; font-size: 13px; line-height: 1.6; color: #D9483B; text-align: center; }
+
+/* 天色：盖在画布上的一层颜色（正片叠底），跟着一天里的时间变。界面在它上面，不受影响。 */
+#tint { position: fixed; inset: 0; pointer-events: none; mix-blend-mode: multiply; background: #FFFFFF; transition: background-color 2s linear; }
+/* 牌子上的字（门牌、店招）：跟着镜头摆在像素牌子上，放在天色层下面，晚上一起变暗 */
+#signs { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+#signs .sg { position: absolute; left: 0; top: 0; white-space: nowrap; font-weight: 800; line-height: 1; letter-spacing: 0; color: #4A3020;
+  transform-origin: 0 0; will-change: transform; transition: opacity 160ms linear; }
+#signs .sg.muted { color: #9A7A5C; }
+/* 圣诞：飘雪（像素方块，在天色层下面）和晚上树、灯的暖光（在天色层上面，滤色叠加） */
+#snow { position: fixed; left: 0; top: 0; pointer-events: none; image-rendering: pixelated; }
+#snow[hidden], #glow[hidden] { display: none !important; }
+#glow { position: fixed; inset: 0; pointer-events: none; overflow: hidden; mix-blend-mode: screen; transition: opacity 2s linear; }
+#glow i { position: absolute; left: 0; top: 0; border-radius: 50%; will-change: transform;
+  background: radial-gradient(closest-side, rgba(255, 196, 120, .34), rgba(255, 170, 90, .13) 55%, rgba(255, 160, 80, 0)); }
+/* 头顶的名字 */
+#labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+#labels .nm { position: absolute; left: 0; top: 0; white-space: nowrap; font-weight: 800; font-size: 12px; line-height: 1; color: #FFF4DF; padding: 3px 6px 3px; background: rgba(43, 34, 40, .72); border-radius: 0; will-change: transform; }
+#labels .nm.me { color: #FFE2A8; }
