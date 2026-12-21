@@ -3,11 +3,11 @@
 .machine.lit.th-cozyville .cab-art { filter: drop-shadow(0 0 2.2rem rgba(150, 230, 120, .2)); }
 .th-cozyville .screen { background-color: #7CC576; }
 .cz-scene { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: url(cz/screen.png) 50% 50% / cover no-repeat; image-rendering: pixelated; image-rendering: crisp-edges; }
-/* 戴草帽的小人：4 帧，从左走到右 */
+/* 戴草帽的小人：4 帧，在左边草地上来回走，不踩右边的菜地 */
 .cz-walk { position: absolute; left: 0; bottom: 1%; width: 17.91%; aspect-ratio: 24 / 32; background: url(cz/walker.png) 0 0 / 400% 100% no-repeat; image-rendering: pixelated; image-rendering: crisp-edges;
-  animation: cz-step .64s steps(4, jump-none) infinite, cz-cross 15s linear infinite; will-change: transform; }
+  animation: cz-step .64s steps(4, jump-none) infinite, cz-cross 12s linear infinite; will-change: transform; }
 @keyframes cz-step { to { background-position: 100% 0; } }
-@keyframes cz-cross { from { transform: translateX(-110%); } to { transform: translateX(570%); } }
+@keyframes cz-cross { 0% { transform: translateX(-110%) scaleX(1); } 46%, 50% { transform: translateX(128%) scaleX(1); } 50.01% { transform: translateX(128%) scaleX(-1); } 96%, 100% { transform: translateX(-110%) scaleX(-1); } }
 .machine.picked.th-cozyville .screen { filter: brightness(1.12) saturate(1.08); }
 
 /* 介绍：奶油纸面、深色描边，跟游戏里的面板一个调子 */
