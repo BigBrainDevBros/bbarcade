@@ -1,0 +1,204 @@
+/* 《小城》在 bbarcade 上的云存档。要先加载 ../bb/ 里的 vendor/supabase.js、bb-config.js、bb-auth.js。
+
+   游戏本来把进度写进浏览器的 localStorage（town.save.v1 等几项）。这里给它一个“假的 localStorage”（CZ.storage）：
+   读写都在内存里，改动过几秒攒成一份，存进 Supabase 的 cz_saves 表里这个账号自己的那一行。
+   一行一个账号，只有本人读得到、改得了（表上开了行级权限）。
+
+   几条规矩：
+   - 没登录就没有存档：CZ.open() 要等 BB.auth 登录好，再把云端那一份取回来，游戏才开始。
+     取不回来（断网）就不开始，免得拿一份空白进度把云端的盖掉。
+   - 每次往云端写，都带上“我是在哪一版上接着玩的”（saved_at）。别的设备在这之后写过，这次就写不进去：
+     这一页停下来，提示玩家进度在别处更新了，刷新以后接着最新的玩。旧页面不会把新进度盖掉。
+   - 这台设备上留一份备份（cz.cache.<账号>）：关页面时没来得及交上去的那几秒，下次同一个账号登录时补交。
+   - 镇长的信看过没有、手艺提醒看过没有，游戏是直接写 localStorage 的，这里也顺手带上云端，换设备不会再弹一次。 */
+(function (root) {
+  'use strict';
+  var BB = root.BB || {}, A = BB.auth || null, cfg = BB.BACKEND || {};
+  var TABLE = 'cz_saves';
+  var SIDE = ['town.letter.v1', 'town.guide.v1', 'town.crafts.nag.v1']; /* 游戏直接写在 localStorage 里、也该跟着账号走的几项 */
+  var LOCAL_ONLY = ['town.pos.v1'];                                     /* 只属于这台设备，换账号时清掉 */
+  var MAX_BYTES = 700000;
+
+  var ls = null;
+  try { ls = root.localStorage; var pk = '__cz_probe__'; ls.setItem(pk, '1'); ls.removeItem(pk); } catch (e) { ls = null; }
+  var lsGet = function (k) { try { return ls ? ls.getItem(k) : null; } catch (e) { return null; } };
+  var lsSet = function (k, v) { try { if (ls) ls.setItem(k, v); } catch (e) { /* 存满了：云端还有 */ } };
+  var lsDel = function (k) { try { if (ls) ls.removeItem(k); } catch (e) { /* 不管 */ } };
+
+  var device = lsGet('cz.device');
+  if (!device) { device = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); lsSet('cz.device', device); }
+  var page = device + '.' + Math.random().toString(36).slice(2, 8); /* 同一台设备开两页也分得清 */
+
+  var subs = [];
+  var CZ = (root.CZ = {
+    state: 'idle',   /* idle 还没开 / loading 正在取 / ready 可以玩 / saving 正在存 / offline 存不上去，会再试 / taken 别处接着玩了 / closed 退出了 */
+    uid: null, base: 0, dirty: false, lastSavedAt: 0, error: '',
+    on: function (fn) { subs.push(fn); return function () { var i = subs.indexOf(fn); if (i >= 0) subs.splice(i, 1); }; },
+  });
+  function set(state, error) { CZ.state = state; CZ.error = error || ''; subs.slice().forEach(function (fn) { try { fn(CZ); } catch (e) { if (root.console) root.console.error(e); } }); }
+
+  var mem = {};          /* 键 → 字符串，就是游戏以为的 localStorage */
+  var seq = 0;           /* 每改一次加一：存的时候改动又来了，就知道还没存完 */
+  var timer = null, firstDirtyAt = 0, busy = null, retryMs = 0, token = '';
+  var cacheKey = function () { return 'cz.cache.' + CZ.uid; };
+  function writeCache() { if (CZ.uid) lsSet(cacheKey(), JSON.stringify({ base: CZ.base, dirty: CZ.dirty, save: snapshot() })); }
+  function snapshot() {
+    var out = {}, k;
+    for (k in mem) if (Object.prototype.hasOwnProperty.call(mem, k)) out[k] = mem[k];
+    SIDE.forEach(function (key) { var v = lsGet(key); if (v != null) out[key] = v; });
+    return out;
+  }
+  function takeSave(save) {
+    mem = {};
+    Object.keys(save || {}).forEach(function (k) { if (typeof save[k] === 'string' && k.indexOf('town.') === 0) mem[k] = save[k]; });
+    /* 直接写 localStorage 的那几项：先清掉上一个人留下的，再放回这个账号自己的 */
+    SIDE.forEach(function (k) { if (mem[k] != null) { lsSet(k, mem[k]); delete mem[k]; } else lsDel(k); });
+  }
+
+  /* ---------- 游戏用的存储 ---------- */
+  CZ.storage = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+    setItem: function (k, v) {
+      v = String(v);
+      if (k.indexOf('town.') !== 0) return;        /* 游戏探路用的临时键，不存 */
+      if (mem[k] === v) return;
+      mem[k] = v; touch();
+    },
+    removeItem: function (k) { if (Object.prototype.hasOwnProperty.call(mem, k)) { delete mem[k]; touch(); } },
+  };
+  function touch() {
+    if (CZ.state === 'taken' || CZ.state === 'closed' || !CZ.uid) return;
+    seq++; CZ.dirty = true; writeCache();
+    if (!firstDirtyAt) firstDirtyAt = Date.now();
+    schedule(Date.now() - firstDirtyAt > 12000 ? 0 : 2500);
+  }
+  function schedule(ms) { if (timer) clearTimeout(timer); timer = setTimeout(function () { timer = null; push(); }, ms); }
+
+  /* ---------- 取 ---------- */
+  var db = function () { return A.client.from(TABLE); };
+  function rememberToken() {
+    try { return A.client.auth.getSession().then(function (r) { token = (r && r.data && r.data.session && r.data.session.access_token) || token; }, function () {}); } catch (e) { return Promise.resolve(); }
+  }
+  function fetchRow() {
+    return db().select('save,saved_at,device').eq('user_id', CZ.uid).maybeSingle().then(function (r) {
+      if (r.error) throw r.error;
+      return r.data || null;
+    });
+  }
+  /* 登录好以后调用。兑现 { ok:true } 就可以开始游戏；{ ok:false, error } 是给玩家看的话。 */
+  CZ.open = function () {
+    if (!A || A.status !== 'in' || !A.user) return Promise.resolve({ ok: false, error: '还没登录' });
+    var uid = A.user.id;
+    CZ.uid = uid; set('loading');
+    return Promise.all([fetchRow(), rememberToken()]).then(function (res) {
+      var row = res[0];
+      if (!A.user || A.user.id !== uid) return { ok: false, error: '账号换了，再试一次' };
+      var owner = lsGet('cz.owner');
+      if (owner !== uid) { LOCAL_ONLY.forEach(lsDel); lsSet('cz.owner', uid); }
+      var base = row ? Number(row.saved_at) || 0 : 0, save = row && row.save && typeof row.save === 'object' ? row.save : {};
+      var cache = null; try { cache = JSON.parse(lsGet(cacheKey()) || 'null'); } catch (e) { cache = null; }
+      CZ.base = base; CZ.dirty = false;
+      if (cache && cache.dirty && Number(cache.base) === base && cache.save && typeof cache.save === 'object') {
+        /* 上次关页面时没交上去的进度，云端又没人动过：接着这一份，并马上补交 */
+        save = cache.save; CZ.dirty = true;
+      }
+      takeSave(save);
+      CZ.isNew = !row && !CZ.dirty;
+      writeCache();
+      set('ready');
+      if (CZ.dirty) { seq++; schedule(800); }
+      return { ok: true, isNew: CZ.isNew };
+    }, function (e) {
+      set('idle', '存档没取回来');
+      if (root.console) root.console.warn('[cz] 取存档失败', e);
+      return { ok: false, error: '存档没取回来，看看网络再试一次' };
+    });
+  };
+
+  /* ---------- 存 ---------- */
+  function conflict() {
+    /* 没写进去：要么是关页面时那一下其实已经送到了，要么是别处写过了 */
+    return fetchRow().then(function (row) {
+      if (!row) { CZ.base = 0; return 'retry'; }
+      var at = Number(row.saved_at) || 0;
+      if (row.device === page) { CZ.base = at; return 'retry'; } /* 这一页自己写的（关页面那一下，或者超时了其实写进去了） */
+      return 'taken';
+    });
+  }
+  function push() {
+    if (busy) return busy;
+    if (!CZ.dirty || !CZ.uid || !A || A.status !== 'in' || CZ.state === 'taken' || CZ.state === 'closed' || CZ.state === 'idle' || CZ.state === 'loading') return Promise.resolve(false);
+    var mySeq = seq, stamp = Math.max(Date.now(), CZ.base + 1), save = snapshot();
+    if (JSON.stringify(save).length > MAX_BYTES) { set('offline', '存档太大了'); return Promise.resolve(false); }
+    var body = { save: save, saved_at: stamp, device: page };
+    set('saving');
+    var q = CZ.base === 0
+      ? db().insert(Object.assign({ user_id: CZ.uid }, body)).select('saved_at')
+      : db().update(body).eq('user_id', CZ.uid).eq('saved_at', CZ.base).select('saved_at');
+    busy = Promise.resolve(q).then(function (r) {
+      if (r.error && String(r.error.code) !== '23505') throw r.error;
+      if (r.error || !r.data || !r.data.length) return conflict();
+      CZ.base = stamp; return 'ok';
+    }).then(function (how) {
+      busy = null;
+      if (how === 'taken') { CZ.dirty = false; lsDel(cacheKey()); set('taken'); return false; }
+      if (how === 'ok') {
+        retryMs = 0; CZ.lastSavedAt = Date.now();
+        if (mySeq === seq) { CZ.dirty = false; firstDirtyAt = 0; } else firstDirtyAt = Date.now();
+        writeCache(); set('ready');
+        if (CZ.dirty) schedule(2500);
+        rememberToken();
+        return true;
+      }
+      writeCache(); schedule(300); return false; /* retry */
+    }, function (e) {
+      busy = null;
+      retryMs = Math.min(60000, retryMs ? retryMs * 2 : 4000);
+      set('offline', '还没存上去，会再试');
+      if (root.console) root.console.warn('[cz] 存档失败', e);
+      schedule(retryMs);
+      return false;
+    });
+    return busy;
+  }
+  /* 现在就存一次，存完才兑现（退出登录前用） */
+  CZ.flush = function () {
+    if (timer) { clearTimeout(timer); timer = null; }
+    var p = busy ? busy.then(function () { return push(); }) : push();
+    return Promise.resolve(p).then(function (ok) { return CZ.state !== 'taken' && (ok || !CZ.dirty); });
+  };
+  /* 关页面、切到后台：用 keepalive 的请求把最后几秒送出去，页面关了也会发完 */
+  function beacon() {
+    if (!CZ.dirty || busy || !CZ.uid || !token || !cfg.url || CZ.state === 'taken' || CZ.state === 'closed' || typeof root.fetch !== 'function') return;
+    var stamp = Math.max(Date.now(), CZ.base + 1), text;
+    try { text = JSON.stringify({ save: snapshot(), saved_at: stamp, device: page }); } catch (e) { return; }
+    if (text.length > 60000) { push(); return; } /* keepalive 的请求有大小上限，太大就照常存 */
+    var url = cfg.url + '/rest/v1/' + TABLE, init = { method: 'PATCH', keepalive: true, headers: { apikey: cfg.key, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: text };
+    if (CZ.base === 0) { init.method = 'POST'; init.body = JSON.stringify(Object.assign({ user_id: CZ.uid }, JSON.parse(text))); }
+    else url += '?user_id=eq.' + encodeURIComponent(CZ.uid) + '&saved_at=eq.' + CZ.base;
+    try { root.fetch(url, init).then(function () {}, function () {}); } catch (e) { /* 不管：这台设备上还有备份 */ }
+    /* 送没送到不知道，所以 base 和 dirty 都不动：回到这一页时 push 会对一遍（见 conflict） */
+  }
+  /* 回到这一页：别处是不是接着玩过了？ */
+  var lastCheck = 0;
+  function check() {
+    if (!CZ.uid || busy || CZ.state === 'taken' || CZ.state === 'closed' || CZ.state === 'loading' || CZ.state === 'idle') return;
+    if (Date.now() - lastCheck < 5000) return; lastCheck = Date.now();
+    if (CZ.dirty) { schedule(0); return; }       /* 有没交的：交一次，交不进去自然知道 */
+    fetchRow().then(function (row) {
+      if (!row || busy) return;
+      var at = Number(row.saved_at) || 0;
+      if (at === CZ.base) return;
+      if (row.device === page) { CZ.base = at; writeCache(); return; }
+      if (at > CZ.base) { lsDel(cacheKey()); set('taken'); }
+    }, function () {});
+  }
+  CZ.close = function () { if (timer) { clearTimeout(timer); timer = null; } set('closed'); };
+
+  if (root.addEventListener) {
+    root.addEventListener('pagehide', beacon);
+    root.addEventListener('online', function () { if (CZ.dirty) schedule(0); });
+  }
+  if (root.document && root.document.addEventListener) root.document.addEventListener('visibilitychange', function () { if (root.document.hidden) beacon(); else check(); });
+  CZ._debug = { push: push, beacon: beacon, check: check, page: page, snapshot: snapshot };
+})(typeof window !== 'undefined' ? window : globalThis);

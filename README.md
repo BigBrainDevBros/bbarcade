@@ -52,6 +52,30 @@ node tests/run.mjs <拼好的文件夹> <装有 jsdom 的 node_modules>
 - 玩家只看得到用户名。用户名在后台换成一个内部地址：`p-` + 小写用户名（其他字符写成 `_` + 4 位编码）+ `@bigbraindevbros.github.io`，这个域名被拒时换 `@users.noreply.github.com`。
 - 登录状态存在浏览器里，键名 `bb.auth`。FaceOff 用的是另一个键（`faceoff.auth.v1`），所以 FaceOff 里要再登录一次，账号是同一个。
 
+## 《小城》（/cozyville/，2026-12-22 加的）
+
+《小城》是像素小镇游戏（镇名 Cozyville），页面原样放在 `/cozyville/`，**必须登录 bbarcade 账号才能玩**，进度存在账号里，换设备登录也在。
+
+| 文件 | 用处 |
+| --- | --- |
+| `supabase/cozyville.sql` | 建 `cz_saves` 表的脚本（每个账号一行，只有本人读写，不能删），已在 faceoff 项目里执行（迁移名 `bbarcade_cozyville_saves`）。文件开头写了怎么撤销。 |
+| `site-kit/cozyville/cloud-save.js` | 云存档。游戏原本把进度写进浏览器，这里换成一个“存到账号里”的存储：进城前先取云上的存档，之后每次改动隔两三秒存一次，关页面时再补一次。 |
+| `site-kit/cozyville/gate.js`、`gate.css` | 进城前的登录页，用游戏自己的像素素材。没登录、存档没取到，游戏都不开始。 |
+| `site-kit/cozyville/art/` | 登录页的背景、首页机器屏幕里的画和三个小图标，都是用游戏的素材拼的。 |
+| `site-kit/hub/hub-cozyville.js`、`hub-cozyville.css` | 首页上《小城》那台草绿色的游戏机。 |
+| `tools/add-cozyville.mjs` | 把游戏和上面这些装进已经拼好的网站：`node tools/add-cozyville.mjs --game <小城文件夹> --site <网站文件夹>`（加 `--no-hub` 就只放游戏、首页不动）。可以重复运行。 |
+| `tools/cozyville-art.py` | 重新生成 `art/` 里的图：`python3 -I tools/cozyville-art.py <小城文件夹> site-kit/cozyville/art`。 |
+| `tests/cozyville.mjs` | 检查（43 项）：`node tests/cozyville.mjs <网站文件夹> <装有 jsdom 的 node_modules>`。 |
+
+对游戏页面的改动只有四处，都由 add-cozyville.mjs 在网站那一份上做，原页面不动；页面以后改了、找不到原文，工具会停下来报是哪一处：
+
+1. `index.html`：多加载账号和云存档的 5 个脚本、一份样式；登录页还开着时不报“加载太久”。
+2. `src/main.js`：先过登录页，再用云存档开游戏（`createGame({ mode: 'local', storage: CZ.storage })`）。
+3. `src/game.js`：把 `storage` 传给存档层（存档层本来就留了这个口子）。
+4. `src/ui/account.js`：账号页里的说明换成“进度跟着账号走”；退出登录前先把进度存上去。
+
+两台设备同时开着同一个账号时，后存的那台会发现云上的进度已经变了，停下来让玩家接着最新的玩，不会互相盖掉。没有网时进度先留在这台设备上，连上网再存。
+
 ## 还没有在真环境里验证的
 
 写这些文件的地方连不上 Supabase，所以下面几件事要等网站上线后在浏览器里试一次：

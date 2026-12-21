@@ -1,6 +1,6 @@
 /* 测试用的假 supabase 库：接口和真库里我们用到的那一小部分一样，数据放在测试进程里的 window.__backend。
    只给 tests/run.mjs 用，不进网站。权限规则照 supabase/schema.sql 里的写：
-   cm_saves 只有本人能读写；cm_board 谁都能读，只有本人能写自己那一行。 */
+   cm_saves 只有本人能读写；cm_board 谁都能读，只有本人能写自己那一行；cz_saves（《小城》，见 supabase/cozyville.sql）只有本人能读写。 */
 (function (root) {
   'use strict';
   var B = root.__backend;
@@ -42,7 +42,7 @@
     };
     function uid() { return session ? session.user.id : null; }
     function from(table) {
-      var t = B.tables[table], f = [], ord = null, lim = null, single = false, up = null;
+      var t = B.tables[table], f = [], ord = null, lim = null, single = false, up = null, ins = null, upd = null;
       var q = {
         select: function () { return q; },
         eq: function (c, v) { f.push(function (r) { return r[c] === v; }); return q; },
@@ -51,6 +51,8 @@
         limit: function (n) { lim = n; return q; },
         maybeSingle: function () { single = true; return q; },
         upsert: function (row) { up = row; return q; },
+        insert: function (row) { ins = row; return q; },
+        update: function (row) { upd = row; return q; },
         then: function (ok, bad) {
           return later().then(function () {
             net(); B.calls.push([up ? 'upsert' : 'select', table]);
@@ -61,6 +63,20 @@
               t[up.user_id] = Object.assign({}, t[up.user_id] || {}, up);
               return { data: null, error: null };
             }
+            /* cz_saves（《小城》）：只有本人能读、能插入、能改自己那一行；不能删 */
+            if (ins) {
+              if (!uid() || ins.user_id !== uid()) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } };
+              if (t[ins.user_id]) return { data: null, error: { code: '23505', message: 'duplicate key' } };
+              t[ins.user_id] = JSON.parse(JSON.stringify(ins));
+              return { data: [JSON.parse(JSON.stringify(ins))], error: null };
+            }
+            if (upd) {
+              var hit = Object.keys(t).map(function (k) { return t[k]; }).filter(function (r) { return r.user_id === uid(); });
+              f.forEach(function (fn) { hit = hit.filter(fn); });
+              hit.forEach(function (r) { Object.assign(r, JSON.parse(JSON.stringify(upd))); });
+              return { data: JSON.parse(JSON.stringify(hit)), error: null };
+            }
+            if (table === 'cz_saves') { var own = t[uid()]; return { data: single ? (own ? JSON.parse(JSON.stringify(own)) : null) : (own ? [JSON.parse(JSON.stringify(own))] : []), error: null }; }
             if (table === 'cm_saves' && !uid()) return { data: null, error: { code: '42501', message: 'permission denied for table cm_saves' } };
             var rows = Object.keys(t).map(function (k) { return t[k]; });
             if (table === 'cm_saves') rows = rows.filter(function (r) { return r.user_id === uid(); });
