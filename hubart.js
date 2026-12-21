@@ -17,12 +17,12 @@
   const lantern = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0-34V-22" stroke="#e2b04e" stroke-width="2" fill="none"/><rect x="-9" y="-23" width="18" height="5" rx="1.5" fill="#e2b04e"/><path d="M-9-18C-22-12-22 14-9 20H9C22 14 22-12 9-18Z" fill="#ffd27a"/><path d="M-9-18C-22-12-22 14-9 20H9C22 14 22-12 9-18Z" fill="url(#bb-lan)"/><path d="M0-18V20M-9-18C-14-8-14 10-9 20M9-18C14-8 14 10 9 20" stroke="#8a2a12" stroke-width="1.2" fill="none" opacity=".7"/><rect x="-9" y="20" width="18" height="5" rx="1.5" fill="#e2b04e"/><path d="M-4 25V38M0 25V42M4 25V38" stroke="#e2b04e" stroke-width="1.6" stroke-linecap="round" fill="none"/></g>`;
 
   BB.cabinet = (theme, o) => {
-    const T = THEMES[theme] || THEMES.off, lit = !!T.glow, id = 'c' + (o && o.n != null ? o.n : 0), u = k => `bb-${id}-${k}`;
+    const T = THEMES[theme] || (BB.cabThemes || {})[theme] || THEMES.off, lit = !!T.glow, id = 'c' + (o && o.n != null ? o.n : 0), u = k => `bb-${id}-${k}`;
     let bulbs = '';
     for (let x = 52; x <= 308; x += 16) bulbs += `<circle cx="${x}" cy="126" r="3.3"/><circle cx="${x}" cy="358" r="3.3"/>`;
     let slots = '';
     for (let x = 122; x <= 234; x += 8) slots += `<rect x="${x}" y="98" width="4" height="9" rx="2"/>`;
-    const deco = T.deco === 'lantern'
+    const deco = typeof T.deco === 'function' ? T.deco(T) : T.deco === 'lantern'
       ? `<g fill="${T.edge}" opacity=".9">${cloud(56, 470, 1)}${cloud(304, 470, 1, 1)}${cloud(92, 566, .7)}${cloud(268, 566, .7, 1)}</g>` +
         `<g stroke="${T.edge}" opacity=".8">${scroll(34, 598, .62)}${scroll(326, 598, .62, 1)}</g>` + lantern(78, 530, .92) + lantern(282, 530, .92) +
         `<g fill="${T.edge}" opacity=".85">${cloud(56, 40, .5)}${cloud(304, 40, .5, 1)}</g>`

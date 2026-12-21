@@ -27,15 +27,15 @@
       arts: [['singe', 'atk'], ['cloud', 'skl'], ['everlamp', 'pow']],
       modes: [['solo', '单机'], ['versus', '对台戏'], ['daily', '每日一折']],
     },
-  ];
-  const EMPTY_BAYS = 2; // 没通电的空机位，留给以后的游戏
+  ].concat(BB.moreGames || []);
+  const EMPTY_BAYS = Math.max(0, 2 - (BB.moreGames || []).length); // 没通电的空机位，留给以后的游戏
   const urlOf = g => (onSite ? g.path : g.href);
 
   /* 屏幕里的介绍：一行字，三幅牌上的小画，三种玩法的图标 */
   const intro = g =>
     `<div class="s-card" id="d-${esc(g.id)}">` +
     `<p class="s-sub">${esc(g.sub)}</p>` +
-    `<div class="s-arts" aria-hidden="true">${g.arts.map(a => `<span class="s-art t-${a[1]}">${A.cardArt ? A.cardArt(a[0]) : ''}</span>`).join('')}</div>` +
+    `<div class="s-arts" aria-hidden="true">${g.arts.map(a => `<span class="s-art t-${a[1]}">${a[2] || (A.cardArt ? A.cardArt(a[0]) : '')}</span>`).join('')}</div>` +
     `<ul class="s-modes">${g.modes.map(m => `<li>${BB.modeIcon[m[0]]}<span>${esc(m[1])}</span></li>`).join('')}</ul></div>`;
 
   const machine = (g, i) =>
