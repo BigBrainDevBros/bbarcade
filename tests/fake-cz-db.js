@@ -1,5 +1,5 @@
-/* 测试用的假数据库：《小城》“城里只有真人”那一面（cz_ 开头的表、cz_buy / cz_towns 两个函数、Realtime 频道）。
-   规矩照 supabase/cozyville-town.sql 一条条写：列、默认值、类型、检查、唯一、外键、哪些列能写（grant）、
+/* 测试用的假数据库：《小城》“城里只有真人”那一面（cz_ 开头的表、cz_buy / cz_towns、带操作号的 cz_list2 … cz_ack、Realtime 频道）。
+   规矩照 supabase/cozyville-town.sql 和 cozyville-ops.sql 一条条写：列、默认值、类型、检查、唯一、外键、哪些列能写（grant）、
    触发器（seen_at、at 由数据库盖）、行级策略（只能写自己的、只能写自己那座城的、天数窗口、半分钟一张、最多十单……）。
    出错的样子也照真的来：23505 带约束名、42501、23514、23503、23502、22P02、PGRST116……
 
@@ -46,6 +46,8 @@
 
   /* ------------------------------------------------------------------ 表（照 cozyville-town.sql） */
   const LOOK_OK = (r) => isObj(r.look) && bytes(r.look) <= 300;
+  /* 名字以玩家档案为准（cz_real_name 触发器） */
+  const realName = (uidCol, nameCol) => (r, c) => { const p = c.rows('cz_players').find((x) => x.uid === r[uidCol]); if (p) r[nameCol] = p.name; };
   const SCHEMA = {
     cz_players: {
       cols: { uid: 'uuid', name: 'text', look: 'jsonb', town: 'text', slot: 'int2', plot: 'jsonb', home: 'jsonb', week: 'int4', score: 'int4', last_week: 'int4', last_score: 'int4', invited_by: 'uuid', scene: 'text', x: 'int4', y: 'int4', dir: 'text', seen_at: 'tstz', created_at: 'tstz' },
@@ -75,7 +77,7 @@
       checks: [['cz_helps_cell', (r) => between(r.x, 0, 7) && between(r.y, 0, 5)], ['cz_helps_name', (r) => between(len(r.by_name), 1, 16)]],
       fks: [['to_uid', 'cz_players'], ['from_uid', 'cz_players']],
       grants: { select: true, delete: true, insert: ['to_uid', 'from_uid', 'by_name', 'x', 'y'] },
-      before: { insert: (r, c) => { r.at = c.now; } },
+      before: { insert: (r, c) => { r.at = c.now; realName('from_uid', 'by_name')(r, c); } },
       policy: { select: () => true, insert: (r, c) => r.from_uid === c.me && r.to_uid !== r.from_uid, del: (r, c) => r.to_uid === c.me },
     },
     cz_signs: {
@@ -85,7 +87,7 @@
       checks: [['cz_signs_len', (r) => between(len(r.name), 1, 16) && between(len(r.text), 1, 40)]],
       fks: [['to_uid', 'cz_players'], ['from_uid', 'cz_players']],
       grants: { select: true, delete: true, insert: ['to_uid', 'from_uid', 'name', 'text', 'day'] },
-      before: { insert: (r, c) => { r.at = c.now; } },
+      before: { insert: (r, c) => { r.at = c.now; realName('from_uid', 'name')(r, c); } },
       policy: { select: () => true, insert: (r, c) => r.from_uid === c.me && r.to_uid !== r.from_uid && between(r.day, c.day - 1, c.day + 1), del: (r, c) => r.to_uid === c.me || r.from_uid === c.me },
     },
     cz_notes: {
@@ -95,7 +97,7 @@
       checks: [['cz_notes_len', (r) => between(len(r.name), 1, 16) && between(len(r.text), 1, 60)], ['cz_notes_look', LOOK_OK], ['cz_notes_town', (r) => TOWN.test(r.town)]],
       fks: [['uid', 'cz_players']],
       grants: { select: true, delete: true, insert: ['uid', 'town', 'name', 'look', 'text'] },
-      before: { insert: (r, c) => { r.at = c.now; } },
+      before: { insert: (r, c) => { r.at = c.now; realName('uid', 'name')(r, c); } },
       policy: { select: () => true, insert: (r, c) => r.uid === c.me && r.town === c.myTown() && !c.rows('cz_notes').some((n) => n.uid === c.me && n.at > c.now - 30000), del: (r, c) => r.uid === c.me },
     },
     cz_listings: {
@@ -105,7 +107,7 @@
       checks: [['cz_listings_item', (r) => /^[a-z0-9_]{1,40}$/.test(r.item)], ['cz_listings_qty', (r) => between(r.qty, 1, 9999)], ['cz_listings_price', (r) => between(r.price, 1, 999999)], ['cz_listings_name', (r) => between(len(r.seller_name), 1, 16)]],
       fks: [['seller', 'cz_players']],
       grants: { select: true, delete: true, insert: ['seller', 'seller_name', 'item', 'qty', 'price'] },
-      before: { insert: (r, c) => { r.at = c.now; } },
+      before: { insert: (r, c) => { r.at = c.now; realName('seller', 'seller_name')(r, c); } },
       policy: { select: () => true, insert: (r, c) => r.seller === c.me && c.rows('cz_listings').filter((l) => l.seller === c.me).length < 10, del: (r, c) => r.seller === c.me },
     },
     cz_sales: {
@@ -122,6 +124,7 @@
       checks: [['cz_stalls_slot', (r) => between(r.slot, 0, 11)], ['cz_stalls_name', (r) => between(len(r.name), 1, 16)], ['cz_stalls_look', LOOK_OK]],
       fks: [['uid', 'cz_players']],
       grants: { select: true, insert: true, delete: true },
+      before: { insert: realName('uid', 'name') },
       policy: { select: () => true, insert: (r, c) => r.uid === c.me && r.until > c.now && r.until <= c.now + 172800000, del: (r, c) => r.uid === c.me || r.until < c.now },
     },
     cz_gifts: {
@@ -131,7 +134,15 @@
       checks: [['cz_gifts_town', (r) => TOWN.test(r.town)], ['cz_gifts_key', (r) => /^[a-z0-9_]{1,30}$/.test(r.key) && /^[a-z0-9_]{1,40}$/.test(r.item)], ['cz_gifts_name', (r) => between(len(r.name), 1, 16)], ['cz_gifts_n', (r) => between(r.n, 0, 100000)]],
       fks: [['uid', 'cz_players']],
       grants: { select: true, insert: true, update: true },
+      before: { insert: realName('uid', 'name'), update: realName('uid', 'name') },
       policy: { select: () => true, insert: (r, c) => r.uid === c.me && r.town === c.myTown(), updUsing: (r, c) => r.uid === c.me, updCheck: (r, c) => r.uid === c.me && r.town === c.myTown() },
+    },
+    cz_ops: {
+      cols: { uid: 'uuid', op: 'uuid', kind: 'text', res: 'jsonb', at: 'tstz', acked: 'bool' },
+      defaults: (now) => ({ at: iso(now), acked: false }),
+      uniques: [['cz_ops_pkey', ['uid', 'op']]], checks: [], fks: [['uid', 'auth.users']],
+      grants: { select: true },
+      policy: { select: (r, c) => r.uid === c.me },
     },
     cz_wild: {
       cols: { town: 'text', day: 'int4', node: 'text', uid: 'uuid' },
@@ -148,6 +159,7 @@
   function cast(type, v) {
     if (v === null || v === undefined) return null;
     if (type === 'uuid') { if (typeof v !== 'string' || !UUID.test(v)) throw pg('22P02', 'invalid input syntax for type uuid: "' + v + '"'); return v.toLowerCase(); }
+    if (type === 'bool') { if (typeof v !== 'boolean' && v !== 'true' && v !== 'false') throw pg('22P02', 'invalid input syntax for type boolean: "' + v + '"'); return v === true || v === 'true'; }
     if (type === 'text') return typeof v === 'string' ? v : typeof v === 'object' ? JSON.stringify(v) : String(v);
     if (type === 'jsonb') return clone(v);
     if (type === 'tstz') { const t = Date.parse(v); if (!Number.isFinite(t)) throw pg('22007', 'invalid input syntax for type timestamp with time zone: "' + v + '"'); return iso(t); }
@@ -364,20 +376,94 @@
       return call({ kind: 'rpc', table: name, op: 'rpc', cols: Object.keys(args) }, (me) => {
         const fnDenied = () => pg('42501', 'permission denied for function ' + name);
         const ok = (data) => ({ data, error: null, count: null, status: 200, statusText: 'OK' });
-        if (name === 'cz_buy') {
-          if (!has(args, 'p_id') || !has(args, 'p_qty') || Object.keys(args).length !== 2) throw pg('PGRST202', 'Could not find the function public.cz_buy(' + Object.keys(args).join(', ') + ') in the schema cache');
-          if (!me) throw fnDenied();
-          const id = cast('int8', args.p_id), qty = cast('int4', args.p_qty);
-          if (id === null || qty === null || qty < 1 || qty > 9999) return ok({ ok: false, code: 'bad_qty' });
-          const buyer = S.tables.cz_players.find((p) => p.uid === me);
-          if (!buyer) return ok({ ok: false, code: 'no_auth' });
+        const need = (sig) => { if (Object.keys(args).slice().sort().join() !== sig.slice().sort().join()) throw pg('PGRST202', 'Could not find the function public.' + name + '(' + Object.keys(args).join(', ') + ') in the schema cache'); if (!me) throw fnDenied(); };
+        const c = ctxOf(me), mine = () => S.tables.cz_players.find((p) => p.uid === me);
+        const no = (code) => ({ ok: false, code });
+        const buy = (id, qty) => {
+          if (id === null || qty === null || qty < 1 || qty > 9999) return no('bad_qty');
+          const buyer = mine();
+          if (!buyer) return no('no_auth');
           const l = S.tables.cz_listings.find((r) => r.id === id);
-          if (!l) return ok({ ok: false, code: 'no_listing' });
-          if (l.seller === me) return ok({ ok: false, code: 'own_listing' });
-          if (l.qty < qty) return ok({ ok: false, code: 'sold_out' });
+          if (!l) return no('no_listing');
+          if (l.seller === me) return no('own_listing');
+          if (l.qty < qty) return no('sold_out');
           if (l.qty === qty) S.tables.cz_listings = S.tables.cz_listings.filter((r) => r !== l); else l.qty -= qty;
           S.tables.cz_sales.push({ id: ++S.seq.cz_sales, seller: l.seller, item: l.item, n: qty, gross: l.price * qty, buyer_name: buyer.name, at: nowOf(S) });
-          return ok({ ok: true, item: l.item, price: l.price, qty });
+          return { ok: true, item: l.item, price: l.price, qty };
+        };
+        /* security definer 的插入：不看行级策略，触发器和检查照走 */
+        const put = (table, row) => {
+          const def = SCHEMA[table], r = Object.assign({}, def.defaults(c.now), row);
+          if (def.identity) r[def.identity] = ++S.seq[table];
+          if (def.before && def.before.insert) def.before.insert(r, c);
+          constraints(def, table, r, S.tables[table], null);
+          S.tables[table] = S.tables[table].concat([r]);
+          return r;
+        };
+        /* 同一个 op 只做一遍：做过就把上次的结果还回去；没做成的不记账 */
+        const once = (kind, fn) => {
+          const op = cast('uuid', args.p_op);
+          if (!op) return ok(no('no_auth'));
+          const old = S.tables.cz_ops.find((r) => r.uid === me && r.op === op);
+          if (old) return ok(clone(old.res));
+          const res = fn();
+          if (res.ok) put('cz_ops', { uid: me, op, kind, res: clone(res) });
+          return ok(clone(res));
+        };
+        if (name === 'cz_buy') { need(['p_id', 'p_qty']); return ok(buy(cast('int8', args.p_id), cast('int4', args.p_qty))); }
+        if (name === 'cz_buy2') { need(['p_op', 'p_id', 'p_qty']); return once('buy', () => buy(cast('int8', args.p_id), cast('int4', args.p_qty))); }
+        if (name === 'cz_list2') {
+          need(['p_op', 'p_item', 'p_qty', 'p_price']);
+          return once('list', () => {
+            const item = cast('text', args.p_item), qty = cast('int4', args.p_qty), price = cast('int4', args.p_price), p = mine();
+            if (item === null || !/^[a-z0-9_]{1,40}$/.test(item) || qty === null || !between(qty, 1, 9999) || price === null || !between(price, 1, 999999)) return no('bad_qty');
+            if (!p) return no('no_auth');
+            if (S.tables.cz_listings.filter((l) => l.seller === me).length >= 10) return no('too_many_listings');
+            const r = put('cz_listings', { seller: me, seller_name: p.name, item, qty, price });
+            return { ok: true, id: r.id, item, qty, price };
+          });
+        }
+        if (name === 'cz_cancel2') {
+          need(['p_op', 'p_id']);
+          return once('cancel', () => {
+            const id = cast('int8', args.p_id), l = S.tables.cz_listings.find((r) => r.id === id && r.seller === me);
+            if (!l) return no('no_listing');
+            S.tables.cz_listings = S.tables.cz_listings.filter((r) => r !== l);
+            return { ok: true, item: l.item, qty: l.qty };
+          });
+        }
+        if (name === 'cz_give2') {
+          need(['p_op', 'p_key', 'p_item', 'p_add', 'p_need']);
+          return once('give', () => {
+            const p = mine(), add = cast('int4', args.p_add), want = cast('int4', args.p_need), key = cast('text', args.p_key), item = cast('text', args.p_item);
+            if (!p) return no('no_auth');
+            if (add === null || add < 1 || want === null || want < 1 || want > 100000) return no('bad_qty');
+            const same = (r) => r.town === p.town && r.key === key && r.item === item;
+            const n = Math.min(add, Math.max(0, want - S.tables.cz_gifts.filter(same).reduce((a, r) => a + r.n, 0)));
+            if (!n) return no('enough');
+            const old = S.tables.cz_gifts.find((r) => same(r) && r.uid === me);
+            if (old) { old.n += n; old.name = p.name; } else put('cz_gifts', { town: p.town, key, item, uid: me, name: p.name, n });
+            return { ok: true, key, item, n };
+          });
+        }
+        if (name === 'cz_rent2') {
+          need(['p_op', 'p_slot', 'p_look', 'p_until']);
+          return once('rent', () => {
+            const p = mine(), slot = cast('int4', args.p_slot), until = cast('int8', args.p_until);
+            if (!p) return no('no_auth');
+            if (until === null || until <= c.now || until > c.now + 172800000) return no('bad_slot');
+            S.tables.cz_stalls = S.tables.cz_stalls.filter((r) => r.until >= c.now);
+            if (S.tables.cz_stalls.some((r) => r.uid === me)) return no('has_stall');
+            if (S.tables.cz_stalls.some((r) => r.slot === slot)) return no('stall_taken');
+            put('cz_stalls', { slot, uid: me, name: p.name, look: args.p_look === null ? {} : args.p_look, until });
+            return { ok: true, slot, until };
+          });
+        }
+        if (name === 'cz_ack') {
+          need(['p_ops']);
+          const ops = (args.p_ops || []).map((x) => cast('uuid', x));
+          S.tables.cz_ops = S.tables.cz_ops.map((r) => (r.uid === me && ops.includes(r.op) ? Object.assign({}, r, { acked: true }) : r)).filter((r) => !(r.uid === me && r.acked && Date.parse(r.at) < c.now - 172800000));
+          return { data: null, error: null, count: null, status: 204, statusText: '' };
         }
         if (name === 'cz_towns') {
           if (!has(args, 'p_week') || Object.keys(args).length !== 1) throw pg('PGRST202', 'Could not find the function public.cz_towns(' + Object.keys(args).join(', ') + ') in the schema cache');
