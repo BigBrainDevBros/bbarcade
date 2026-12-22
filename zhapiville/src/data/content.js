@@ -180,7 +180,8 @@ export const STARTER = {
 };
 
 // 等级：累计经验到这么多就升到下一级（下标 = 当前等级 - 1）；每升一级体力上限 +2，最多 +40
-export const LEVELS = [0, 20, 60, 130, 240, 400, 620, 900, 1250, 1700, 2250, 2900, 3700, 4600, 5600, 6800, 8200, 9800, 11600, 13600, 16000];
+export const LEVELS = [0, 20, 60, 130, 240, 400, 620, 900, 1250, 1700, 2250, 2900, 3700, 4600, 5600, 6800, 8200, 9800, 11600, 13600, 16000,
+  18800, 22000, 25600, 29600, 34000, 38800, 44000, 49600, 55600];
 export const STAMINA_PER_LEVEL = 2;
 
 export const LIMITS = {
@@ -224,6 +225,24 @@ export const MASTERY = {
   fishRare: 1.5,                // 精通钓鱼：少见 / 稀有 / 很稀有的权重再乘这么多
   mineBonus: 1,                 // 精通采矿：挖矿、捡石头每次最多多出一块
 };
+
+/** 职业升级：每升 every 级得一次，自己挑一门精通的手艺加一颗星，一门最多 max 颗。
+ *  下面每门手艺的数都是“每颗星”加多少。换掉的手艺星还记着，换回来接着用。 */
+export const CRAFT_UP = {
+  every: 5,        // 几级一次（要改成别的级数只动这里）
+  max: 3,
+  farm: 0.15,      // 多收一个的概率
+  fishBite: 0.12,  // 咬钩等的时间少这么多
+  fishRare: 0.35,  // 少见以上的鱼的权重倍数再加这么多
+  cook: 0.1,       // 每一份有这么大的机会多出一份
+  wood: 0.1,       // 锻造每样材料少用这么多（至少还要 1 个）
+  tailor: 0.1,     // 每一件有这么大的机会多出一件
+  mine: 0.25,      // 多挖一块的概率
+  huntDmg: 1,      // 每下多打几点
+  huntDrop: 0.2,   // 多掉一个的概率
+};
+/** 种一格、浇一格、帮别人浇一格的经验（收成、做饭这些的经验在各自的表里） */
+export const SMALL_XP = { plant: 1, water: 1, help: 1 };
 
 // ---------------------------------------------------------------------------
 // 1b. 体验日：新号的第一天，CRAFT_KINDS 里每门手艺都算精通；镇长来信，每门手艺做一件小事。
@@ -575,7 +594,7 @@ export const CONTENT = {
   version: 1,
   STAMINA, PLOT, WATER, CROPS, FISH, RARITY, SPOTS, FISHING, NODES, FORAGE, RECIPES, TAGS, TOOLS,
   STARTER, LEVELS, STAMINA_PER_LEVEL, LIMITS, LOOK, SEASON_NAMES, ITEMS,
-  CRAFT_KINDS, MASTERY, TRIAL, WILD_LEVELS, NODES2, NODES3, FORAGE2, GEAR, CLOTHES, WARDROBE_FREE, HOME, FURNITURE, HOME_START,
+  CRAFT_KINDS, MASTERY, CRAFT_UP, SMALL_XP, TRIAL, WILD_LEVELS, NODES2, NODES3, FORAGE2, GEAR, CLOTHES, WARDROBE_FREE, HOME, FURNITURE, HOME_START,
   CRAFTS, MATERIALS, ECON, HELP, PROJECTS, PERKS, CONTESTS, PRIZES, SOCIAL, TOWN_NAMES, townName,
   ORES, LOOT, WEAPONS, MOVE, SHOES, HUNT, MOB_KINDS, MOBS, craftSkill,
   FISH_SIZE, FISH_KIND, XMAS,

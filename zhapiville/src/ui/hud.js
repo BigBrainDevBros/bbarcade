@@ -5,6 +5,7 @@
 import { h, uiRoot, uiIcon, itemIcon, anyIcon, iconButton, tooltip, itemName, num, sfx, bindKey, isOpen, onPanelChange, currentPanel, SEASON_ZH, openByName, closePanel, toast } from './core.js';
 import { cssV2, craftInfo, THEME_ICON, trialOn, runText } from './info.js';
 import { inviteIcon, canInvite } from './invite.js';
+import { createLevelRow, initLevelBanner } from './level.js';
 
 const TOOLS = ['hand', 'hoe', 'can', 'rod'];
 const TOOL_NAME = { hand: '空手 · 收菜、开门', hoe: '锄头 · 锄地', can: '水壶 · 浇水', rod: '鱼竿 · 钓鱼' };
@@ -36,7 +37,11 @@ export function initHud(ui, game) {
   // 心：只在野外露出来（被怪碰到会掉，掉光了晕倒）
   const hearts = h('div', { class: 'tn-row tn-v-hearts', role: 'meter', 'aria-label': '心' });
   hearts.style.display = 'none';
+  // 等级徽章 + 经验条：点开是手艺面板（升级手艺在那儿）
+  const level = createLevelRow(game, () => toggle('crafts'));
+  initLevelBanner(game);
   const status = h('div', { class: 'tn-status' },
+    level.el,
     h('div', { class: 'tn-row' }, uiIcon('stamina'), bar, stN),
     h('div', { class: 'tn-row' }, uiIcon('coin'), coinN, timeT),
     h('div', { class: 'tn-row' }, seasonIco, dayT, h('span', { class: 'tn-gap' }), themeB),
@@ -61,7 +66,7 @@ export function initHud(ui, game) {
   // 手艺入口：没选够两门时是一张醒目的小卡，选好了是一枚小徽章（点开都是选专精）
   const craftsB = h('button', { type: 'button', class: 'tn-v-craftsb' });
   craftsB.addEventListener('click', () => { sfx('click'); craftsB.classList.remove('nag'); toggle('crafts'); });
-  tooltip(craftsB, () => { const c = (game.state && game.state.crafts) || []; return c.length >= 2 ? '我的手艺：' + c.map((k) => game.content.CRAFT_KINDS[k].name).join('、') : '每人能精通两门手艺，点这里选'; });
+  tooltip(craftsB, () => { const c = (game.state && game.state.crafts) || []; if (ups()) return '可以升级一门手艺，点开选'; return c.length >= 2 ? '我的手艺：' + c.map((k) => game.content.CRAFT_KINDS[k].name).join('、') : '每人能精通两门手艺，点这里选'; });
   // 邀请朋友：只有图标。登录了、拿得到邀请链接才露出来；城里只有自己时换成醒目的黄油色
   const inviteB = h('button', { type: 'button', class: 'tn-v-inviteb', 'aria-label': '邀请朋友' }, inviteIcon());
   inviteB.addEventListener('click', () => { sfx('click'); toggle('invite'); });
@@ -113,6 +118,7 @@ export function initHud(ui, game) {
   function drawStatus() {
     const s = game.state;
     if (!s) return;
+    level.draw();
     const now = game.now();
     const cur = R.staminaNow(s, now), max = R.staminaMax(s);
     const key = cur + '/' + max;
@@ -145,21 +151,29 @@ export function initHud(ui, game) {
     drawShoes();
   }
 
+  /** 有几次职业升级能用（体验日里先不提） */
+  function ups() { return !trialOn(game) && R.canUpgrade(game.state).length ? R.upPoints(game.state).left : 0; }
   function drawCrafts() {
     const c = (game.state && game.state.crafts) || [];
     const trial = trialOn(game);
-    const k = c.join(',') + (trial ? '|trial' : '');
+    const up = ups();
+    const k = c.join(',') + (trial ? '|trial' : '') + '|' + up + '|' + c.map((x) => R.craftStars(game.state, x)).join('');
     if (k === lastCrafts) return;
     lastCrafts = k;
     craftsB.textContent = '';
     const need = c.length < 2 && !trial;
     craftsB.style.display = trial ? 'none' : ''; // 体验日里七门手艺画在下面那张信卡上，不摆两张
     craftsB.classList.toggle('need', need);
-    craftsB.setAttribute('aria-label', need ? '选两门手艺' : '我的手艺');
+    craftsB.classList.toggle('up', !!up);
+    craftsB.setAttribute('aria-label', up ? '可以升级一门手艺' : need ? '选两门手艺' : '我的手艺');
     if (need) {
       craftsB.append(h('span', { class: 'tn-v-cfan' }, ['farm', 'cook', 'wood'].map((x) => uiIcon(craftInfo(x).icon))),
         h('span', { class: 'tn-v-ctext' }, c.length ? '再选一门手艺' : '选两门手艺'), h('b', { class: 'tn-v-bang' }, '!'));
-    } else craftsB.append(...c.map((x) => uiIcon(craftInfo(x).icon)));
+    } else craftsB.append(...c.map((x) => {
+      const n = R.craftStars(game.state, x);
+      return h('span', { class: 'tn-lv-cic' }, uiIcon(craftInfo(x).icon), n ? h('span', { class: 'tn-lv-dots', 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i'))) : null);
+    }));
+    if (up) craftsB.append(h('span', { class: 'tn-lv-hop', 'aria-hidden': 'true' }, uiIcon('pix:up'), up > 1 ? h('b', { class: 'tn-num' }, up) : null));
   }
   // 老号第一次见到完整版：提醒一次（不弹面板，免得挡路）
   function nagOnce() {

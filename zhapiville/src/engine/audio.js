@@ -65,6 +65,12 @@ export function createSfx() {
     click() { tone('square', 990, 990, 0.025, 0.06); },
     tab() { tone('square', 740, 740, 0.025, 0.06); },
     bad() { tone('square', 196, 150, 0.14, 0.12); },
+    /* 人物升级：低音托底、一串往上跑的音、最后一个和弦带点闪 */
+    lvup() {
+      [523, 659, 784, 1047].forEach((f, i) => { tone('triangle', f, f, 0.12, 0.22, i * 0.075); tone('square', f * 2, f * 2, 0.05, 0.035, i * 0.075); });
+      tone('triangle', 131, 262, 0.3, 0.26); [1047, 1319, 1568].forEach((f) => tone('triangle', f, f, 0.55, 0.13, 0.32));
+      [2093, 2637, 3136, 4186].forEach((f, i) => tone('sine', f, f, 0.1, 0.06, 0.4 + i * 0.07)); noise(6200, 1.2, 0.5, 0.05, 0.32);
+    },
     levelup() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, 0.14, 0.2, i * 0.07)); },
     door() { tone('triangle', 220, 160, 0.09, 0.2); noise(500, 1, 0.06, 0.15, 0.05); },
     /* 打怪 */

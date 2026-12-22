@@ -17,6 +17,7 @@ import { createHeld, tierNo, tierOf, SWING_SHOW } from './held.js';
 import { createXmasWorld } from './xmas.js';
 import { createMusic } from '../engine/music.js';
 import { createGuide } from './guide.js';
+import { createLevelUp } from './levelup.js';
 
 const REACH = 30;                       /* 离目标多近才够得着 */
 const DIRV = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
@@ -523,12 +524,14 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     const name = kind === 'water' ? 'drop' : kind === 'till' || kind === 'plant' ? 'dust' : 'sparkle';
     if (art.anim(name)) effects.push({ anim: name, x: wx, y: wy, t: 0 });
   }
+  const lvup = createLevelUp({ game });
   /* 收到东西时在头顶飘字 */
   game.on('events', (list) => {
     if (!game.ui || !game.ui.floatText || !Array.isArray(list)) return;
     let k = 0;
-    const SOUND = { till: 'till', plant: 'plant', water: 'water', gather: 'gather', levelup: 'levelup', eat: 'eat', cook: 'cook', craft: 'cook', buy: 'buy', sell: 'coin', market_sold: 'coin' };
-    let played = false;
+    const SOUND = { till: 'till', plant: 'plant', water: 'water', gather: 'gather', craft_up: 'crown', eat: 'eat', cook: 'cook', craft: 'cook', buy: 'buy', sell: 'coin', market_sold: 'coin' };
+    let played = false, xp = 0;
+    if (list.some((e) => e.type === 'levelup')) { game.sfx.play('lvup'); played = true; }   /* 升级的声音最要紧，别被别的盖掉 */
     const secret = list.some((e) => e.type === 'xmas_gift');   /* 拆礼物：开出什么留给拆的画面说，别提前飘出来 */
     for (const e of list) {
       if (!played && SOUND[e.type]) { game.sfx.play(SOUND[e.type]); played = true; }
@@ -536,12 +539,14 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       let text = null, kind = 'good';
       if (e.type === 'item' && e.n > 0 && !secret) text = '+' + e.n + ' ' + itemName(e.id);
       else if (e.type === 'coins' && e.n) { text = (e.n > 0 ? '+' : '') + e.n + ' 铜板'; kind = e.n > 0 ? 'good' : 'info'; }
-      else if (e.type === 'levelup') text = '升级了！';
+      else if (e.type === 'xp' && e.n > 0) xp += e.n;
       else if (e.type === 'helped') text = (e.by || '邻居') + '帮你浇了水';
       if (!text) continue;
       const delay = 140 * k++;
       setTimeout(() => game.ui.floatText(text, player.x / TILE, (player.y - 30) / TILE, kind), delay);
     }
+    /* 经验合成一条，最后飘：一颗小星 + 数字（升级那一下有大金星，不再飘） */
+    if (xp && !list.some((e) => e.type === 'levelup')) setTimeout(() => game.ui.floatText('+' + xp, player.x / TILE, (player.y - 30) / TILE, 'xp'), 140 * k);
     farmDirty = true;
     if (cur === scenes.home) buildFurniture();
   });
@@ -693,6 +698,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     if (!combat.hidePlayer()) drawActor(player, combat.weapon(), combat.swinging());   /* 挨打以后闪一秒 */
     xm.draw(dyn, cur, furn);
     guide.draw(dyn, soft);
+    lvup.draw(dyn, soft, player);
     mobLayer.begin(); combat.draw(dyn, mobLayer); mobLayer.end();
     /* 光标：对着的那一格 / 那个东西 */
     if (target && !game.paused && (art.has('cursor_tile_0') || art.has('cursor_tile'))) {
@@ -773,6 +779,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     for (const p of peers.values()) peerUpdate(p, dt);
     xm.tick(dt, cur, [player, ...[...peers.values()].map((p) => p.actor)], furn);
     guide.tick(dt);
+    lvup.tick(dt, game.paused || switching);
     for (const e of effects) e.t += dt;
     /* 自己地里熟了的，隔一会儿闪一下，提醒该收了 */
     ripeT += dt; if (ripeT > 0.7) { ripeT = 0; if (ripe.length && cur === scenes.town && art.anim('sparkle')) { const r = ripe[(Math.random() * ripe.length) | 0]; effects.push({ anim: 'sparkle', x: r[0] + ((Math.random() * 7) | 0) - 3, y: r[1] + ((Math.random() * 6) | 0), t: 0 }); } }

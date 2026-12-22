@@ -57,7 +57,7 @@ function station(C, by) {
  * 页的记号：道具就是道具 id，“任意一条鱼”是 'tag:fish'。
  */
 export function recipeBook(game, { card, tagCard, turned }) {
-  useCss('tn-r-css', new URL('./panels-recipes.css?v=292d09d1313e', import.meta.url).href);
+  useCss('tn-r-css', new URL('./panels-recipes.css?v=23a5aab04fc0', import.meta.url).href);
   let trail = [];
 
   const book = {
@@ -122,7 +122,7 @@ export function recipeBook(game, { card, tagCard, turned }) {
 
   /* 小的一条：做出来的东西 + 名字在左，原料在右 */
   function row(r, here) {
-    const lock = locked(r), ready = !lock && r.in.every((q) => got(q) >= q.n);
+    const lock = locked(r), ready = !lock && r.in.every((q) => got(q) >= want(r, q));
     const tick = ready ? h('span', { class: 'tn-r-tick' }, uiIcon('check')) : null;
     if (tick) tooltip(tick, '材料够了，去' + station(game.content, r.by).title + '就能做');
     return h('div', { class: ['tn-r-row', ready && 'ready'], dataset: { recipe: r.key } },
@@ -135,11 +135,13 @@ export function recipeBook(game, { card, tagCard, turned }) {
     return slot(r.out.id, { key: r.key, on: r.out.id === here, n: r.out.n > 1 ? '×' + r.out.n : null, lock,
       tip: itemName(r.out.id) + (lock ? ' · 要精通' + (game.content.craftSkill ? game.content.craftSkill(r.by) : (game.content.CRAFT_KINDS[r.by] || {}).name) : '') });
   }
+  /* 一样材料要几个：锻造升过级会省一点，跟工作台上写的一样 */
+  function want(r, q) { return game.rules.needOf ? game.rules.needOf(game.state, r, q) : q.n; }
   function need(r, q, here) {
-    const g = got(q), name = q.tag ? (game.content.TAGS[q.tag] || {}).name || '任意' : itemName(q.id);
+    const g = got(q), m = want(r, q), name = q.tag ? (game.content.TAGS[q.tag] || {}).name || '任意' : itemName(q.id);
     const on = q.tag ? here === 'tag:' + q.tag || tagIds(game.content, q.tag).includes(here) : q.id === here;
-    return slot(pageOf(q), { key: r.key, on: on && r.grow, here: on, cls: r.grow ? null : g >= q.n ? 'ok' : 'no', n: r.grow ? null : Math.min(g, 999) + '/' + q.n,
-      tip: r.grow ? name : name + ' · 要 ' + q.n + ' 个，有 ' + g + ' 个' });
+    return slot(pageOf(q), { key: r.key, on: on && r.grow, here: on, cls: r.grow ? null : g >= m ? 'ok' : 'no', n: r.grow ? null : Math.min(g, 999) + '/' + m,
+      tip: r.grow ? name : name + ' · 要 ' + m + ' 个，有 ' + g + ' 个' });
   }
 
   /* 一格：点了翻到那一页 */

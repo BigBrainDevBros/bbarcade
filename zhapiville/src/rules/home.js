@@ -1,9 +1,9 @@
 /* 城里的事：做饭、吃东西、种子铺、收购站、改外观、改名。 */
-import { RECIPES, TAGS, ITEMS, STAMINA, LOOK, LIMITS, MASTERY, WARDROBE_FREE } from '../data/content.js';
+import { RECIPES, TAGS, ITEMS, STAMINA, LOOK, LIMITS, MASTERY, CRAFT_UP, WARDROBE_FREE } from '../data/content.js';
 import { dayIndex } from './time.js';
 import { plantable } from './farm.js';
 import {
-  deny, needQty, needItem, count, give, take, coinsMut, staminaNow, staminaMax, addXp, stat, has, masters, bumpContest,
+  deny, needQty, needItem, count, give, take, coinsMut, staminaNow, staminaMax, addXp, stat, has, masters, craftStars, extraMut, bumpContest,
 } from './core.js';
 
 /** 没精通做饭时只会这几道 */
@@ -47,11 +47,13 @@ export function cook(st, a, now, ev) {
       }
     } else take(st, req.id, need, ev);
   }
-  give(st, a.recipe, n, ev);
+  // 做饭升过级：有机会多出几份（多出来的不算进比赛和经验）
+  const more = extraMut(st, n, craftStars(st, 'cook') * CRAFT_UP.cook, a.recipe);
+  give(st, a.recipe, n + more, ev);
   stat(st, 'cooked', n);
   bumpContest(st, 'cook', n, now);
   addXp(st, 2 * n, ev);
-  ev.push({ type: 'cook', id: a.recipe, n });
+  ev.push(more ? { type: 'cook', id: a.recipe, n: n + more, more } : { type: 'cook', id: a.recipe, n });
 }
 
 export function eat(st, a, now, ev) {

@@ -4,18 +4,18 @@
    apply(state, action, now) 不改传进来的 state：先克隆一份，在克隆上改，成功才把它交出去。
    规则深处遇到不行的情况直接 deny(code) 抛出，这里接住变成 { ok:false, error:{ code, msg } }，
    所以半路失败也不会留下改了一半的状态。 */
-import { CONTENT, ITEMS, STARTER, LOOK, NODES, NODES2, NODES3, LIMITS, WARDROBE_FREE, CRAFT_KINDS, MASTERY, PERKS, TRIAL } from '../data/content.js';
+import { CONTENT, ITEMS, STARTER, LOOK, NODES, NODES2, NODES3, LIMITS, WARDROBE_FREE, CRAFT_KINDS, MASTERY, CRAFT_UP, PERKS, TRIAL } from '../data/content.js';
 import * as time from './time.js';
 import { hashStr } from './rng.js';
 import {
   RuleError, fail, clone, MSG, needQty, needItem, count, give, take, coinsMut,
-  staminaNow, staminaMax, levelOf, has, masters, hasGear, weekOf,
+  staminaNow, staminaMax, levelOf, levelInfo, craftStars, keptStars, upPoints, canUpgrade, has, masters, hasGear, weekOf,
   trialOn, newTrial, endTrialMut, expireTrialMut, trackTrialMut, deny,
 } from './core.js';
 import { cellView, plantable, cropInfo, till, plant, water, harvest, clear, canPlant, wetMsFor } from './farm.js';
 import { nodeView, parseNode, gather, fishStart, fishFinish, fishCancel, fishTable, wildQuota } from './wild.js';
 import { canCook, cook, eat, shopBuy, stationSell, setLook, setName, cleanName, canMakeRecipe, wardrobeOf } from './home.js';
-import { setCrafts, craft, wear, canCraft } from './craft.js';
+import { setCrafts, craftUp, craft, wear, canCraft, needOf } from './craft.js';
 import { homePlace, homeMove, homeTake, defaultHome, placeError } from './house.js';
 import { tram, helpCostMut, applyHelpsMut, donateDebitMut, setPerksMut, currentProject, marketFee, contestView, claimSeasonMut } from './social.js';
 import { cleanText } from './text.js';
@@ -30,6 +30,8 @@ export { dayIndex, season, seasonDay, msToNextDay, msToNextSeason, year } from '
 export { staminaNow, staminaMax, levelOf, cellView, plantable, cropInfo, nodeView, parseNode, fishTable, canCook, cleanName };
 // 完整版
 export { masters, trialOn, hasGear, canPlant, canMakeRecipe, canCraft, wardrobeOf, wildQuota, wetMsFor, placeError, currentProject, marketFee, contestView, cleanText, weekOf };
+// 等级、职业升级
+export { levelInfo, craftStars, keptStars, upPoints, canUpgrade, needOf };
 // 采矿、打怪
 export { parseMob, allMobs, mobView, weaponOf, hitDamage, huntQuota };
 // 跑鞋
@@ -47,7 +49,7 @@ const ACTIONS = {
   shop_buy: shopBuy, station_sell: stationSell,
   set_look: setLook, set_name: setName,
   // 完整版
-  set_crafts: setCrafts, craft, wear,
+  set_crafts: setCrafts, craft_up: craftUp, craft, wear,
   home_place: homePlace, home_move: homeMove, home_take: homeTake,
   tram,
   trial_end: trialEnd,
@@ -103,7 +105,7 @@ export function newState({ uid, name, look, town, slot, now } = {}) {
     rng: { s: hashStr(uid + ':' + now), n: 0 },
     createdAt: now,
     // 完整版
-    crafts: [], craftsDay: null,
+    crafts: [], craftsDay: null, craftUp: {},
     wardrobe: { shirt: WARDROBE_FREE.shirt.slice(), pants: WARDROBE_FREE.pants.slice(), hat: [] },
     home: defaultHome(),
     season: { id: weekOf(now), score: 0, last: null, claimed: null },
@@ -135,6 +137,18 @@ function goodTrial(t, crafts) {
   return out;
 }
 
+/** 职业升级的星（这次更新以前的存档没有 → {}，机会按等级算出来，老玩家该有几次就有几次）。多过等级能给的就从后往前减掉。 */
+function goodUp(u, xp) {
+  const out = {};
+  if (!u || typeof u !== 'object' || Array.isArray(u)) return out;
+  let left = Math.floor(levelOf(xp) / CRAFT_UP.every);
+  for (const k of Object.keys(CRAFT_KINDS)) {
+    const n = has(u, k) && Number.isInteger(u[k]) ? Math.max(0, Math.min(CRAFT_UP.max, u[k], left)) : 0;
+    if (n) { out[k] = n; left -= n; }
+  }
+  return out;
+}
+
 /** 读进来的存档先过一遍：缺字段补上、类型不对的修正。不认识的存档返回 null。 */
 export function normalize(st) {
   if (!st || typeof st !== 'object' || Array.isArray(st)) return null;
@@ -154,6 +168,7 @@ export function normalize(st) {
   // ---- 完整版字段（老存档没有）
   out.crafts = Array.isArray(out.crafts) ? out.crafts.filter((k, i, a) => typeof k === 'string' && has(CRAFT_KINDS, k) && a.indexOf(k) === i).slice(0, MASTERY.max) : [];
   if (!Number.isInteger(out.craftsDay)) out.craftsDay = null;
+  out.craftUp = goodUp(out.craftUp, out.xp);
   // 衣柜：人人都有的 + 穿过的 + 第一版时已经选过的颜色（老号不能因为升级被扒了衣服）
   const w = wardrobeOf(out);
   for (const k of ['shirt', 'pants']) if (!w[k].includes(out.look[k])) w[k].push(out.look[k]);

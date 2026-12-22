@@ -5,10 +5,10 @@
    - fish_finish 必须带上同一个 token，而且 now 要过了 biteAt（服务器时间说了算），
      太早收竿鱼就跑了；咬钩后 windowMs 内不收也跑了。鱼是在收竿这一刻才掷出来的。
    - quality（小游戏打得多好）是客户端报的，没法完全验证；只做了一条：咬钩后 minGameMs 内交上来的分数按比例打折。 */
-import { NODES, NODES2, NODES3, WILD_LEVELS, FISH, RARITY, FISHING, STAMINA, SPOTS, MASTERY, GEAR, FISH_SIZE } from '../data/content.js';
+import { NODES, NODES2, NODES3, WILD_LEVELS, FISH, RARITY, FISHING, STAMINA, SPOTS, MASTERY, CRAFT_UP, GEAR, FISH_SIZE } from '../data/content.js';
 import { season, dayIndex, msToNextDay } from './time.js';
 import { next, nextInt, pick, token } from './rng.js';
-import { deny, give, spend, addXp, stat, has, masters, hasGear, perkMul, bumpContest } from './core.js';
+import { deny, give, spend, addXp, stat, has, masters, craftStars, extraMut, hasGear, perkMul, bumpContest } from './core.js';
 import { craftSkill } from '../data/content.js';
 import { rollSize, fishGrade } from './fishsize.js';
 
@@ -70,7 +70,9 @@ export function gather(st, a, now, ev) {
   }
   // 精通采矿：矿和石头每次最多多出一块（同样只掷一次随机数，重放一致）
   const bonus = (p.def.craft === 'mine' || p.kind === 'rock') && masters(st, 'mine') ? MASTERY.mineBonus || 0 : 0;
-  const n = nextInt(st, p.def.min, p.def.max + bonus);
+  let n = nextInt(st, p.def.min, p.def.max + bonus);
+  // 采矿升过级：再有机会多一块
+  if (p.def.craft === 'mine' || p.kind === 'rock') n += extraMut(st, 1, craftStars(st, 'mine') * CRAFT_UP.mine, p.def.item);
   give(st, p.def.item, n, ev);
   st.nodes = st.nodes || {};
   st.nodes[a.node] = now;
@@ -93,8 +95,8 @@ export function fishStart(st, a, now, ev) {
   // 上一竿还在“有效期”里就不让重新甩；过期了（比如掉线）就当没这回事
   if (f && now <= f.biteAt + FISHING.windowMs) deny('fishing_busy');
   spend(st, STAMINA.fish, now, ev);
-  // 好鱼竿、渔船：咬钩更快（最短不少于 1 秒）
-  const k = (hasGear(st, 'rod2') ? GEAR.rod2.bite : 1) * perkMul(st, 'bite');
+  // 好鱼竿、渔船、钓鱼升级：咬钩更快（最短不少于 1 秒）
+  const k = (hasGear(st, 'rod2') ? GEAR.rod2.bite : 1) * perkMul(st, 'bite') * (1 - craftStars(st, 'fish') * CRAFT_UP.fishBite);
   const biteAt = now + Math.max(1000, Math.round(nextInt(st, FISHING.biteMin, FISHING.biteMax) * k));
   st.fishing = { token: token(st), spot: a.spot, startedAt: now, biteAt };
   ev.push({ type: 'fish_start', spot: a.spot, biteAt });
@@ -110,7 +112,7 @@ export function fishTable(spot, now, quality = 0.5, state) {
     if (!f.spots.includes(spot) || !f.seasons.includes(s)) continue;
     if (pro === false && !MASTERY.freeFish.includes(f.rarity)) continue;
     const r = RARITY[f.rarity];
-    const boost = pro && f.rarity !== 'common' && f.rarity !== 'junk' ? MASTERY.fishRare : 1;
+    const boost = pro && f.rarity !== 'common' && f.rarity !== 'junk' ? MASTERY.fishRare + craftStars(state, 'fish') * CRAFT_UP.fishRare : 1;
     out.push({ id, w: f.w * boost * Math.max(0.05, r.base + r.k * quality) });
   }
   return out;

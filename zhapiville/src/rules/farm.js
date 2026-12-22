@@ -3,10 +3,10 @@
    生长不靠定时器：作物记着“到 at 这一刻已经长了 grown 毫秒”，读的时候按湿 / 干两种速度补算到 now。
    浇水、种下这些会改变速度的时刻先“结算”一次（把 grown 推到 now，at = now），
    所以 [at, now] 这段里 wetUntil 一定是同一个值，积分只有“先湿后干”一种形状，好算也好重放。 */
-import { CROPS, ITEMS, STAMINA, WATER, MASTERY, GEAR } from '../data/content.js';
+import { CROPS, ITEMS, STAMINA, WATER, MASTERY, CRAFT_UP, SMALL_XP, GEAR } from '../data/content.js';
 import { season } from './time.js';
 import { next } from './rng.js';
-import { deny, needCell, give, take, count, spend, addXp, stat, has, masters, hasGear, perkSum, bumpContest } from './core.js';
+import { deny, needCell, give, take, count, spend, addXp, stat, has, masters, craftStars, hasGear, perkSum, bumpContest } from './core.js';
 
 /** 把作物的生长推到 now 时会是多少毫秒（不改东西） */
 export function grownAt(cell, now) {
@@ -91,6 +91,7 @@ export function plant(st, a, now, ev) {
   spend(st, STAMINA.plant, now, ev);
   take(st, seed, 1, ev);
   cell.crop = { id: ITEMS[seed].crop, plantedAt: now, at: now, grown: 0, harvests: 0 };
+  addXp(st, SMALL_XP.plant, ev);
   ev.push({ type: 'plant', x: a.x, y: a.y, id: cell.crop.id });
 }
 
@@ -133,6 +134,7 @@ export function water(st, a, now, ev) {
   spend(st, STAMINA.water, now, ev);
   settle(cell, now); // 先按“干”的速度结算到现在，再变湿
   cell.wetUntil = now + wetMsFor(st);
+  addXp(st, SMALL_XP.water, ev);
   ev.push({ type: 'water', x: a.x, y: a.y });
 }
 
@@ -144,7 +146,7 @@ export function harvest(st, a, now, ev) {
   if (!info.ripe) deny('not_ripe');
   const def = CROPS[cell.crop.id];
   spend(st, STAMINA.harvest, now, ev);
-  const n = def.yield + (next(st) < def.bonus + (masters(st, 'farm') ? MASTERY.farmBonus : 0) ? 1 : 0);
+  const n = def.yield + (next(st) < def.bonus + (masters(st, 'farm') ? MASTERY.farmBonus : 0) + craftStars(st, 'farm') * CRAFT_UP.farm ? 1 : 0);
   give(st, cell.crop.id, n, ev);
   ev.push({ type: 'crop', x: a.x, y: a.y, id: cell.crop.id, n });
   stat(st, 'harvested', n);
