@@ -12,7 +12,9 @@ async function boot() {
   const game = await createGame({ mode: q.get('mode') || 'auto' });
   window.__town = game;
   step(0.4, '正在搬东西');
-  game.world = await createWorld(game, { canvas: document.getElementById('game'), scene: q.get('scene') || 'town' });
+  /* ?scene= 只给本机调试用：上线后不认，不然能跳过野外的门槛 */
+  const dev = /^(localhost|127\.0\.0\.1|)$/.test(location.hostname || '');
+  game.world = await createWorld(game, { canvas: document.getElementById('game'), scene: (dev && q.get('scene')) || 'town' });
   step(0.8, '快到了');
   let initUI = null;
   try { ({ initUI } = await import('./ui/index.js')); } catch (e) { console.warn('[ui] 界面还没装上：' + e.message); }

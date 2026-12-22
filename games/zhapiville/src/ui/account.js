@@ -26,7 +26,7 @@ export default function register(ui, game) {
     if (!sp) return uiIcon('user');
     const cv = h('canvas', { class: 'tn-b-ava', width: 20, height: 18, style: { width: 'calc(20 * var(--u))', height: 'calc(18 * var(--u))' }, 'aria-hidden': 'true' });
     const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
-    g.drawImage(sp.canvas, sp.x + 2, sp.y + 1, 20, 18, 0, 0, 20, 18);
+    g.drawImage(sp.canvas, sp.x + 2, sp.y + (sp.h > 32 ? sp.h - 34 : 1), 20, 18, 0, 0, 20, 18);
     return cv;
   }
 

@@ -4,5 +4,6 @@
    可选的有：market cook fishing look notice account help guide
    第二批：crafts（选专精 crafts + 工作台 craft）travel（电车站 tram + 摊位 stall）project rank social（好友 friends + 留言本 guestbook）。
    第三批：invite（邀请朋友 invite；城里只有真人玩家，靠它把朋友请来）。
-   不是面板的共用文件（info.js）不登记，谁用谁 import。 */
-export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite'];
+   xmas：圣诞树下拆礼物。
+   不是面板的共用文件（info.js、fishcard.js、sheet2d.js）不登记，谁用谁 import。 */
+export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite', 'xmas'];

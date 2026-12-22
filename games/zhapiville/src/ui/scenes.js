@@ -67,7 +67,7 @@ class Brush {
     this.shadow(cx, foot);
     g.save();
     if (dir === 'left') { g.translate(cx * 2, 0); g.scale(-1, 1); }
-    g.drawImage(sp.canvas, sp.x, sp.y, sp.w, sp.h, cx - 12, foot - 30, sp.w, sp.h);
+    g.drawImage(sp.canvas, sp.x, sp.y, sp.w, sp.h, cx - 12, foot - sp.h + 2, sp.w, sp.h);
     g.restore();
   }
   shadow(cx, foot, w = 14) { const g = this.g; g.fillStyle = 'rgba(43,34,40,.28)'; g.fillRect(cx - w / 2 + 1, foot - 1, w - 2, 1); g.fillRect(cx - w / 2, foot, w, 1); g.fillRect(cx - w / 2 + 1, foot + 1, w - 2, 1); }
@@ -112,7 +112,7 @@ const SCENES = {
     // 床：枕头在左，人侧躺，被子盖到脖子
     d.prop('f_bed', 24, 41);
     const w = d.game.world, sp = w && w.charSprite ? w.charSprite(me, 'idle_side_0') : null, g = d.g;
-    if (sp) { g.save(); g.translate(20, 27); g.rotate(-Math.PI / 2); g.drawImage(sp.canvas, sp.x + 2, sp.y, 20, 16, -10, -10, 20, 16); g.restore(); }
+    if (sp) { g.save(); g.translate(20, 27); g.rotate(-Math.PI / 2); g.drawImage(sp.canvas, sp.x + 2, sp.y + sp.h - 32, 20, 16, -10, -10, 20, 16); g.restore(); }
     const br = beat(t, 1.5) % 2;
     d.rect(26, 23 - br, 13, 13 + br, INK); d.rect(26, 24 - br, 12, 11 + br, '#E5677D'); d.rect(26, 24 - br, 3, 11 + br, CREAM); d.rect(30, 26 - br, 7, 1, '#F58A9E'); d.rect(26, 34, 12, 1, '#B9445C');
     d.fx('emote_zzz', 26, 6 - (beat(t, 2) % 2));

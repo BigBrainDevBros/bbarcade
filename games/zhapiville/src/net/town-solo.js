@@ -19,8 +19,11 @@
      wildTaken(...) / wildTake(...)   二三级野外：今天被采走的节点
      notes(town) / postNote / removeNote   留言板
      invited()                    → 我请来的人
+     xmas                         { claim(now), got() }  圣诞礼物，见 xmas.js
      presence                     { join, update, leave, onPeers }
    读的方法失败时抛错（调用方当成“没连上”）；写的方法返回 { ok } 或 { ok:false, code }。 */
+
+import { soloXmas } from './xmas.js';
 
 export const MARKET_KEY = 'town.market.v1';
 
@@ -71,6 +74,7 @@ export function createSolo({ store }) {
     async notes() { return null; },           // null = 没有公共留言板，只有自己写的
     async postNote() { return { ok: true }; },
     async removeNote() { return { ok: true }; },
+    xmas: soloXmas(store),
     async invited() { return []; },
     inviteLink() { return ''; },
     presence: {

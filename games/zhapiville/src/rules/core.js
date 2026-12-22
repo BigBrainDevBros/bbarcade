@@ -10,6 +10,7 @@ import { dayIndex, season, msToNextDay } from './time.js';
 // ---------------------------------------------------------------------------
 export const MSG = {
   bad_state: '存档坏了，刷新一下试试',
+  xmas_claimed: '今年的礼物已经领过了',
   bad_time: '时间不对，刷新一下试试',
   bad_action: '这个操作不认识',
   bad_cell: '这里不是你的地',

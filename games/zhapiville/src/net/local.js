@@ -8,6 +8,7 @@ import { createLocalV2 } from './local-v2.js';
 import { createSolo, MARKET_KEY } from './town-solo.js';
 import { createLive } from './town-live.js';
 import { createOps, OPS_KEY } from './ops.js';
+import { createXmas } from './xmas.js';
 
 export const SAVE_KEY = 'town.save.v1';
 export const SALES_KEY = 'town.sales.v1';
@@ -115,6 +116,7 @@ export function createLocal(opts = {}) {
     return { ok: false };
   }
   const ops = createOps({ store, P, commit, apply: applyOp });
+  const xmas = createXmas({ P, clock, getState: () => state, setState, commit });
 
   // ---- 动作排队：一个跑完再跑下一个（本地虽然是同步的，也照联网的样子排，行为一致）
   let chain = Promise.resolve();
@@ -310,6 +312,7 @@ export function createLocal(opts = {}) {
     friends: v2.friends,
     notes: v2.notes,
     invite: v2.invite,
+    xmas,
     /** 城里别的人是不是真人玩家（联网了）：'live' | 'solo' */
     people: P.kind,
     persistent: store.persistent,
@@ -346,9 +349,9 @@ export function createLocal(opts = {}) {
   backend.ready = hello(false);
   /** createBackend 等够了、不等了：之后才认下门牌的话，按“晚到”处理（门牌变了就整页重来） */
   backend.started = () => { started = true; };
-  const tickAll = () => { if (!joined) hello(true); settleAll(); };
+  const tickAll = () => { if (!joined) hello(true); settleAll(); xmas.ack(); };
   // （用 setTimeout 而不是微任务：createBackend 是 async 的，调用方 await 完才挂监听）
-  setTimeout(() => { backend.ready.then(() => { started = true; if (greet) { v2.welcome(greet); greet = null; } return settleAll(); }).catch(() => {}); }, 0);
+  setTimeout(() => { backend.ready.then(() => { started = true; if (greet) { v2.welcome(greet); greet = null; } return settleAll(); }).catch(() => {}); xmas.ack(); }, 0);
   if (tickMs > 0 && typeof setInterval === 'function') {
     timer = setInterval(tickAll, tickMs);
     // Node 里别让这个定时器拖住进程
