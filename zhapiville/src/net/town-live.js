@@ -11,7 +11,7 @@
    所以别人写的东西读进来一律先洗一遍（名字、外观、地、家具、留言），形状不对的丢掉，绝不直接拿来用。
 
    看得见彼此走动：每个地方一个 Realtime 频道 'cz:<地方>'。presence 报“谁在这儿、长什么样”，
-   broadcast 报位置（动了才报，每秒最多 4 次）。Realtime 连不上时退一步：每 5 秒把位置写进 cz_players，
+   broadcast 报位置（动了才报，每秒最多 4 次；人多就慢一点；有新人进来时补报一次）。Realtime 连不上时退一步：每 5 秒把位置写进 cz_players，
    别人每 4 秒读一次 —— 慢一点，但还是看得见。 */
 import { CROPS, FURNITURE, ITEMS, LOOK, PLOT, ECON } from '../data/content.js';
 import { cleanText } from '../rules/text.js';
@@ -23,7 +23,9 @@ const ONLINE_MS = 75000;      // 多久没动静算不在线
 const BEAT_MS = 25000;        // Realtime 通着时多久报一次“我还在”
 const BEAT_SLOW_MS = 5000;    // Realtime 不通时多久把位置写一次库
 const POLL_MS = 4000;         // Realtime 不通时多久读一次别人的位置
-const POS_MS = 250;           // 位置广播的最小间隔
+const POS_MS = 250;           // 位置广播的最小间隔（人少的时候）
+const POS_EACH_MS = 100;      // 人多了就报得慢一点：每多一个人，间隔加这么多（实时连接每秒能走的条数有上限）
+const KEEP_MS = 15000;        // 站着不动时多久补报一次
 const PUBLISH_MS = 8000;      // 公开资料最多多久交一次
 
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -112,7 +114,7 @@ export function createLive(opts) {
     lastState = state;
     let row = await q(T('cz_players').select('uid,town,slot,invited_by').eq('uid', uid).maybeSingle());
     let fresh = false, inviter = null;
-    try { inviter = await findInviter(); } catch (e) { inviter = null; }
+    if (opts.invite) inviter = await findInviter();   // 查不到人是 null；断网就抛出去，hello 整个重来，邀请不作废
     if (!row) {
       const c = cardOf(state);
       const towns = ((await q(db.rpc('cz_towns', { p_week: c.week }))) || []).map((t) => ({ id: String(t.town), pop: t.pop | 0 })).filter((t) => TOWN_RE.test(t.id));
@@ -233,9 +235,10 @@ export function createLive(opts) {
     throw new Error(r.error.message || 'db');
   }
   async function takeHelps() {
-    const rows = (await q(T('cz_helps').delete().eq('to_uid', uid).select('x,y,by_name,at'))) || [];
-    return rows.filter((h) => Number.isInteger(h.x) && Number.isInteger(h.y)).map((h) => ({ x: h.x, y: h.y, by: cleanName(h.by_name), at: num(h.at) }));
+    const rows = (await q(T('cz_helps').select('id,x,y,by_name,at').eq('to_uid', uid).limit(200))) || [];
+    return rows.filter((h) => Number.isInteger(h.x) && Number.isInteger(h.y)).map((h) => ({ id: Number(h.id), x: h.x, y: h.y, by: cleanName(h.by_name), at: num(h.at) }));
   }
+  async function ackHelps(ids) { if (ids.length) await q(T('cz_helps').delete().eq('to_uid', uid).in('id', ids)); }
 
   /* ---------- 交易行 ---------- */
   async function listings() {
@@ -337,7 +340,7 @@ export function createLive(opts) {
 
   /* ---------- 在场：看得见同一个地方的别的玩家 ---------- */
   let channel = null, sceneKey = '', meta = null, pos = { x: 0, y: 0, dir: 'down', anim: 'idle' };
-  let live = false, joinedAt = 0, lastPos = 0, lastSent = '', posTimer = null, beatTimer = null, pollTimer = null;
+  let live = false, joinedAt = 0, lastPos = 0, lastSent = '', posTimer = null, beatTimer = null, pollTimer = null, helloTimer = null;
   const peerSubs = new Set();
   const rt = new Map();      // Realtime 来的：uid → { name, look, x, y, dir, anim, emote, emoteAt }
   let slow = new Map();      // 读库来的（Realtime 不通时）
@@ -351,14 +354,18 @@ export function createLive(opts) {
     if (channel !== ch) return;
     const st = (ch.presenceState && ch.presenceState()) || {};
     const here = new Set();
+    let newcomer = false;
     for (const [key, metas] of Object.entries(st)) {
       if (key === uid || !UUID.test(key) || !Array.isArray(metas) || !metas.length) continue;
       const m = metas[metas.length - 1] || {};
       here.add(key);
       const old = rt.get(key);
+      if (!old) newcomer = true;
       rt.set(key, { ...(old || cleanPos(m)), name: cleanName(m.name), look: cleanLook(m.look) });
     }
     for (const key of [...rt.keys()]) if (!here.has(key)) rt.delete(key);
+    // 刚进来的人还不知道我站哪儿：补报一次。错开一点，别一屋子人同一刻一起发
+    if (newcomer && live && !helloTimer) helloTimer = setTimeout(() => { helloTimer = null; sendPos(true); }, 200 + Math.floor(Math.random() * 1000));
     firePeers();
   }
   function sendPos(force) {
@@ -441,22 +448,23 @@ export function createLive(opts) {
     update(p = {}) {
       pos = { ...pos, ...p };
       if (!channel || !live) return;
-      const wait = POS_MS - (Date.now() - lastPos);
+      const wait = Math.max(POS_MS, rt.size * POS_EACH_MS) - (Date.now() - lastPos);
       if (wait <= 0) sendPos(false);
       else if (!posTimer) posTimer = setTimeout(() => sendPos(false), wait);
     },
     onPeers(fn) { peerSubs.add(fn); try { fn(new Map()); } catch (e) { /* 不管 */ } return () => peerSubs.delete(fn); },
     leave() {
       if (posTimer) { clearTimeout(posTimer); posTimer = null; }
+      if (helloTimer) { clearTimeout(helloTimer); helloTimer = null; }
       const ch = channel;
       channel = null; live = false; rt.clear(); slow = new Map(); sceneKey = '';
       if (ch) { try { Promise.resolve(db.removeChannel(ch)).then(() => {}, () => {}); } catch (e) { /* 不管 */ } }
       if (!dead) firePeers();   // 走了：告诉界面这里的人都不在眼前了（不然上一个地方的人影会留着）
     },
   };
-  /* 有人刚进这个地方时还不知道我站哪儿：每 3 秒把位置再报一次（站着不动也报），新来的人最多等 3 秒就看到我在哪 */
+  /* 站着不动也隔一阵补报一次：万一哪一条在路上丢了，别人看到的位置不会一直是错的 */
   let keepTimer = null;
-  if (typeof setInterval === 'function') { keepTimer = setInterval(() => { if (channel && live) sendPos(true); }, 3000); if (keepTimer && typeof keepTimer.unref === 'function') keepTimer.unref(); }
+  if (typeof setInterval === 'function') { keepTimer = setInterval(() => { if (channel && live && Date.now() - lastPos >= KEEP_MS - 1000) sendPos(true); }, KEEP_MS); if (keepTimer && typeof keepTimer.unref === 'function') keepTimer.unref(); }
 
   function inviteLink(state) {
     let base = opts.base || '';
@@ -468,7 +476,7 @@ export function createLive(opts) {
   return {
     kind: 'live', uid,
     hello, publish, members, towns, find, people, invited, home, signs, sign,
-    async helpsFor() { return []; }, helpWater, takeHelps,
+    async helpsFor() { return []; }, helpWater, takeHelps, ackHelps,
     listings, list, buy, cancel, takeSales, ackSales, stalls, rent, gifts, give, wildTaken, wildTake,
     notes, postNote, removeNote, inviteLink, presence,
     reset() { card = ''; },

@@ -11,7 +11,7 @@ import { h, uiRoot, itemIcon, uiIcon, itemName, badge, hold, bindKey, sfx, px } 
 
 function useCss() {
   if (document.getElementById('tn-b-css')) return;
-  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=e88f455bab75', import.meta.url).href }));
+  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=8d9aff03d847', import.meta.url).href }));
 }
 
 // fx 图集（鱼漂、水花、感叹号）：运行时读 JSON，读不到就用纯色小方块顶着
