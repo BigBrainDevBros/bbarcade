@@ -204,7 +204,7 @@ export default function register(ui, game) {
   // ================================================================ 到了地方：该拿的工具、该点的那一行
   function mark() {
     const g = guide(); if (!g) return;
-    const i = !save.off && cur && !isOpen() ? g.info() : null, tool = i && i.arrived ? cur.step.tool : null;
+    const i = !save.off && cur && !isOpen() ? g.info() : null, tool = i && (i.arrived || (cur.step.scene === 'home' && scene === 'home')) ? cur.step.tool : null;
     const at = tool && game.tool !== tool ? ui.hud.slots().indexOf(tool) : -1;
     document.querySelectorAll('.tn-hotbar .tn-slot').forEach((b, n) => b.classList.toggle('tn-w-want', n === at));
     const m = out() && !isOpen() && game.world.target && game.world.target.type === 'mob';

@@ -16,7 +16,7 @@
    pick(list, prev, ctx) 从里面挑一件：没做完就不换，免得走到一半目标变了。 */
 import {
   ITEMS, CROPS, NODES, NODES2, NODES3, RECIPES, TAGS, CRAFTS, CRAFT_KINDS, MASTERY, TRIAL, WILD_LEVELS,
-  MOB_KINDS, MOBS, HUNT, WEAPONS, PROJECTS, FURNITURE, PLOT, HELP, STAMINA, HOME_START, CONTESTS,
+  MOB_KINDS, MOBS, WEAPONS, SHOES, PROJECTS, FURNITURE, PLOT, HELP, STAMINA, HOME_START, CONTESTS,
 } from '../data/content.js';
 import * as rules from '../rules/index.js';
 
@@ -166,14 +166,15 @@ export function goals(st, now, env = {}) {
   }
 
   // ================================================================ 0 没力气了
-  if (tired) {
+  const fed = st.fed && st.fed.day === rules.dayIndex(now) ? st.fed.n : 0;    /* 一天吃得回来的体力有上限，吃饱了就别再叫他吃 */
+  if (tired && fed < STAMINA.eatCapPerDay) {
     const food = Object.keys(st.inv || {}).filter((id) => count(id) > 0 && ITEMS[id] && ITEMS[id].stamina > 0).sort((a, b) => ITEMS[a].stamina - ITEMS[b].stamina);
     if (food.length) add(0, 'eat', 'ui:stamina', '吃点东西', [{ icon: it(food[0]), n: count(food[0]) }], { panel: 'bag', params: { item: food[0] }, icon: it(food[0]) });
     else { const d = dishNow(); if (d && d.step.spot === 'stove' && ITEMS[d.id].stamina > 0) add(0, 'eat', 'ui:stamina', '做' + nameOf(d.id), d.parts, d.step); }   /* 做饭不费力气 */
   }
 
   // ================================================================ 0 体验日：七件小事
-  const xmas = () => add(0, 'xmas', 'ui:gift', '拆圣诞礼物', [], env.xmas ? { scene: 'town', spot: 'xmas_tree', icon: 'ui:gift' } : null);
+  const xmas = (tier = 0) => add(tier, 'xmas', 'ui:gift', '拆圣诞礼物', [], env.xmas ? { scene: 'town', spot: 'xmas_tree', icon: 'ui:gift' } : null);
   const t = st.trial;
   if (trial && t) {
     const left = TRIAL.steps.filter((s) => !(t.done || []).includes(s.id));
@@ -212,7 +213,7 @@ export function goals(st, now, env = {}) {
       add(1, 'crafts', 'ui:star', '选两门手艺', [], { panel: 'crafts', icon: 'ui:star' });
     }
   } else {
-    xmas();
+    xmas(inTown || env.scene === 'home' ? 0 : 5);          /* 人在外面玩着就不催他回来拆 */
     if (crafts.length < MASTERY.max) add(1, 'crafts', 'ui:star', '选两门手艺', [], { panel: 'crafts', icon: 'ui:star' });
   }
 
@@ -232,13 +233,21 @@ export function goals(st, now, env = {}) {
     const bySword = Object.keys(WEAPONS).sort((a, b) => WEAPONS[a].tier - WEAPONS[b].tier);
     const nextSword = bySword.find((id) => WEAPONS[id].tier === tier + 1);
     if (!tier && !count('sword_wood')) getItem(3, 'sword_wood', 'sword_wood', nameOf('sword_wood'));
+    /* 跑鞋：一档一档来，和能去的野外配着走（木屐谁都该有，铜扣靴二级，铁掌靴三级，金翅靴最后） */
+    const worn = rules.shoesOf(st), shoeTier = worn ? SHOES[worn].tier : 0;
+    const nextShoe = Object.keys(SHOES).find((id) => SHOES[id].tier === shoeTier + 1);
+    const shoes = (at) => { if (shoeTier === at && nextShoe) getItem(3, nextShoe, nextShoe, nameOf(nextShoe)); };
+    shoes(0);
     if (tier === 1 && crafts.includes('hunt') && nextSword) getItem(3, nextSword, nextSword, nameOf(nextSword));
     if (!open(2)) getItem(3, 'kit2', 'kit2', nameOf('kit2'));
+    if (open(2)) shoes(1);
     if (tier === 2 && crafts.includes('hunt') && nextSword) getItem(3, nextSword, nextSword, nameOf(nextSword));
     /* 好工具：锻造师自己打，配自己的手艺 */
     if (M('wood')) for (const [id, k] of [['can2', 'farm'], ['hoe2', 'farm'], ['rod2', 'fish']]) if (crafts.includes(k) && !rules.hasGear(st, id)) getItem(3, id, id, nameOf(id));
     if (open(2) && !open(3)) getItem(3, 'kit3', 'kit3', nameOf('kit3'));
+    if (open(3)) shoes(2);
     if (tier === 3 && crafts.includes('hunt') && nextSword) getItem(3, nextSword, nextSword, nameOf(nextSword));
+    if (open(3)) shoes(3);
     for (const lv of [3, 2]) {
       const q = rules.wildQuota(st, lv, now);
       if (!open(lv) || q.used >= q.max) continue;
