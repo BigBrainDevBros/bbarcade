@@ -22,8 +22,11 @@
 | `site-kit/changming/account-ui.js` | 《长明》戏牌里的登录 / 注册 / 退出界面，用游戏自己的样式。 |
 | `site-kit/faceoff/index.html` | `/faceoff/` 现在的样子：一页转到 FaceOff 现在的地址。 |
 | `site-kit/404.html` | 找不到页面时显示的页。 |
+| `site-kit/icon/` | 网站图标：一根摇杆，球头是一颗粉色的大脑。首页、《长明》、`/faceoff/` 和 404 页共用；《扎啤小镇》用它自己的。 |
 | `tools/build.mjs` | 把两个页面的文件和上面这些拼成整站。 |
+| `tools/icon.mjs` | 画 `site-kit/icon/` 里的图标：`node tools/icon.mjs <装有 @resvg/resvg-js 的 node_modules>`。最小的 16 像素那张是一格一格点出来的，不是大图缩的。 |
 | `tests/run.mjs`、`tests/fake-supabase.js` | 用假后台把整站跑一遍的检查（46 项）。 |
+| `tests/icon.mjs` | 检查每一页写的图标都找得到、大小对得上：`node tests/icon.mjs <拼好的文件夹>`，不用装东西。 |
 
 ## 怎么拼网站
 
@@ -41,7 +44,8 @@ node tests/run.mjs <拼好的文件夹> <装有 jsdom 的 node_modules>
 1. `changming/net.js` 一行：`const cl = root.claude;` → `const cl = (root.BB && root.BB.cloud) || root.claude;`
 2. `changming/ui.js` 五个小口子：`chipHTML`、`accountNote`、`showProfile` 开头各加一行“有 `UI.xxx` 就用它”；开场右下角的 Claude 分享按钮和对台戏大厅里“要登录 Claude”的提示，换成“有 `UI.footExtra` / `UI.raceNote` 就用它”。
 3. `changming/index.html`：多加载 6 个脚本。
-4. 首页 `hub.js`、`index.html`：《长明》的入口从 claude.ai 的地址改成 `changming/`，在当前窗口打开；多加载账号按钮的样式和 4 个脚本。
+4. 两个 `index.html` 各加几行网站图标。清单文件只放首页：放到《长明》里，加到主屏幕后会打开首页。
+5. 首页 `hub.js`、`index.html`：《长明》的入口从 claude.ai 的地址改成 `changming/`，在当前窗口打开；多加载账号按钮的样式和 4 个脚本。
 
 页面以后改了，build.mjs 找不到原文会停下来报是哪一处，不会改错地方。
 
