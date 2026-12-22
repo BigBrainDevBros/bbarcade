@@ -1,0 +1,4 @@
+/* 首页最底下的作者署名：地板下面一行小字，安静，不抢机器的戏。 */
+.bb-credit { position: relative; z-index: 1; margin: 0; padding: clamp(.7rem, 2.4vh, 1.5rem) var(--pad) clamp(.9rem, 2.4vh, 1.4rem); text-align: center;
+  font-family: var(--f-body); font-size: .72rem; font-weight: 500; line-height: 1.4; letter-spacing: .26em; text-indent: .26em; color: var(--dim); opacity: .7; }
+.bb-credit b { font-weight: 700; color: #fff2cf; text-shadow: 0 0 .6em rgba(255, 176, 60, .45); }

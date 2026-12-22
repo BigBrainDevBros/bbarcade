@@ -28,6 +28,7 @@
       gate = el('div', 'cz-gate');
       gate.appendChild(el('div', 'cz-bg'));
       gate.appendChild(el('div', 'cz-walker'));
+      gate.appendChild(el('p', 'cz-credit', '作者 Luffy · 与 Claude 协作'));
       doc.body.appendChild(gate);
     }
     gate.hidden = false; gate.classList.remove('out');

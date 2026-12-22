@@ -65,6 +65,7 @@ export default function register(ui, game) {
       } else body.appendChild(form());
     }
     body.appendChild(h('a', { class: 'tn-b-home', href: '../' }, uiIcon('home'), h('span', null, '回游戏厅')));
+    body.appendChild(h('p', { class: 'cz-by' }, '作者 Luffy · 与 Claude 协作'));
   }
 
   function form() {
