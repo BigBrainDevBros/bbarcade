@@ -153,7 +153,7 @@ export default function register(ui, game) {
         if (mode === 'open' && s < 0.12) { g.fillStyle = 'rgba(255,250,225,' + (0.75 * (1 - s / 0.12)).toFixed(2) + ')'; g.fillRect(0, 0, W, H); }
         shadow(MX, MY + 45, 46, 0.4); box(pick, MX, MY, 'body');
         /* 盖子飞出去，落在旁边的雪地上 */
-        const q = Math.min(1, s / 0.7), lx = MX + 58 * q, ly = MY - Math.sin(q * Math.PI) * 46 + 32 * q * q;
+        const q = Math.min(1, s / 0.7), lx = MX + 58 * q, ly = MY - Math.sin(q * Math.PI) * 46 + 19 * q * q;
         if (q >= 1) shadow(MX + 58, MY + 45, 46, 0.3); box(pick, lx, ly, 'lid');
         /* 开的时候礼物先被盒子挡着，升过盒口才露全 */
         const bob = mode === 'open' || still ? 0 : Math.round(Math.sin(t * 2.1) * 2);

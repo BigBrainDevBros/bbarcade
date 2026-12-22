@@ -28,8 +28,8 @@ def icons(assets):
         f=fr['item_'+sp]; src=im.crop((f['x'],f['y'],f['x']+16,f['y']+16)); b=src.getbbox()
         def base(dx,dy):
             o=Px(16,16); o.im.paste(src,(dx,dy)); o.p=o.im.load(); return o
-        # 大：鱼往上挪，右下一颗银星
-        o=base(-b[0],-b[1]+(1 if sp=='shrimp' else 1)); o=base(0,-(b[1]-1) if sp!='shrimp' else 0); star(o,9,9); out[sp+'_l']=o
+        # 大：鱼往下坐，左上角一颗银星（右下角要写数量，别挡）
+        o=base(0,16-b[3]); star(o,9 if sp=='shrimp' else 0,0); out[sp+'_l']=o
         # 巨型：鱼往下坐，整圈金边，头上一顶金冠
         o=base(0,16-b[3]); 
         q=Px(16,16)

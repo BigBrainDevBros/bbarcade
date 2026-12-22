@@ -2,7 +2,7 @@
    尺子上两条线：银星 = 从这儿起算“大”，金冠 = 从这儿起算“巨型”；小旗 = 你以前钓过最长的。
    showCatch(card, game, got, old) → { skip(), done, stop() }
      got = { id 物品, base 哪种鱼, grade 0/1/2, size 厘米 }，old = 以前的纪录（没有就是 undefined） */
-import { h, uiIcon, itemName, badge, coins, sfx, useCss } from './core.js';
+import { h, uiIcon, itemName, badge, coins, num, sfx, useCss } from './core.js';
 import { sheet2d, rays, reduceMotion } from './sheet2d.js';
 
 const RULER = 80, PAD = 6, W = PAD + RULER + 8, RH = 11;   /* 尺子多长（美术像素）、两边留多少、尺子多高 */
@@ -27,8 +27,9 @@ export function showCatch(card, game, got, old) {
   const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
   const numEl = h('b', { class: 'tn-num' }, '0');
   const sizeEl = h('div', { class: 'tn-c-size' }, numEl, h('span', null, '厘米'));
-  const mul = (C.FISH_SIZE.grades[grade] || {}).mul || 1;
-  const price = h('div', { class: 'tn-c-price' }, coins(it.sell || 0), mul > 1 ? h('span', { class: 'tn-c-mul' }, '×' + mul) : null);
+  const plain = (C.ITEMS[got.base] || {}).sell || 0;
+  /* 大鱼：先划掉普通的价钱，再写这条的，一眼看出多值了多少 */
+  const price = h('div', { class: 'tn-c-price' }, grade > 0 && plain ? h('s', { class: 'tn-c-was tn-num', title: '普通的卖 ' + plain }, num(plain)) : null, coins(it.sell || 0));
   const flags = h('div', { class: 'tn-c-flags' }, record ? h('span', { class: 'tn-c-rec' }, uiIcon('star'), '新纪录') : null, RARE[def.rarity] ? badge(RARE[def.rarity]) : null);
   const stage = h('div', { class: 'tn-b-fstage' }, h('b', { class: 'tn-b-ftitle' }, itemName(got.id)), sizeEl, h('div', { class: 'tn-c-row' }, price, flags),
     grade === 2 ? h('span', { class: 'tn-c-tip' }, uiIcon('home'), '能挂在家里墙上') : null);
