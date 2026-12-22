@@ -13,6 +13,12 @@
 @keyframes cz-step { to { background-position: calc(-96 * var(--u)) 0; } }
 @keyframes cz-cross { from { transform: translateX(-12vw); } to { transform: translateX(112vw); } }
 
+/* 作者署名：登录页最底下一行小字（奶油色、深色像素描边）；游戏里在账号面板最底下 */
+.cz-credit { position: absolute; left: 0; right: 0; bottom: calc(3 * var(--u) + env(safe-area-inset-bottom, 0px)); margin: 0; text-align: center; pointer-events: none;
+  font-size: 12px; font-weight: 800; line-height: 1; letter-spacing: .18em; text-indent: .18em; color: var(--cream, #FFF4DF);
+  text-shadow: 1px 0 0 #2B2228, -1px 0 0 #2B2228, 0 1px 0 #2B2228, 0 -1px 0 #2B2228, 1px 1px 0 #2B2228, -1px 1px 0 #2B2228, 1px -1px 0 #2B2228, -1px -1px 0 #2B2228; }
+.cz-by { margin: calc(2 * var(--u)) 0 0; text-align: center; font-size: 11px; font-weight: 700; line-height: 1.4; letter-spacing: .12em; color: var(--muted, #93714F); }
+
 .cz-card { position: relative; box-sizing: border-box; width: min(calc(100vw - 8 * var(--u)), calc(104 * var(--u))); min-width: min(calc(100vw - 16px), 264px);
   display: grid; gap: calc(3 * var(--u)); justify-items: stretch; margin: 0;
   border-style: solid; border-color: transparent; border-width: calc(6 * var(--u)); padding: calc(18 * var(--u)) calc(4 * var(--u)) calc(3 * var(--u));
@@ -66,6 +72,6 @@
   font-family: var(--ui-font, system-ui, sans-serif); font-size: 13px; font-weight: 800; color: var(--cream, #FFF4DF); white-space: nowrap; }
 .cz-chip[hidden] { display: none; }
 /* 竖屏时两块地在画面外，小人走最下面，不从面板后头钻过去 */
-@media (max-aspect-ratio: 1/1) { .cz-walker { bottom: 5%; } }
+@media (max-aspect-ratio: 1/1) { .cz-walker { bottom: 7%; } }
 @media (max-height: 520px) { .cz-logo { display: none; } .cz-card { padding-top: calc(4 * var(--u)); } }
 @media (prefers-reduced-motion: reduce) { .cz-walker { display: none; } .cz-card { animation: none; } }

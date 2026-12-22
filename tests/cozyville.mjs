@@ -169,6 +169,7 @@ if (process.argv[3]) {
   const form = w.document.querySelector('.cz-gate form.cz-card');
   ok(!!form && !entered, '没登录：出现登录页，游戏不开始');
   ok(!w.document.querySelector('.cz-gate a[href]:not(.cz-home)') && w.document.querySelectorAll('.cz-gate button').length === 2, '登录页上只有注册、登录和回游戏厅，没有“先逛逛”');
+  ok((w.document.querySelector('.cz-gate .cz-credit') || {}).textContent === '作者 Luffy · 与 Claude 协作', '登录页底下有作者署名');
   const [user, pw] = form.querySelectorAll('input'); const [up, inn] = form.querySelectorAll('button');
   inn.click(); await sleep(20);
   ok(/用户名/.test(form.querySelector('.cz-err').textContent) && !entered, '什么都不填点登录：提示先填用户名');
@@ -196,6 +197,7 @@ if (process.argv[3]) {
   await until(() => w.document.querySelector('.machine.th-cozyville'), '小城的机器');
   const m = w.document.querySelector('.machine.th-cozyville');
   ok(!!m && m.querySelector('.cab-start').getAttribute('href') === 'https://bbarcade.fun/cozyville/' || (m && m.querySelector('.cab-start').getAttribute('href') === 'cozyville/'), '首页多了一台《小城》的机器，按钮通向 /cozyville/');
+  ok(/作者\s*Luffy\s*·\s*与 Claude 协作/.test((w.document.querySelector('footer.bb-credit') || {}).textContent || ''), '首页最底下有作者署名');
   ok(w.document.querySelectorAll('.machine.lit').length === 2 && w.document.querySelectorAll('.machine.empty').length === 1, '两台亮着的机器，一个空机位');
   ok(m.querySelector('.cz-scene') && m.querySelectorAll('.s-art img.cz-item').length === 3 && m.querySelectorAll('.s-modes svg').length === 3, '屏幕里有画，介绍里三样东西、三件事');
   ok(m.querySelector('.cab-art').innerHTML.includes('#3e8948'), '机柜是它自己的草绿色');

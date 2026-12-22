@@ -65,7 +65,7 @@ node tests/run.mjs <拼好的文件夹> <装有 jsdom 的 node_modules>
 | `site-kit/hub/hub-cozyville.js`、`hub-cozyville.css` | 首页上《小城》那台草绿色的游戏机。 |
 | `tools/add-cozyville.mjs` | 把游戏和上面这些装进已经拼好的网站：`node tools/add-cozyville.mjs --game <小城文件夹> --site <网站文件夹>`（加 `--no-hub` 就只放游戏、首页不动）。可以重复运行。 |
 | `tools/cozyville-art.py` | 重新生成 `art/` 里的图：`python3 -I tools/cozyville-art.py <小城文件夹> site-kit/cozyville/art`。 |
-| `tests/cozyville.mjs` | 检查（43 项）：`node tests/cozyville.mjs <网站文件夹> <装有 jsdom 的 node_modules>`。 |
+| `tests/cozyville.mjs` | 检查（45 项）：`node tests/cozyville.mjs <网站文件夹> <装有 jsdom 的 node_modules>`。 |
 
 对游戏页面的改动只有四处，都由 add-cozyville.mjs 在网站那一份上做，原页面不动；页面以后改了、找不到原文，工具会停下来报是哪一处：
 
@@ -73,6 +73,8 @@ node tests/run.mjs <拼好的文件夹> <装有 jsdom 的 node_modules>
 2. `src/main.js`：先过登录页，再用云存档开游戏（`createGame({ mode: 'local', storage: CZ.storage })`）。
 3. `src/game.js`：把 `storage` 传给存档层（存档层本来就留了这个口子）。
 4. `src/ui/account.js`：账号页里的说明换成“进度跟着账号走”；退出登录前先把进度存上去。
+
+作者署名“作者 Luffy · 与 Claude 协作”有三处：《小城》登录页最底下、游戏里账号面板最底下（游戏没有设置面板）、首页最底下（`site-kit/hub/bb-credit.css`）。都由 add-cozyville.mjs 装上。
 
 两台设备同时开着同一个账号时，后存的那台会发现云上的进度已经变了，停下来让玩家接着最新的玩，不会互相盖掉。没有网时进度先留在这台设备上，连上网再存。
 

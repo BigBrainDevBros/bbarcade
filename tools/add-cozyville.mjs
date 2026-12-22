@@ -11,7 +11,7 @@
    - 必须登录才能玩：启动前先等登录页（site-kit/cozyville/gate.js），登录好、存档取回来才进城
    - 进度跟着 bbarcade 账号走：游戏的存储换成云存档（cloud-save.js，存在 Supabase 的 cz_saves 表里）
    - 账号面板里的说明和“退出登录”跟着改
-   首页的改动：加载 bb/hub-cozyville.js 和 .css，机器名单里摆上《小城》，空机位少一个。 */
+   首页的改动：加载 bb/hub-cozyville.js 和 .css，机器名单里摆上《小城》，空机位少一个。页面最底下加一行作者署名（bb/bb-credit.css）。 */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -68,6 +68,9 @@ const GAME_PATCHES = {
     { name: '账号面板：进度跟着账号走', done: "'进度跟着账号走，",
       find: "else body.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('lock'), st.done || !window.TOWN_SERVER ? '登录好了。联网存档还没开通，现在的进度还是存在这台设备上。' : '进度现在还存在这台设备上。'));",
       to: "else if (window.CZ) body.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('check'), '进度跟着账号走，换台设备登录也在。'));\n      else body.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('lock'), st.done || !window.TOWN_SERVER ? '登录好了。联网存档还没开通，现在的进度还是存在这台设备上。' : '进度现在还存在这台设备上。'));" },
+    { name: '账号面板底下的作者署名', done: "class: 'cz-by'",
+      find: "    body.appendChild(h('a', { class: 'tn-b-home', href: '../' }, uiIcon('home'), h('span', null, '回游戏厅')));\n",
+      to: "    body.appendChild(h('a', { class: 'tn-b-home', href: '../' }, uiIcon('home'), h('span', null, '回游戏厅')));\n    body.appendChild(h('p', { class: 'cz-by' }, '作者 Luffy · 与 Claude 协作'));\n" },
     { name: '退出登录：先把进度交上去，再回登录页', done: 'window.CZ.leave()',
       find: "try { await acc.signOut(); } catch (e) { /* 不管 */ }",
       to: "try { if (window.CZ && window.CZ.leave) { await window.CZ.leave(); return; } await acc.signOut(); } catch (e) { /* 不管 */ }" },
@@ -87,6 +90,8 @@ const HUB_PATCHES = {
   'index.html': [
     { name: '加载《小城》那台机器', done: 'bb/hub-cozyville.js', find: '<script src="hub.js"></script>\n', to: '<script src="bb/hub-cozyville.js"></script>\n<script src="hub.js"></script>\n' },
     { name: '《小城》那台机器的样式', done: 'bb/hub-cozyville.css', find: '<link rel="stylesheet" href="bb/bb-account.css">\n', to: '<link rel="stylesheet" href="bb/bb-account.css">\n<link rel="stylesheet" href="bb/hub-cozyville.css">\n' },
+    { name: '页面最底下的作者署名', done: 'class="bb-credit"', find: '</main>\n', to: '</main>\n\n<footer class="bb-credit">作者 <b>Luffy</b> · 与 Claude 协作</footer>\n' },
+    { name: '作者署名的样式', done: 'bb/bb-credit.css', find: '<link rel="stylesheet" href="bb/bb-account.css">\n', to: '<link rel="stylesheet" href="bb/bb-account.css">\n<link rel="stylesheet" href="bb/bb-credit.css">\n' },
     { name: '没开脚本时也有《小城》的入口', done: 'href="cozyville/"', find: '<li class="machine plain"><a class="plain-go" href="changming/">长明</a></li>\n', to: '<li class="machine plain"><a class="plain-go" href="changming/">长明</a></li>\n        <li class="machine plain"><a class="plain-go" href="cozyville/">小城</a></li>\n' },
   ],
 };
@@ -98,7 +103,7 @@ copyDir(path.join(KIT, 'cozyville', 'art'), path.join(SITE, 'bb', 'cz'));
 for (const [rel, list] of Object.entries(GAME_PATCHES)) { console.log('cozyville/' + rel); patch(path.join(OUT, rel), list); }
 if (args.noHub) console.log('首页：没动（--no-hub）');
 else {
-  for (const f of ['hub-cozyville.js', 'hub-cozyville.css']) copy(path.join(KIT, 'hub', f), path.join(SITE, 'bb', f));
+  for (const f of ['hub-cozyville.js', 'hub-cozyville.css', 'bb-credit.css']) copy(path.join(KIT, 'hub', f), path.join(SITE, 'bb', f));
   for (const [rel, list] of Object.entries(HUB_PATCHES)) { console.log(rel); patch(path.join(SITE, rel), list); }
 }
 let n = 0, bytes = 0;
