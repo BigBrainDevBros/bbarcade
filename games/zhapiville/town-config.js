@@ -5,8 +5,9 @@
    想临时关掉联网，改回空字符串就行，不用动别的。 */
 window.TOWN_SERVER = '';
 
-/* 圣诞装饰（地上薄雪、屋顶积雪、彩灯、花环、广场圣诞树、飘雪）。过完节改成 false 就全部收起来。 */
-window.TOWN_XMAS = true;
+/* 圣诞装饰（地上薄雪、屋顶积雪、彩灯、花环、广场圣诞树、飘雪）。每年 12 月 1 日到 1 月 6 日（北京时间）自己摆上，过了自己收。
+   想强行开或关，直接写 true / false。 */
+window.TOWN_XMAS = (function () { var d = new Date(Date.now() + 8 * 3600000), m = d.getUTCMonth() + 1; return m === 12 || (m === 1 && d.getUTCDate() <= 6); })();
 
 /* 背景音乐（八音盒、软钢琴，夜里有雪橇铃）。只想关音乐、留着音效，就改成 false。 */
 window.TOWN_MUSIC = true;

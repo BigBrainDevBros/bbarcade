@@ -138,7 +138,7 @@ export function buildTown() {
 
   /* ---- 去野外的牌坊和出口 ---- */
   m.prop('gate_wild', 64, 17.2, { kind: 'gate_wild' });
-  m.exits.push({ to: 'wild', x0: px(W - 1) + 4, y0: px(14), x1: px(W), y1: px(18), spawn: { x: px(2.5), y: px(23) }, dir: 'right' });
+  m.exits.push({ to: 'wild', x0: px(W - 1) + 4, y0: px(14), x1: px(W), y1: px(18), spawn: { x: px(5), y: px(23) }, dir: 'right' });
 
   /* ---- 钓鱼点提示 ---- */
   m.prop('fishing_spot', 56.5, 41.6, { fx: 1 }); m.prop('fishing_spot', 58.5, 21.5, { fx: 1 }); m.prop('fishing_spot', 59, 29.5, { fx: 1 });
@@ -200,10 +200,10 @@ export function buildWild() {
   blob(m, 16, 39, 3.2, 2.2, T.dirt, 0.2, 2); blob(m, 55, 30, 3, 3.4, T.dirt, 0.2, 5);
 
   m.prop('gate_wild', 2.2, 24.2, { kind: 'gate_wild' });
-  m.exits.push({ to: 'town', x0: 0, y0: px(21), x1: 11, y1: px(25), spawn: { x: px(65.5), y: px(16.2) }, dir: 'left' });
+  m.exits.push({ to: 'town', x0: 0, y0: px(21), x1: 11, y1: px(25), spawn: { x: px(61.4), y: px(16.2) }, dir: 'left' });
   /* 东头：通往二级野外（要有野外工具包） */
   m.prop('gate_wild2', 57.6, 28.2, { kind: 'gate_wild' });
-  m.exits.push({ to: 'wild2', x0: px(W) - 11, y0: px(24), x1: px(W), y1: px(29), spawn: { x: px(2.5), y: px(20) }, dir: 'right', need: 'kit2', back: { x: px(56), y: px(26.6) } });
+  m.exits.push({ to: 'wild2', x0: px(W) - 11, y0: px(24), x1: px(W), y1: px(29), spawn: { x: px(5), y: px(20) }, dir: 'right', need: 'kit2', back: { x: px(54.5), y: px(26.6) } });
   m.prop('fishing_spot', 43.5, 13.5, { fx: 1 }); m.prop('fishing_spot', 47, 11, { fx: 1 });
   m.prop('reeds', 39.6, 14.2); m.prop('reeds', 50.8, 9.3); m.prop('reeds', 47.4, 16.4); m.prop('lilypad', 44.5, 10.4, { fx: 1 }); m.prop('lilypad', 46.6, 13.6, { fx: 1 });
   m.fishZone = () => 'pond';
@@ -246,7 +246,7 @@ export function buildWild() {
     else if (k < 0.8) m.prop('deco_flower_' + 'abc'[(r() * 3) | 0], x + r(), y + r(), { deco: 1 });
     else if (k < 0.9) m.prop('deco_pebble', x + r(), y + r(), { deco: 1 });
   }
-  m.spawn = { x: px(2.5), y: px(23) };
+  m.spawn = { x: px(5), y: px(23) };
   placeMobs(m, rng(77003), 1, { slime: [12, 5, 40, 43], shroom: [5, 26, 30, 43] });
   return m;
 }
@@ -332,9 +332,9 @@ export function buildWild2() {
   trail([[15, 22], [14, 30], [22, 34], [30, 35]]);
   trail([[30, 16], [26, 9], [20, 8]]);
   m.prop('gate_wild2', 2.2, 21.2, { kind: 'gate_wild' });
-  m.exits.push({ to: 'wild', x0: 0, y0: px(18), x1: 11, y1: px(22), spawn: { x: px(57), y: px(26.6) }, dir: 'left' });
+  m.exits.push({ to: 'wild', x0: 0, y0: px(18), x1: 11, y1: px(22), spawn: { x: px(54.5), y: px(26.6) }, dir: 'left' });
   m.prop('gate_wild3', 50.5, 3.2, { kind: 'gate_wild' });
-  m.exits.push({ to: 'wild3', x0: px(48), y0: 0, x1: px(53), y1: 11, spawn: { x: px(24), y: px(37.4) }, dir: 'up', need: 'kit3', back: { x: px(50.5), y: px(5) } });
+  m.exits.push({ to: 'wild3', x0: px(48), y0: 0, x1: px(53), y1: 11, spawn: { x: px(24), y: px(34.6) }, dir: 'up', need: 'kit3', back: { x: px(50.5), y: px(5) } });
   m.prop('fishing_spot', 36.5, 29.5, { fx: 1 }); m.prop('fishing_spot', 40.5, 27, { fx: 1 }); m.prop('lilypad', 38.4, 26.3, { fx: 1 }); m.prop('reeds', 31.6, 30.2); m.prop('reeds', 45.2, 26.6);
   m.fishZone = () => 'pond';
   const trees = ['tree_pine', 'tree_hard', 'tree_pine', 'tree_oak_b'];
@@ -354,7 +354,7 @@ export function buildWild2() {
   /* 金矿：东北边的石头坡上（最后放、另用一个随机数，原来的树和点缀一点不挪） */
   { const taken2 = m.nodes.map((n) => [Math.floor(n.x / TILE), Math.floor(n.y / TILE)]); const far2 = (x, y, d) => taken2.every(([a, b]) => (a - x) * (a - x) + (b - y) * (b - y) >= d * d);
     placeOres(m, rng(220024), 2, WILD2_ORES, { gold: [26, 4, 50, 20] }, far2, taken2); }
-  m.spawn = { x: px(2.5), y: px(20) };
+  m.spawn = { x: px(5), y: px(20) };
   placeMobs(m, rng(220025), 2, { shroom: [5, 22, 30, 38], slimep: [14, 4, 50, 22] });
   return m;
 }
@@ -390,7 +390,7 @@ export function buildWild3() {
     else if (t === T.grass) m.prop(k < 0.6 ? 'deco_flower_' + 'abc'[(r() * 3) | 0] : 'deco_grass_a', x + r(), y + r(), { deco: 1 });
     else if (t === T.snow && k > 0.85) m.prop('deco_pebble', x + r(), y + r(), { deco: 1 });
   }
-  m.spawn = { x: px(24), y: px(37.4) };
+  m.spawn = { x: px(24), y: px(34.6) };
   placeMobs(m, rng(330034), 3, { puff: [5, 4, 44, 32] });
   return m;
 }

@@ -42,14 +42,14 @@ export const WATER = {
 // 收获物的物品 id = 作物 id，种子 = seed_<作物>。
 // ---------------------------------------------------------------------------
 export const CROPS = {
-  turnip:  { name: '萝卜', seasons: ['spring', 'summer', 'autumn', 'winter'], growMs: 6 * MIN,   stages: [0, 0.2, 0.45, 0.7], yield: 1, bonus: 0.10, seed: 6,   value: 16,  xp: 1 },
+  turnip:  { name: '萝卜', seasons: ['spring', 'summer', 'autumn', 'winter'], growMs: 6 * MIN,   stages: [0, 0.2, 0.45, 0.7], yield: 1, bonus: 0.10, seed: 6,   value: 22,  xp: 1 },
   potato:  { name: '土豆', seasons: ['spring', 'winter'],                     growMs: 30 * MIN,  stages: [0, 0.2, 0.45, 0.7], yield: 2, bonus: 0.15, seed: 15,  value: 28,  xp: 2 },
-  wheat:   { name: '小麦', seasons: ['spring', 'summer', 'autumn', 'winter'], growMs: 60 * MIN,  stages: [0, 0.2, 0.45, 0.7], yield: 2, bonus: 0.15, seed: 15,  value: 42,  xp: 2 },
-  cabbage: { name: '白菜', seasons: ['spring', 'winter'],                     growMs: 2 * HOUR,  stages: [0, 0.2, 0.45, 0.7], yield: 1, bonus: 0.10, seed: 30,  value: 176, xp: 4 },
-  tomato:  { name: '番茄', seasons: ['summer'],                               growMs: 2 * HOUR,  stages: [0, 0.2, 0.45, 0.7], yield: 2, bonus: 0.20, seed: 50,  value: 24,  xp: 2, regrow: 0.7 },
-  cotton:  { name: '棉花', seasons: ['summer', 'autumn'],                     growMs: 3 * HOUR,  stages: [0, 0.2, 0.45, 0.7], yield: 3, bonus: 0.10, seed: 45,  value: 96,  xp: 5 },
-  corn:    { name: '玉米', seasons: ['summer', 'autumn'],                     growMs: 5 * HOUR,  stages: [0, 0.2, 0.45, 0.7], yield: 2, bonus: 0.10, seed: 60,  value: 234, xp: 6 },
-  pumpkin: { name: '南瓜', seasons: ['autumn'],                               growMs: 12 * HOUR, stages: [0, 0.2, 0.45, 0.7], yield: 1, bonus: 0.10, seed: 120, value: 1090, xp: 12 },
+  wheat:   { name: '小麦', seasons: ['spring', 'summer', 'autumn', 'winter'], growMs: 60 * MIN,  stages: [0, 0.2, 0.45, 0.7], yield: 2, bonus: 0.15, seed: 15,  value: 32,  xp: 2 },
+  cabbage: { name: '白菜', seasons: ['spring', 'winter'],                     growMs: 2 * HOUR,  stages: [0, 0.2, 0.45, 0.7], yield: 1, bonus: 0.10, seed: 30,  value: 112, xp: 4 },
+  tomato:  { name: '番茄', seasons: ['summer'],                               growMs: 2 * HOUR,  stages: [0, 0.2, 0.45, 0.7], yield: 2, bonus: 0.20, seed: 50,  value: 30,  xp: 2, regrow: 0.7 },
+  cotton:  { name: '棉花', seasons: ['summer', 'autumn'],                     growMs: 3 * HOUR,  stages: [0, 0.2, 0.45, 0.7], yield: 3, bonus: 0.10, seed: 45,  value: 54,  xp: 5 },
+  corn:    { name: '玉米', seasons: ['summer', 'autumn'],                     growMs: 5 * HOUR,  stages: [0, 0.2, 0.45, 0.7], yield: 2, bonus: 0.10, seed: 60,  value: 108, xp: 6 },
+  pumpkin: { name: '南瓜', seasons: ['autumn'],                               growMs: 12 * HOUR, stages: [0, 0.2, 0.45, 0.7], yield: 1, bonus: 0.10, seed: 120, value: 410, xp: 12 },
 };
 
 // ---------------------------------------------------------------------------
@@ -106,13 +106,13 @@ export const NODES = {
   iron:     { name: '铁矿',   count: 5,  item: 'ore_iron',   min: 1, max: 2, cdMs: 4 * HOUR, stamina: 5, tool: 'pick', xp: 3, craft: 'mine', need: 'mine' },
 };
 export const FORAGE = {
-  wood:     { name: '木头', value: 12 },
-  stone:    { name: '石头', value: 12 },
-  berry:    { name: '野莓', value: 14 },
+  wood:     { name: '木头', value: 16 },
+  stone:    { name: '石头', value: 16 },
+  berry:    { name: '野莓', value: 18 },
   mushroom: { name: '蘑菇', value: 40 },
-  herb:     { name: '野菜', value: 20 },
+  herb:     { name: '野菜', value: 24 },
   flower:   { name: '野花', value: 24 },
-  fiber:    { name: '草茎', value: 6 },
+  fiber:    { name: '草茎', value: 8 },
 };
 
 // ---------------------------------------------------------------------------
@@ -121,18 +121,18 @@ export const FORAGE = {
 // ---------------------------------------------------------------------------
 export const RECIPES = {
   roast_potato:    { name: '烤土豆',   in: [{ id: 'potato', n: 1 }],                                       stamina: 15, value: 36 },
-  salad:           { name: '野菜沙拉', in: [{ id: 'herb', n: 2 }, { id: 'tomato', n: 1 }],                 stamina: 25, value: 78 },
+  salad:           { name: '野菜沙拉', in: [{ id: 'herb', n: 2 }, { id: 'tomato', n: 1 }],                 stamina: 25, value: 100 },
   grilled_fish:    { name: '烤鱼',     in: [{ tag: 'fish', n: 1 }],                                        stamina: 20, value: 52 },
-  fish_soup:       { name: '鱼汤',     in: [{ tag: 'fish', n: 1 }, { id: 'cabbage', n: 1 }],               stamina: 45, value: 270 },
-  bread:           { name: '面包',     in: [{ id: 'wheat', n: 2 }],                                        stamina: 20, value: 105 },
-  corn_soup:       { name: '玉米浓汤', in: [{ id: 'corn', n: 1 }],                                         stamina: 35, value: 290 },
-  pumpkin_pie:     { name: '南瓜派',   in: [{ id: 'pumpkin', n: 1 }, { id: 'wheat', n: 1 }],               stamina: 60, value: 1400 },
-  berry_jam:       { name: '莓果酱',   in: [{ id: 'berry', n: 4 }],                                        stamina: 15, value: 72 },
+  fish_soup:       { name: '鱼汤',     in: [{ tag: 'fish', n: 1 }, { id: 'cabbage', n: 1 }],               stamina: 45, value: 205 },
+  bread:           { name: '面包',     in: [{ id: 'wheat', n: 2 }],                                        stamina: 20, value: 84 },
+  corn_soup:       { name: '玉米浓汤', in: [{ id: 'corn', n: 1 }],                                         stamina: 35, value: 145 },
+  pumpkin_pie:     { name: '南瓜派',   in: [{ id: 'pumpkin', n: 1 }, { id: 'wheat', n: 1 }],               stamina: 60, value: 580 },
+  berry_jam:       { name: '莓果酱',   in: [{ id: 'berry', n: 4 }],                                        stamina: 15, value: 94 },
   mushroom_stew:   { name: '蘑菇炖菜', in: [{ id: 'mushroom', n: 2 }, { id: 'potato', n: 1 }],             stamina: 40, value: 140 },
-  tomato_noodles:  { name: '番茄面',   in: [{ id: 'tomato', n: 2 }, { id: 'wheat', n: 1 }],                stamina: 35, value: 105 },
-  shrimp_dumpling: { name: '虾饺',     in: [{ id: 'shrimp', n: 2 }, { id: 'wheat', n: 1 }, { id: 'cabbage', n: 1 }], stamina: 50, value: 390 },
+  tomato_noodles:  { name: '番茄面',   in: [{ id: 'tomato', n: 2 }, { id: 'wheat', n: 1 }],                stamina: 35, value: 120 },
+  shrimp_dumpling: { name: '虾饺',     in: [{ id: 'shrimp', n: 2 }, { id: 'wheat', n: 1 }, { id: 'cabbage', n: 1 }], stamina: 50, value: 305 },
   // 完整版：用二三级野外东西做的三道菜（都要精通做饭）
-  honey_bread:     { name: '蜂蜜面包', in: [{ id: 'bread', n: 1 }, { id: 'honey', n: 1 }],                  stamina: 40, value: 255 },
+  honey_bread:     { name: '蜂蜜面包', in: [{ id: 'bread', n: 1 }, { id: 'honey', n: 1 }],                  stamina: 40, value: 230 },
   truffle_stew:    { name: '松露炖菜', in: [{ id: 'truffle', n: 1 }, { id: 'mushroom', n: 1 }, { id: 'potato', n: 1 }], stamina: 55, value: 285 },
   lingzhi_soup:    { name: '灵芝汤',   in: [{ id: 'lingzhi', n: 1 }, { tag: 'fish', n: 1 }],                stamina: 90, value: 570 },
 };
@@ -377,14 +377,14 @@ export const MATERIALS = { cloth: { name: '布' }, thread: { name: '线' } };
 //     怪掉的料主要是打剑用的，单卖不值几个钱（打一天怪的收入比种一天地少，图的是剑和好玩）。
 // ---------------------------------------------------------------------------
 export const ORES = {
-  ore_copper: { name: '铜矿石', value: 20 },
-  ore_iron:   { name: '铁矿石', value: 35 },
-  ore_gold:   { name: '金矿石', value: 110 },
+  ore_copper: { name: '铜矿石', value: 40 },
+  ore_iron:   { name: '铁矿石', value: 70 },
+  ore_gold:   { name: '金矿石', value: 220 },
 };
 export const LOOT = {
-  gel:   { name: '史莱姆凝胶', value: 12 },
-  spore: { name: '蘑菇孢子',   value: 18 },
-  fluff: { name: '雪绒',       value: 45 },
+  gel:   { name: '史莱姆凝胶', value: 24 },
+  spore: { name: '蘑菇孢子',   value: 36 },
+  fluff: { name: '雪绒',       value: 90 },
 };
 /* 剑：背包里有就生效，自动用最好的那把（tier 越大越好）。dmg = 精通打怪时一下打掉几点血。 */
 export const WEAPONS = {
@@ -411,10 +411,10 @@ export const HUNT = {
    cdMs 打倒以后多久刷新；stamina 打倒一只耗的体力；drop 必掉的料 [少, 多]（精通了 pro）；coins 掉的铜板；
    rare 精通打怪才有的稀有掉落（概率 p）。 */
 export const MOB_KINDS = {
-  slime:  { name: '史莱姆',   hp: 4,  atk: 1, speed: 30, cdMs: 4 * MIN,  stamina: 2, xp: 1, drop: { id: 'gel', n: [1, 1], pro: [1, 2] },   coins: [1, 2], coinsPro: [1, 3], rare: { id: 'ore_copper', p: 0.15 } },
-  shroom: { name: '蘑菇怪',   hp: 7,  atk: 1, speed: 26, cdMs: 6 * MIN,  stamina: 2, xp: 2, drop: { id: 'spore', n: [1, 1], pro: [1, 2] }, coins: [1, 3], coinsPro: [2, 4], rare: { id: 'ore_iron', p: 0.12 } },
-  slimep: { name: '紫史莱姆', hp: 12, atk: 2, speed: 36, cdMs: 8 * MIN,  stamina: 3, xp: 3, drop: { id: 'gel', n: [2, 2], pro: [2, 3] },   coins: [2, 4], coinsPro: [3, 6], rare: { id: 'ore_iron', p: 0.2 } },
-  puff:   { name: '雪绒球',   hp: 16, atk: 2, speed: 40, cdMs: 10 * MIN, stamina: 4, xp: 4, drop: { id: 'fluff', n: [1, 1], pro: [1, 2] }, coins: [3, 6], coinsPro: [4, 8], rare: { id: 'ore_gold', p: 0.12 } },
+  slime:  { name: '史莱姆',   hp: 4,  atk: 1, speed: 30, cdMs: 4 * MIN,  stamina: 2, xp: 1, drop: { id: 'gel', n: [1, 1], pro: [1, 2] },   coins: [2, 4], coinsPro: [4, 8], rare: { id: 'ore_copper', p: 0.15 } },
+  shroom: { name: '蘑菇怪',   hp: 7,  atk: 1, speed: 26, cdMs: 6 * MIN,  stamina: 2, xp: 2, drop: { id: 'spore', n: [1, 1], pro: [1, 2] }, coins: [3, 5], coinsPro: [6, 11], rare: { id: 'ore_iron', p: 0.12 } },
+  slimep: { name: '紫史莱姆', hp: 12, atk: 2, speed: 36, cdMs: 8 * MIN,  stamina: 3, xp: 3, drop: { id: 'gel', n: [2, 2], pro: [2, 3] },   coins: [5, 9], coinsPro: [10, 18], rare: { id: 'ore_iron', p: 0.2 } },
+  puff:   { name: '雪绒球',   hp: 16, atk: 2, speed: 40, cdMs: 10 * MIN, stamina: 4, xp: 4, drop: { id: 'fluff', n: [1, 1], pro: [1, 2] }, coins: [8, 14], coinsPro: [16, 28], rare: { id: 'ore_gold', p: 0.12 } },
 };
 /* 每一级野外放几只什么怪（怪的 id：'m<级>:<种类>:<序号>'，比如 'm1:slime:3'）。小城、广场、家里没有怪。 */
 export const MOBS = {

@@ -233,5 +233,34 @@ console.log('改名和新地址');
   ok(/'cz_saves'/.test(cs) && /town\.save\.v1/.test(cs + lj), '存档的表名和键名没有跟着改：老进度找得到');
 }
 
+console.log('玩法');
+{
+  const src = path.join(SITE, 'zhapiville', 'src'), imp = (f) => import('file://' + path.join(src, f));
+  /* 画图用的 three 是从网址引进来的，这里不画图，给个空的顶着 */
+  const { register } = await import('node:module');
+  register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) { return s.startsWith('https:') ? { url: 'data:text/javascript,export default 0', shortCircuit: true } : n(s, c); }`));
+  const R = await imp('rules/index.js'), M = await imp('world/maps.js'), C = R.CONTENT, D = 86400000;
+  const seasonOf = (now) => R.season(now); let t = Date.UTC(2026, 11, 22, 4); while (seasonOf(t) !== 'summer') t += D;
+  const plot = (st, id, now) => { st.plot = { cells: { '1,1': { tilled: true, wetUntil: 0, crop: { id, plantedAt: now, at: now, grown: C.CROPS[id].growMs, harvests: 0 } } } }; st.stamina = undefined; return st; };
+  const fresh = (now) => R.newState({ uid: 'u', name: '阿土', town: 't', slot: 0, now });
+  let r = R.apply(plot(fresh(t), 'tomato', t), { type: 'harvest', x: 1, y: 1 }, t);
+  ok(r.ok && r.state.plot.cells['1,1'].crop && r.state.plot.cells['1,1'].crop.id === 'tomato', '夏天的番茄收完接着长');
+  let w = t; while (C.CROPS.tomato.seasons.includes(seasonOf(w))) w += D;
+  r = R.apply(plot(fresh(w), 'tomato', w), { type: 'harvest', x: 1, y: 1 }, w);
+  ok(r.ok && !r.state.plot.cells['1,1'].crop && r.state.inv.tomato >= 1, '过了季的番茄收完这一茬就没了，果子照拿');
+  /* 种一格净赚多少：最好的不该是最差的几十倍 */
+  const net = Object.entries(C.CROPS).filter(([, c]) => !c.regrow).map(([id, c]) => [id, c.value * 0.5 * (c.yield + c.bonus) - (c.seed || c.seedCost || c.seedPrice || 0)]);
+  ok(net.every(([, v]) => v > 0), '每种菜种了都不亏（' + net.map(([id, v]) => id + ' ' + v.toFixed(0)).join('、') + '）');
+  /* 一进野外就看得见自己：落脚的地方离门牌至少两格 */
+  const maps = { town: M.buildTown(), wild: M.buildWild(), wild2: M.buildWild2(), wild3: M.buildWild3() }, T = 16;
+  const bad = []; for (const [from, m] of Object.entries(maps)) for (const e of m.exits) { const to = maps[e.to]; if (!to || !e.spawn) continue;
+    for (const p of to.props) if (/^gate_wild/.test(p.frame) && Math.abs(p.x - e.spawn.x) < 1.6 * T && p.y > e.spawn.y && p.y - e.spawn.y < 2.6 * T) bad.push(from + '→' + e.to);
+    for (const x of to.exits) if (e.spawn.x >= x.x0 && e.spawn.x <= x.x1 && e.spawn.y >= x.y0 && e.spawn.y <= x.y1) bad.push(from + '→' + e.to + ' 落在出口上'); }
+  ok(bad.length === 0, '走到哪张图都不会落在牌坊后面' + (bad.length ? '：' + bad.join('、') : ''));
+  const cfg = fs.readFileSync(path.join(SITE, 'zhapiville', 'town-config.js'), 'utf8');
+  const xmas = (iso) => { const w0 = {}, now = Date.parse(iso); new Function('window', 'Date', cfg)(w0, class extends Date { constructor(v) { super(v); } static now() { return now; } }); return w0.TOWN_XMAS; };
+  ok(xmas('2026-12-22T12:00:00+08:00') && xmas('2027-01-06T23:00:00+08:00') && !xmas('2027-01-07T00:30:00+08:00') && !xmas('2026-11-30T23:00:00+08:00') && xmas('2026-12-01T00:10:00+08:00'), '圣诞装饰 12 月 1 日摆上、1 月 6 日过完自己收');
+}
+
 console.log(`\n${pass} 项通过，${fail} 项没过`);
 process.exit(fail ? 1 : 0);

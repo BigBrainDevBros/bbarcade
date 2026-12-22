@@ -44,6 +44,15 @@ export function createDeco(gfx, art, opts) {
   try { return makeDeco(gfx, art, opts || {}); }
   catch (e) { console.warn('[deco] 装饰没开：' + (e && e.message)); return { decorate: (m) => m, setHomes() {}, tick() {}, draw() {} }; }
 }
+/* 屋里也有一块木牌（留言本）。屋外的盖了雪，屋里的先留一份没下雪的（maps.js 的 homeMap 用 sign_indoor） */
+function keepIndoorSign(art, pc, f) {
+  if (!f) return;
+  const c = document.createElement('canvas'); c.width = f.w; c.height = f.h;
+  c.getContext('2d').drawImage(pc, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
+  const atlas = { name: 'indoor', texture: canvasTexture(c), image: c, size: [f.w, f.h], frames: {}, anims: {} };
+  atlas.frames.sign_indoor = Object.assign({}, f, { x: 0, y: 0, atlas, name: 'sign_indoor' });
+  art.atlases.push(atlas); art.byName.indoor = atlas;
+}
 function makeDeco(gfx, art, { xmas = false } = {}) {
   const props = art.byName.props;
   const noop = { decorate: (m) => m, setHomes() {}, tick() {}, draw() {} };
@@ -60,6 +69,7 @@ function makeDeco(gfx, art, { xmas = false } = {}) {
   try { d = buildDecoAtlas({ props: { img: pdata, frames: props.frames }, xmas, measure }); }
   catch (e) { console.warn('[deco] 牌子没画出来：' + e.message); return noop; }
   if (xmas) {
+    keepIndoorSign(art, pc, props.frames.plot_sign);
     snowCaps(pdata, props.frames); pg.putImageData(pdata, 0, 0);
     props.texture.image = pc; props.texture.needsUpdate = true;
     reprocess(art.byName.terrain, (img) => snowTerrain(img, art.byName.terrain.frames));
@@ -83,7 +93,8 @@ function makeDeco(gfx, art, { xmas = false } = {}) {
 
   const perMap = {};          /* map.id → { texts, homes, glows } */
   function decorate(map) {
-    if (!map || map.indoor) return map;
+    if (!map) return map;
+    if (map.indoor) { if (art.byName.indoor) for (const p of map.props) if (p.kind === 'guestbook') p.frame = 'sign_indoor'; return map; }
     try { perMap[map.id] = decorateMap(map, d); } catch (e) { console.warn('[deco] ' + map.id + ' 没摆上牌子：' + e.message); }
     return map;
   }

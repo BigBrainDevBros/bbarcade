@@ -240,7 +240,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       if (done.has('fountain')) extra.push({ frame: art.has('fountain_0') ? 'fountain_0' : 'fountain', anim: 'fountain', x: sites.fountain.x, y: sites.fountain.y, kind: 'well' });
       if (done.has('boat')) extra.push({ frame: 'boat', x: sites.boat.x, y: sites.boat.y, flat: true });
       cur.setHidden((p) => p.kind === 'well' && done.has('fountain'));
-      cur.setExtra(extra);
+      cur.setExtra(extra); unstick();
     } else if (id === 'plaza') {
       const rows = await ask(() => B().stalls.list(), []);
       if (cur !== here) return;
@@ -250,7 +250,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
         const s = stalls.find((x) => x.slot === st.slot && x.uid);
         extra.push({ frame: s ? 'stall_' + 'abc'[st.slot % 3] : 'stall_empty', x: st.x, y: st.y, foot: [30, 10] });
       }
-      cur.setExtra(extra);   /* 摊主的名字写在摊位上头的小牌子上（见 drawLabels），摊位后面不站人 */
+      cur.setExtra(extra); unstick();   /* 摊主的名字写在摊位上头的小牌子上（见 drawLabels），摊位后面不站人 */
     } else if (id === 'home') {
       buildFurniture();
     } else if (WILD_LEVEL[id] > 1) {
@@ -275,6 +275,40 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       furn.push({ i, item: it, meta: m, x, y: m.wall ? y + 10 : y - (m.flat ? h * TILE / 2 : 4) });
     });
     home.setExtra(extra);
+    if (cur === home) unstick();
+  }
+
+  /* 新摆的家具、新盖的工程、新租的摊位可能正好压在人脚下：把人挪到最近的空地方，免得卡死在里面 */
+  function unstick() {
+    const free = (x, y) => !cur.blocked(x - HALF, y - FEET, x + HALF, y);
+    if (free(player.x, player.y)) return;
+    for (let r = 2; r <= 96; r += 2) for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2, x = player.x + Math.cos(a) * r, y = player.y + Math.sin(a) * r;
+      if (!free(x, y)) continue;
+      /* 别挪到出口上（一挪就换了场景） */
+      if (cur.map.exits.some((e) => x >= e.x0 && x <= e.x1 && y >= e.y0 && y <= e.y1)) continue;
+      /* 也别挪进家具围死的角落：那里得走得到别处 */
+      if (!roomy(x, y)) continue;
+      player.x = x; player.y = y; path = null; pending = null; return;
+    }
+    /* 屋里到处都围死了：站回门口 */
+    if (cur.map.indoor && cur.map.spawn) { player.x = cur.map.spawn.x; player.y = cur.map.spawn.y; path = null; pending = null; }
+  }
+  /* 从这儿出发能走到出口（屋里）或者走出去一段路（外面） */
+  function roomy(x, y) {
+    if (!cur.map.indoor) return true;
+    const e = cur.map.exits[0]; if (!e) return true;
+    const S = 4, key = (i, j) => i + ',' + j, seen = new Set([key(0, 0)]), q = [[0, 0]];
+    while (q.length) {
+      const [i, j] = q.pop(), px = x + i * S, py = y + j * S;
+      if (px >= e.x0 && px <= e.x1 && py >= e.y0 - S && py <= e.y1) return true;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const k = key(i + di, j + dj); if (seen.has(k)) continue; seen.add(k);
+        const nx = x + (i + di) * S, ny = y + (j + dj) * S;
+        if (!cur.blocked(nx - HALF, ny - FEET, nx + HALF, ny)) q.push([i + di, j + dj]);
+      }
+    }
+    return false;
   }
 
   /* ---------------- 地块和作物 ---------------- */
@@ -380,7 +414,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       let v; try { v = rules.cellView(s, t.x, t.y, game.now()); } catch (e) { v = { tilled: false, crop: null }; }
       const tool = game.tool; let action = null;
       if (v.crop && v.crop.ripe) action = { type: 'harvest', x: t.x, y: t.y };            /* 熟了的，拿着什么都先收 */
-      else if (tool === 'hoe') { if (!v.tilled) action = { type: 'till', x: t.x, y: t.y }; else if (!v.crop) return ui.toast('这格已经锄过了，可以播种', 'info'); else return; }
+      else if (tool === 'hoe') { if (!v.tilled) action = { type: 'till', x: t.x, y: t.y }; else return ui.toast(v.crop ? '这格种着' + itemName(v.crop.id) + '，还没熟' : '这格已经锄过了，可以播种', 'info'); }
       else if (tool === 'can') { if (v.tilled && !v.wet) action = { type: 'water', x: t.x, y: t.y }; else if (v.tilled) return ui.toast('还湿着呢', 'info'); else return ui.toast('先用锄头锄一下', 'info'); }
       else if (tool.startsWith('seed_')) { if (!v.tilled) return ui.toast('先用锄头锄一下', 'info'); if (v.crop) return ui.toast('这格已经种了东西', 'info'); action = { type: 'plant', x: t.x, y: t.y, seed: tool }; }
       else { if (!v.tilled) return ui.toast('拿上锄头才能锄地', 'info'); if (!v.crop) return ui.toast('拿上种子才能播种', 'info'); return ui.toast('还没熟', 'info'); }

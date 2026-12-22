@@ -62,7 +62,7 @@ export default function register(ui, game) {
       tooltip(s, C.CROPS[id].name);
       seeds.appendChild(s);
     }
-    const left = daysLeft <= 1 ? '明天凌晨就换季了' : '还有 ' + daysLeft + ' 天换季';
+    const left = daysLeft <= 1 ? (msLeft <= 4 * 3600000 ? '凌晨 4 点就换季了' : '明天凌晨 4 点换季') : '还有 ' + daysLeft + ' 天换季';
     body.appendChild(h('div', { class: 'tn-card tn-b-board' },
       h('div', { class: 'tn-inset tn-b-season s-' + season }, uiIcon(season)),
       h('div', { class: 'tn-col tn-b-boardinfo' },

@@ -150,12 +150,13 @@ export function harvest(st, a, now, ev) {
   stat(st, 'harvested', n);
   bumpContest(st, 'harvest', n, now);
   addXp(st, def.xp, ev);
-  if (def.regrow) {
+  if (def.regrow && def.seasons.includes(season(now))) {
     // 番茄：回到阶段 3 开头再长一茬，水分保留
     cell.crop.grown = Math.floor(def.growMs * def.regrow);
     cell.crop.at = now;
     cell.crop.harvests = (cell.crop.harvests || 0) + 1;
   } else {
+    // 过了季的番茄收完这一茬就没了（不然夏天种下能一直收到来年）
     // 收完地还是锄过的、水分也留着（补种马上能接着长，萝卜不用每茬都浇）
     st.plot.cells[key] = { tilled: true, wetUntil: cell.wetUntil || 0, crop: null };
   }
