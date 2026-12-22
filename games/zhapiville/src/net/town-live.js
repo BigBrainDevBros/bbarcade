@@ -342,7 +342,9 @@ export function createLive(opts) {
   const peerSubs = new Set();
   const rt = new Map();      // Realtime 来的：uid → { name, look, x, y, dir, anim, emote, emoteAt }
   let slow = new Map();      // 读库来的（Realtime 不通时）
-  const cleanPos = (p) => ({ x: Math.round(num(p && p.x)), y: Math.round(num(p && p.y)), dir: ['up', 'down', 'left', 'right'].includes(p && p.dir) ? p.dir : 'down', anim: p && p.anim === 'use' ? 'use' : 'idle', emote: p && typeof p.emote === 'string' && /^emote_[a-z]{1,12}$/.test(p.emote) ? p.emote : '', emoteAt: num(p && p.emoteAt) });
+  const cleanPos = (p) => ({ x: Math.round(num(p && p.x)), y: Math.round(num(p && p.y)), dir: ['up', 'down', 'left', 'right'].includes(p && p.dir) ? p.dir : 'down', anim: p && p.anim === 'use' ? 'use' : 'idle', emote: p && typeof p.emote === 'string' && /^emote_[a-z]{1,12}$/.test(p.emote) ? p.emote : '', emoteAt: num(p && p.emoteAt),
+    /* 跑鞋：穿的是第几档（0 没穿）、是不是在跑。老页面不认这两样，会自己丢掉 */
+    shoe: p && Number.isInteger(p.shoe) && p.shoe > 0 && p.shoe <= 4 ? p.shoe : 0, run: p && p.run === 1 ? 1 : 0 });
   function firePeers() {
     const out = new Map(live ? rt : slow);
     out.delete(uid);
