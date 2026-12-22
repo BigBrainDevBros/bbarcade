@@ -142,7 +142,7 @@ function registerGuestbook(ui, game) {
     const uid = params.uid || game.state.uid;
     if (uid !== st.uid) st.text = '';
     st.uid = uid; st.status = 'loading';
-    const p = openPanel({ name: 'guestbook', title: '留言本', icon: 'note', width: 240, cls: 'tn-v-gbook', render });
+    const p = openPanel({ name: 'guestbook', title: '留言本', icon: 'pix:book', width: 240, cls: 'tn-v-gbook', render });
     load();
     return p;
   });
@@ -168,7 +168,7 @@ function registerGuestbook(ui, game) {
       h('div', { class: 'tn-inset tn-b-uico' }, avatar(mine ? game.state.look : hm.look)),
       h('div', { class: 'tn-col' }, h('span', { class: 'tn-muted tn-small' }, mine ? '我家的留言本' : '主人'), h('span', { class: 'tn-name' }, mine ? game.state.name : hm.name)),
       h('span', { class: 'tn-gap' }),
-      h('span', { class: 'tn-v-bookico' }, uiIcon('note'), h('b', { class: 'tn-num' }, String(st.list.length)))));
+      h('span', { class: 'tn-v-bookico' }, uiIcon('pix:book'), h('b', { class: 'tn-num' }, String(st.list.length)))));
 
     if (mine) body.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('home'), '别的玩家来串门时，可以在这里写一句。'));
     else {
@@ -181,7 +181,7 @@ function registerGuestbook(ui, game) {
       }
     }
 
-    if (!st.list.length) { body.appendChild(emptyState(mine ? '还没人来留言。朋友来串门时，可以写下第一句。' : '还没人留言，你来写第一句吧', 'note')); return; }
+    if (!st.list.length) { body.appendChild(emptyState(mine ? '还没人来留言。朋友来串门时，可以写下第一句。' : '还没人留言，你来写第一句吧', 'pix:book')); return; }
     const list = h('div', { class: 'tn-v-notes' });
     for (const x of st.list) {
       const note = h('div', { class: ['tn-v-note', x.mine && 'mine'] },

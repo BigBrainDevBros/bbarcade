@@ -106,7 +106,7 @@ function registerStation(ui, game) {
 
   // 能卖的东西：作物、鱼、采集、杂物在前，食物、种子在后（种子、食物默认不卖）
   const CAT_ORDER = ['crop', 'fish', 'forage', 'junk', 'food', 'material', 'gear', 'cloth', 'furniture', 'seed'];
-  const BULK = ['crop', 'fish', 'forage', 'junk']; // “全选”只选这几类：做出来的东西、食物、种子别一键卖掉
+  const BULK = ['crop', 'fish']; // “作物和鱼全选”只选这两类：木头石头矿石要留着做东西，别一键卖掉
 
   function render(body) {
     const C = game.content, s = game.state, inv = s.inv || {};
@@ -132,11 +132,11 @@ function registerStation(ui, game) {
       qty.set(id, v);
       const sub = h('b', { class: 'tn-sub tn-num' });
       subs.set(id, sub);
-      const row = h('div', { class: ['tn-card', 'tn-sellrow', v === 0 && 'zero'], dataset: { key: 'sell:' + id } },
+      const row = h('div', { class: ['tn-card', 'tn-sellrow', v > 0 && 'on'], dataset: { key: 'sell:' + id } },
         h('div', { class: 'tn-inset' }, itemIcon(id)),
         h('div', { class: 'tn-col' }, h('span', { class: 'tn-name' }, itemName(id)),
           h('span', { class: 'tn-muted tn-small tn-row' }, '有 ' + inv[id] + ' · 一个', coins(it.sell))),
-        stepper({ min: 0, max: inv[id], value: v, all: true, onChange: (n) => { qty.set(id, n); row.classList.toggle('zero', n === 0); draw(); } }),
+        stepper({ min: 0, max: inv[id], value: v, all: true, onChange: (n) => { qty.set(id, n); row.classList.toggle('on', n > 0); draw(); } }),
         sub,
       );
       rows.appendChild(row);
@@ -147,7 +147,7 @@ function registerStation(ui, game) {
       let sum = 0, n = 0;
       for (const id of ids) { const k = qty.get(id) || 0; const v = k * C.ITEMS[id].sell; sum += v; n += k; const sub = subs.get(id); sub.textContent = ''; sub.appendChild(k ? coins(v) : h('span', { class: 'tn-muted' }, '—')); }
       total.textContent = ''; total.appendChild(coins(sum));
-      sellB.setDisabled(n === 0 || selling, n === 0 ? '选好数量' : selling ? '正在卖…' : '卖掉 ' + n + ' 个');
+      sellB.setDisabled(n === 0 || selling, n === 0 ? '卖掉' : selling ? '正在卖…' : '卖掉 ' + n + ' 个');
     }
     draw();
   }

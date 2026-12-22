@@ -14,6 +14,8 @@
 :root {
   --px: 3;
   --u: calc(var(--px) * 1px);
+  /* 格子上的小数字：四面八方都描一圈墨，压在什么图上都看得清 */
+  --tn-numedge: 2px 0 0 #2B2228, -2px 0 0 #2B2228, 0 2px 0 #2B2228, 0 -2px 0 #2B2228, 2px 2px 0 #2B2228, -2px 2px 0 #2B2228, 2px -2px 0 #2B2228, -2px -2px 0 #2B2228;
   --cream: #FFF4DF;
   --paper: #F1DDB9;
   --paper2: #E8D7B0;
@@ -24,7 +26,7 @@
   --orange: #F0A04B;
   --orange2: #C46F2A;
   --text: #4A3020;
-  --muted: #93714F;
+  --muted: #7A5A3C;
   --bad: #D9483B;
   --good: #3E8948;
   --ui-font: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
@@ -240,10 +242,10 @@
 .tn-slot { position: relative; width: calc(22 * var(--u)); height: calc(22 * var(--u)); border-width: calc(3 * var(--u)); padding: 0; display: grid; place-items: center; flex: none; }
 .tn-slot .tn-ico { --s: var(--px); }
 .tn-slot:hover:not(.on) { filter: brightness(1.04); }
-.tn-slot .tn-k, .tn-slot .tn-n { position: absolute; font-size: 13px; font-weight: 800; line-height: 1; color: var(--cream); pointer-events: none;
-  text-shadow: var(--u) 0 0 var(--ink), calc(-1 * var(--u)) 0 0 var(--ink), 0 var(--u) 0 var(--ink), 0 calc(-1 * var(--u)) 0 var(--ink); }
-.tn-slot .tn-k { left: calc(-1 * var(--u)); top: calc(-1 * var(--u)); color: var(--butter); }
-.tn-slot .tn-n { right: calc(-1 * var(--u)); bottom: calc(-1 * var(--u)); }
+.tn-slot .tn-k, .tn-slot .tn-n { position: absolute; font-size: 15px; font-weight: 800; line-height: 1; color: var(--cream); pointer-events: none;
+  text-shadow: var(--tn-numedge); }
+.tn-slot .tn-k { left: 0; top: 0; color: var(--butter); }
+.tn-slot .tn-n { right: 0; bottom: 0; }
 .tn-slot.on .tn-k { color: var(--cream); }
 .tn-sep { width: calc(2 * var(--u)); align-self: stretch; margin: calc(4 * var(--u)) calc(1 * var(--u)); background: var(--ink); opacity: .35; flex: none; }
 
@@ -315,8 +317,7 @@
 .tn-sellrow > .tn-col { grid-area: name; }
 .tn-sellrow > .tn-step { grid-area: step; }
 .tn-sellrow .tn-sub { grid-area: sub; text-align: right; min-width: 4.5em; font-size: 15px; }
-.tn-sellrow.zero .tn-name { color: var(--muted); }
-.tn-sellrow.zero .tn-inset .tn-ico { opacity: .7; }
+.tn-sellrow.on { border-image-source: url(../../assets/ui/slot_selected.png); }
 .tn-sellfoot { position: sticky; bottom: calc(-4 * var(--u)); margin-top: calc(3 * var(--u)); background: var(--cream); padding: calc(3 * var(--u)) 0 calc(2 * var(--u)); display: flex; align-items: center; gap: calc(3 * var(--u)); }
 .tn-sellfoot .tn-total { font-size: 17px; }
 .tn-sellfoot .tn-btn { min-width: calc(60 * var(--u)); }

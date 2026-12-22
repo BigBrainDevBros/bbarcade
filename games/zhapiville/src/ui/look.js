@@ -1,5 +1,5 @@
 /* 换衣服 / 捏人：左边一个放大的小人（原地走路，能转方向），右边六行：肤色、发型、发色、上衣、裤子、帽子。
-   每行左右箭头 + 一排能直接点的色块（发型、帽子是小脑袋）。游客还能改名字；联网模式下名字就是账号名，只读。
+   每行一排能直接点的色块（发型、帽子是小脑袋）。游客还能改名字；联网模式下名字就是账号名，只读。
    上衣 / 裤子 / 帽子没解锁的上锁（rules.wardrobeOf）：要先“穿上”裁缝做的衣服。背包里有衣服时，下面列出来能直接穿上（动作 wear）。
    “就这样”保存：set_look / set_name。入口是家里的衣柜；新号第一次进来由 guide.js 用 ui.open('look', { first: true }) 打开，标题换成“你是谁？”。 */
 import { h, openPanel, uiIcon, itemIcon, button, tooltip, sfx, currentPanel, itemName, divider } from './core.js';
@@ -53,7 +53,7 @@ export default function register(ui, game) {
     let locked = remote;
     let raf = 0, stopped = false;
     const panel = openPanel({
-      name: 'look', title: first ? '你是谁？' : '换衣服', icon: 'user', width: 256, coins: !first, cls: 'tn-b-look',
+      name: 'look', title: first ? '你是谁？' : '换衣服', icon: 'user', width: 256, coins: !first, cls: first ? 'tn-b-look tn-v-first' : 'tn-b-look',
       render, onClose: () => { stopped = true; cancelAnimationFrame(raf); if (first && params.onDone) params.onDone(); },
     });
     if (!PAL) loadPal().then(() => { if (!stopped && currentPanel() === panel) panel.rerender(); });
@@ -83,7 +83,7 @@ export default function register(ui, game) {
       if (locked) { input.readOnly = true; input.classList.add('ro'); }
       input.addEventListener('input', () => { draft.name = input.value; });
       input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') input.blur(); });
-      const dice = h('button', { type: 'button', class: 'tn-step-b tn-b-dice', 'aria-label': '随便起一个' }, uiIcon('gift'));
+      const dice = h('button', { type: 'button', class: 'tn-step-b tn-b-dice', 'aria-label': '随便起一个' }, uiIcon('pix:dice'));
       tooltip(dice, '随便起一个');
       dice.addEventListener('click', () => { sfx('click'); let n; do { n = NAMES[Math.floor(Math.random() * NAMES.length)]; } while (n === draft.name && NAMES.length > 1); draft.name = n; input.value = n; });
       right.appendChild(h('div', { class: 'tn-b-lrow tn-b-namerow' },
@@ -109,7 +109,7 @@ export default function register(ui, game) {
         body.appendChild(h('div', { class: 'tn-shop-sub tn-v-wearsub' }, uiIcon('shirt'), '背包里的新衣服 · 穿上就解锁', divider()));
         body.appendChild(strip);
       }
-      const rnd = button({ label: '随机', kind: 'plain', icon: 'gift', onClick: () => {
+      const rnd = button({ label: '随机', kind: 'plain', icon: 'pix:dice', onClick: () => {
         // 只在解锁了的里面挑
         for (const row of ROWS) { const vals = valuesOf(row).filter((v) => !isLocked(row, v)); draft.look[row.key] = vals[Math.floor(Math.random() * vals.length)]; }
         panel.rerender();
@@ -145,13 +145,11 @@ export default function register(ui, game) {
       if (first && !locked) setTimeout(() => { if (document.activeElement === document.body || !document.activeElement || document.activeElement.classList.contains('tn-panel')) { input.focus(); } }, 150);
     }
 
-    // 一行：标签 [<] 色块们 [>]；没解锁的色块盖一把小锁，点了只提示
+    // 一行：标签 + 色块们；没解锁的色块盖一把小锁，点了只提示
     function optionRow(row) {
       const vals = valuesOf(row);
       const cur = Number.isInteger(draft.look[row.key]) ? draft.look[row.key] : vals[0];
       const set = (v) => { draft.look[row.key] = v; sfx('click'); panel.rerender(); };
-      // 箭头：跳过上锁的
-      const step = (d) => { const open = vals.filter((v) => !isLocked(row, v)); const i = open.indexOf(cur); set(open[((i < 0 ? 0 : i + d) % open.length + open.length) % open.length]); };
       const strip = h('span', { class: 'tn-b-sws', role: 'radiogroup', 'aria-label': row.label });
       for (const i of vals) {
         const on = i === cur, lock = isLocked(row, i);
@@ -165,9 +163,7 @@ export default function register(ui, game) {
       }
       return h('div', { class: ['tn-b-lrow', row.hat && 'tn-v-hatrow'] },
         h('span', { class: 'tn-b-lab' }, row.label),
-        h('button', { type: 'button', class: 'tn-step-b', 'aria-label': row.label + '上一个', dataset: { key: row.key + ':prev' }, onClick: () => step(-1) }, uiIcon('arrow_l')),
         strip,
-        h('button', { type: 'button', class: 'tn-step-b', 'aria-label': row.label + '下一个', dataset: { key: row.key + ':next' }, onClick: () => step(1) }, uiIcon('arrow_r')),
       );
     }
 

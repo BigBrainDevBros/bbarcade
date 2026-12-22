@@ -28,14 +28,15 @@ export default function register(ui, game) {
     const season = game.rules.time.season(now);
     const prizes = (C.PRIZES && C.PRIZES.coins) || [1000, 500, 200];
     const me = (d.town || []).find((x) => x.me);
-    const myRank = me ? d.town.indexOf(me) + 1 : null;
+    const myRank = me && me.score > 0 ? d.town.indexOf(me) + 1 : null; // 一分没有就不算名次
 
     // ---------------- 上一季：能领奖就放最上面
     const last = d.last;
     if (last && last.coins > 0 && !last.claimed) {
       const go = button({ label: '', sound: 'coin', disabled: st.busy, onClick: claim });
       go.textContent = '';
-      go.append(uiIcon('gift'), h('span', { class: 'tn-btn-t' }, st.busy ? '正在领…' : '领奖 ·'), st.busy ? null : coins(last.coins), last.trophy && !st.busy ? h('span', { class: 'tn-btn-t' }, '+ 奖杯') : null);
+      // append(null) 会写出“null”两个字，没有的先筛掉
+      go.append(...[uiIcon('gift'), h('span', { class: 'tn-btn-t' }, st.busy ? '正在领…' : '领奖'), st.busy ? null : coins(last.coins), last.trophy && !st.busy ? itemIcon('f_trophy') : null].filter(Boolean));
       body.appendChild(h('div', { class: 'tn-card tn-v-claim' },
         h('span', { class: 'tn-inset tn-v-claimico' }, last.trophy ? itemIcon('f_trophy') : uiIcon('trophy'), h('b', { class: 'tn-v-rank r' + last.rank }, String(last.rank))),
         h('div', { class: 'tn-col' }, h('b', { class: 'tn-v-big' }, '上一季你拿了第 ' + last.rank + ' 名！'), h('span', { class: 'tn-muted tn-small' }, '得了 ' + num(last.score) + ' 分')),
@@ -50,7 +51,7 @@ export default function register(ui, game) {
         h('b', { class: 'tn-v-big' }, d.name),
         h('span', { class: 'tn-small' }, '比的是：', h('b', null, d.what), '，一次算 1 分'),
         h('span', { class: 'tn-muted tn-small tn-row' }, uiIcon('clock'), '还有 ' + timeLeft(d.endsAt - now) + ' 结束')),
-      h('div', { class: 'tn-v-myscore' }, h('span', { class: 'tn-muted tn-small' }, '我的分'), h('b', { class: 'tn-num' }, num(me ? me.score : 0)), myRank ? h('span', { class: 'tn-small tn-v-myrank' }, '镇上第 ' + myRank) : null)));
+      h('div', { class: 'tn-v-myscore' }, h('span', { class: 'tn-muted tn-small' }, '我的分'), h('b', { class: 'tn-num' }, num(me ? me.score : 0)), h('span', { class: 'tn-small tn-v-myrank' }, myRank ? '镇上第 ' + myRank : '还没上榜'))));
 
     // 奖品：前三名
     body.appendChild(h('div', { class: 'tn-v-prizes' }, prizes.map((c, i) => h('div', { class: 'tn-v-prize' },
@@ -63,8 +64,8 @@ export default function register(ui, game) {
     if (st.tab === 'town') {
       const list = d.town || [];
       if (!list.length) box.appendChild(emptyState('镇上还没人参加', 'trophy'));
-      list.forEach((x, i) => box.appendChild(h('div', { class: ['tn-v-rrow', x.me && 'me', i < 3 && 'top'] },
-        h('b', { class: 'tn-v-rank r' + (i + 1) }, String(i + 1)),
+      list.forEach((x, i) => box.appendChild(h('div', { class: ['tn-v-rrow', x.me && 'me', i < 3 && x.score > 0 && 'top'] },
+        rankNo(i, x.score),
         h('span', { class: 'tn-inset tn-v-rava' }, avatar(x.me ? game.state.look : x.look)),
         h('span', { class: 'tn-v-rname' }, x.me ? game.state.name : x.name, x.me ? badge('我') : null),
         h('span', { class: 'tn-gap' }),
@@ -74,7 +75,7 @@ export default function register(ui, game) {
       const list = d.towns || [];
       if (!list.length) box.appendChild(emptyState('还没有别的镇', 'friends'));
       list.forEach((x, i) => box.appendChild(h('div', { class: ['tn-v-rrow', x.mine && 'me'] },
-        h('b', { class: 'tn-v-rank r' + (i + 1) }, String(i + 1)),
+        rankNo(i, x.score),
         h('span', { class: 'tn-inset tn-v-rava' }, uiIcon(x.mine ? 'home' : 'friends')),
         h('span', { class: 'tn-v-rname' }, x.name || game.content.townName(x.id), x.mine ? badge('我的镇') : null),
         h('span', { class: 'tn-gap' }),
@@ -86,6 +87,9 @@ export default function register(ui, game) {
         last.claimed ? '上一季第 ' + last.rank + ' 名，奖已经领过了。' : last.score > 0 ? '上一季第 ' + last.rank + ' 名，差一点进前三。' : '上一季没参加。这一季加油！'));
     }
   }
+
+  // 名次方块：0 分的不给金银铜，也不排号
+  function rankNo(i, score) { return h('b', { class: ['tn-v-rank', score > 0 ? 'r' + (i + 1) : 'none'] }, score > 0 ? String(i + 1) : '–'); }
 
   async function claim() {
     if (st.busy) return;

@@ -15,20 +15,20 @@ export const KINDS = Object.keys(CRAFT_KINDS);
 /** 每门手艺：徽章图标、四个代表物品、精通了能干什么（yes）、没精通还能干什么（no）、锁上时怎么说（verb：“要精通种地才能种”）。
  *  line / free 是老名字，和 yes / no 同一句，留着给别处用 */
 export const CRAFT_INFO = {
-  farm:   { icon: 'craft_farm',   verb: '种', show: ['cabbage', 'tomato', 'corn', 'pumpkin'],
+  farm:   { icon: 'craft_farm',   verb: '种', show: ['cabbage', 'tomato', 'corn', 'pumpkin'], basic: ['turnip', 'potato', 'wheat'],
     yes: '所有作物都能种，收成更容易多一个', no: '只能种萝卜、土豆、小麦' },
-  fish:   { icon: 'craft_fish',   verb: '钓', show: ['catfish', 'trout', 'eel', 'goldfish'],
+  fish:   { icon: 'craft_fish',   verb: '钓', show: ['catfish', 'trout', 'eel', 'goldfish'], basic: ['crucian', 'carp', 'shrimp'],
     yes: '钓得到鲶鱼、鳟鱼、鳗鱼、金鱼，好鱼更常上钩', no: '只能钓到常见的鱼' },
-  cook:   { icon: 'craft_cook',   verb: '做', show: ['fish_soup', 'pumpkin_pie', 'honey_bread', 'lingzhi_soup'],
+  cook:   { icon: 'craft_cook',   verb: '做', show: ['fish_soup', 'pumpkin_pie', 'honey_bread', 'lingzhi_soup'], basic: ['roast_potato', 'grilled_fish', 'berry_jam'],
     yes: '所有菜都会做，好菜补的体力多', no: '只会烤土豆、烤鱼、莓果酱' },
   // 手艺 id 还是 'wood'（老存档里选过木工的照样算），名字改成锻造师
-  wood:   { icon: 'craft_smith',  verb: '做', show: ['sword_copper', 'sword_iron', 'kit2', 'f_table'],
+  wood:   { icon: 'craft_smith',  verb: '做', show: ['sword_copper', 'sword_iron', 'kit2', 'f_table'], basic: [],
     yes: '能打木剑铜剑铁剑金剑，做野外工具包、好工具、家具', no: '锻造台用不了，剑和工具可以找人买' },
-  tailor: { icon: 'craft_tailor', verb: '做', show: ['shirt_4', 'pants_3', 'hat_straw', 'f_rug'],
+  tailor: { icon: 'craft_tailor', verb: '做', show: ['shirt_4', 'pants_3', 'hat_straw', 'f_rug'], basic: [],
     yes: '能做布和线、新衣服、帽子、地毯窗帘', no: '裁缝台用不了，要的东西可以找人买' },
-  mine:   { icon: 'craft_mine',   verb: '挖', show: ['ore_copper', 'ore_iron', 'ore_gold', 'stone'],
+  mine:   { icon: 'craft_mine',   verb: '挖', show: ['ore_iron', 'ore_gold'], basic: ['ore_copper', 'stone'],
     yes: '挖得动铁矿和金矿，每块矿、每块石头更容易多出一个', no: '只挖得动铜矿和石头' },
-  hunt:   { icon: 'craft_hunt',   verb: '打', show: ['gel', 'spore', 'fluff', 'sword_gold'],
+  hunt:   { icon: 'craft_hunt',   verb: '打', show: ['sword_gold', 'gel', 'spore', 'ore_copper'], basic: ['sword_wood', 'gel'],
     yes: '剑的力气全使出来，怪掉得更多，还会掉矿石', no: '拿什么剑一刀都只打 2 点，掉得少' },
 };
 for (const k of Object.keys(CRAFT_INFO)) { CRAFT_INFO[k].line = CRAFT_INFO[k].yes; CRAFT_INFO[k].free = '没精通' + CRAFT_INFO[k].no; }
