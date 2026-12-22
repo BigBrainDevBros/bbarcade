@@ -499,6 +499,7 @@ export function decorateMap(map, deco) {
   if (deco.xmas) for (const t of TREE_SPOTS[map.id] || []) {
     const x = t.tx * 16, y = t.ty * 16, f = deco.frames[t.frame];
     add.push({ frame: t.frame, x, y, kind: 'xmas_tree', foot: f.foot });
+    map.spots.push({ kind: 'xmas_tree', x, y: y - 2, r: 18, tall: f.ay });   /* 走近了能拆礼物（world/xmas.js） */
     glows.push({ x, y: y - f.ay * 0.45, r: f.ay * 1.1, k: 1 });
   }
   map.props.push(...add);

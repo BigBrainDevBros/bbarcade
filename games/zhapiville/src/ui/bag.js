@@ -1,6 +1,6 @@
 /* 背包：左边按类别分组的格子，右边选中那样东西的卡片（大图标、名字、一句说明、收购价；食物能吃，种子能拿在手里）。
    完整版：衣服能“穿上”（动作 wear）；家具写怎么摆（在自己家里能直接拿在手里）；工具包、好工具写用处。 */
-import { h, openPanel, itemIcon, uiIcon, button, coins, itemName, durationText, emptyState, tooltip, SEASON_ZH, sfx } from './core.js';
+import { h, openPanel, itemIcon, uiIcon, badge, button, coins, itemName, durationText, emptyState, tooltip, SEASON_ZH, sfx } from './core.js';
 import { cssV2, itemUse, lockTag } from './info.js';
 
 const GROUPS = [
@@ -29,7 +29,7 @@ export default function register(ui, game) {
       return c ? c.seasons.map((s) => SEASON_ZH[s]).join('、') + '天能种，浇着水 ' + durationText(c.growMs) + '熟，一次收 ' + c.yield + ' 个' + (c.regrow ? '，收完还会再长' : '') + '。' : '';
     }
     if (it.cat === 'crop') { const c = C.CROPS[id]; return '自己种的' + (c && c.regrow ? '，一棵能收好几茬' : '') + '。可以卖，也能做菜。'; }
-    if (it.cat === 'fish') { const f = C.FISH[id]; const where = f ? f.spots.map((s) => (C.SPOTS[s] || {}).name || s).join('、') : ''; return (f ? ((C.RARITY[f.rarity] || {}).name || '') + '的鱼，' + where + '里钓的。' : '') + (game.state.best && game.state.best[id] ? '最大的一条 ' + game.state.best[id] + ' 厘米。' : ''); }
+    if (it.cat === 'fish') { const k = C.FISH_KIND[id] || { base: id, grade: 0 }, f = C.FISH[k.base], top = (game.state.best || {})[k.base]; const where = f ? f.spots.map((s) => (C.SPOTS[s] || {}).name || s).join('、') : ''; return (f ? ((C.RARITY[f.rarity] || {}).name || '') + '的鱼，' + where + '里钓的。' : '') + (k.grade === 2 ? '太大了舍不得吃，挂在家里墙上给大家看！' : k.grade === 1 ? '个头大，比普通的值钱。' : '') + (top ? '钓过最长的 ' + top + ' 厘米。' : ''); }
     if (it.cat === 'forage') return FORAGE_DESC[id] || itemUse(id, C) || '野外采的。';
     if (['gear', 'material', 'cloth', 'furniture'].includes(it.cat)) return itemUse(id, C);
     if (it.cat === 'food') return '吃了补 ' + it.stamina + ' 点体力。';
@@ -71,6 +71,7 @@ export default function register(ui, game) {
     const card = h('div', { class: 'tn-bag-side tn-card' },
       h('div', { class: 'tn-inset' }, itemIcon(id)),
       h('div', { class: 'tn-name' }, itemName(id)),
+      it.xmas ? badge('圣诞 ' + it.xmas) : null,
       h('div', { class: 'tn-bag-desc' }, describe(id)),
       // 自己种 / 钓 / 做要精通哪门（种子的按钮上已经写了，这里不重复）
       it.cat === 'seed' ? null : lockTag(game, id, true),
@@ -95,11 +96,11 @@ export default function register(ui, game) {
         const r = await game.act({ type: 'wear', item: id });
         if (r.ok) ui.toast('穿上了' + itemName(id) + '！以后在家里的衣柜随时换', 'good');
       } }));
-    } else if (it.cat === 'furniture') {
+    } else if (C.FURNITURE[id]) {   // 家具，和能挂墙上的巨型鱼
       const w = game.world || {}, atHome = w.scene === 'home' && w.view && w.view.home && w.view.home.mine;
       const holding = game.tool === id;
-      if (atHome) card.appendChild(button({ label: holding ? '已经拿在手里' : '拿着去摆', disabled: holding, onClick: () => { game.setTool(id); ui.close(); ui.toast('对着地板按 E 摆上' + itemName(id), 'info'); } }));
-      else card.appendChild(h('p', { class: 'tn-v-baghint' }, uiIcon('home'), '回家才能摆'));
+      if (atHome) card.appendChild(button({ label: holding ? '已经拿在手里' : '拿着去摆', disabled: holding, onClick: () => { game.setTool(id); ui.close(); ui.toast('对着' + (C.FURNITURE[id].wall ? '后墙按 E 挂上' : '地板按 E 摆上') + itemName(id), 'info'); } }));
+      else card.appendChild(h('p', { class: 'tn-v-baghint' }, uiIcon('home'), C.FURNITURE[id].wall ? '回家才能挂' : '回家才能摆'));
     }
     return card;
   }

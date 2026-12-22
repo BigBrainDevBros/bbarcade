@@ -102,7 +102,7 @@ export default function register(ui, game) {
       const got = have(req);
       const enough = got >= req.n;
       const name = req.tag ? (req.tag === 'fish' ? '鱼' : ((C.TAGS[req.tag] || {}).name || '任意')) : itemName(req.id);
-      const ico = req.tag ? uiIcon(req.tag === 'fish' ? 'fish' : 'help') : itemIcon(req.id);
+      const ico = req.tag ? (req.tag === 'fish' ? uiIcon('fish') : C.ITEMS[req.tag] ? itemIcon(req.tag) : uiIcon('help')) : itemIcon(req.id);
       const chip = h('span', { class: ['tn-b-in', enough ? 'ok' : 'no'] }, ico, h('span', { class: 'tn-b-inn' }, name),
         h('b', { class: 'tn-num' }, Math.min(got, 999) + '/' + req.n), enough ? uiIcon('check') : null);
       tooltip(chip, (req.tag ? (C.TAGS[req.tag] || {}).name || '任意' : itemName(req.id)) + ' · 要 ' + req.n + ' 个，有 ' + got + ' 个');

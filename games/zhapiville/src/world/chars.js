@@ -13,22 +13,24 @@ import { THREE } from '../engine/gfx.js';
 const hex = (s) => { const n = parseInt(s.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const clampIdx = (v, n) => { v = v | 0; return n > 0 ? ((v % n) + n) % n : 0; };
 
-export function createCharFactory(atlas) {
+/* extra：另外画的帽子（圣诞帽），一顶一张图，json 里的 hat 写着是几号；颜色和底图用同一套标记色 */
+export function createCharFactory(atlas, extra = []) {
   const cache = new Map();
   const meta = atlas && !atlas.missing ? atlas : null;
   const raw = meta && meta.image ? meta.raw || {} : {};
-  const hatOf = (look) => { const h = look && look.hat; return Number.isInteger(h) && h >= 0 && h < (raw.hats || 0) ? h : -1; };
+  const own = new Map(extra.filter((a) => a && !a.missing && a.image && Number.isInteger((a.raw || {}).hat)).map((a) => [a.raw.hat, a]));
+  const hatOf = (look) => { const h = look && look.hat; return Number.isInteger(h) && h >= 0 && (h < (raw.hats || 0) || own.has(h)) ? h : -1; };
   function lookKey(look) { look = look || {}; return [look.skin | 0, look.hair | 0, look.hairStyle | 0, look.shirt | 0, look.pants | 0, hatOf(look)].join('.'); }
 
   function build(look) {
     const key = lookKey(look);
     if (cache.has(key)) return cache.get(key);
     if (!meta) { cache.set(key, null); return null; }
-    const W = meta.image.width, H = meta.image.height;
+    const src = own.get(hatOf(look)) || meta, W = src.image.width, H = src.image.height;
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const g = cv.getContext('2d', { willReadFrequently: true });
     g.imageSmoothingEnabled = false;
-    g.drawImage(meta.image, 0, 0);
+    g.drawImage(src.image, 0, 0);
     /* 换色 */
     if (raw.swap && raw.palettes) {
       const map = new Map();
@@ -47,7 +49,7 @@ export function createCharFactory(atlas) {
     const hk = hatOf(look);
     const prefix = 'h' + clampIdx(look && look.hairStyle, raw.styles || 1) + 't' + (hk < 0 ? 'n' : hk) + '/';
     const mine = { name: 'chars#' + key, texture: t, image: cv, frames: {}, anims: meta.anims };
-    for (const name in meta.frames) if (name.startsWith(prefix)) mine.frames[name.slice(prefix.length)] = Object.assign({}, meta.frames[name], { atlas: mine });
+    for (const name in src.frames) if (name.startsWith(prefix)) mine.frames[name.slice(prefix.length)] = Object.assign({}, src.frames[name], { atlas: mine });
     cache.set(key, mine);
     return mine;
   }

@@ -43,6 +43,8 @@ export default function register(ui, game) {
     return !!(w && w[row.key] && !w[row.key].includes(v));
   };
   // 帽子 / 衣服的中文名（从 CLOTHES 里找）
+  const hatId = (idx) => { const C = game.content.CLOTHES || {}; return Object.keys(C).find((id) => C[id].slot === 'hat' && C[id].idx === idx); };
+  const lockTip = (row, i) => (row.key === 'hat' && hatId(i) === 'hat_santa' ? '圣诞礼物里开出来的，也能去交易行找人买' : LOCK_TIP[row.key]);
   const clothName = (slot, idx) => { const C = game.content.CLOTHES || {}; const k = Object.keys(C).find((id) => C[id].slot === slot && C[id].idx === idx); return k ? C[k].name : null; };
 
   ui.registerPanel('look', (params = {}) => {
@@ -134,7 +136,7 @@ export default function register(ui, game) {
         if (sp) {
           g.save();
           if (dir === 'left') { g.translate(32, 0); g.scale(-1, 1); }
-          g.drawImage(sp.canvas, sp.x, sp.y, sp.w, sp.h, Math.round((32 - sp.w) / 2), 5, sp.w, sp.h); // 帧的脚在 y=30，放到画布 y=35
+          g.drawImage(sp.canvas, sp.x, sp.y, sp.w, sp.h, Math.round((32 - sp.w) / 2), 37 - sp.h, sp.w, sp.h); // 帧的脚在倒数第二行，放到画布 y=35
           g.restore();
         } else {
           g.fillStyle = '#F1DDB9'; g.fillRect(10, 8, 12, 26);
@@ -156,9 +158,9 @@ export default function register(ui, game) {
         const label = row.hat ? (i < 0 ? '不戴帽子' : clothName('hat', i) || '帽子 ' + (i + 1)) : row.label + ' ' + (i + 1);
         const b = h('button', { type: 'button', class: ['tn-b-sw', on && 'on', !row.pal && 'style', lock && 'tn-v-swlock'], role: 'radio', 'aria-checked': on ? 'true' : 'false', 'aria-label': label + (lock ? '（没解锁）' : ''), dataset: { key: row.key + ':' + i } },
           chip(row, i, on, lock), lock ? h('span', { class: 'tn-v-swlockico' }, uiIcon('lock')) : null);
-        if (lock) tooltip(b, (row.key === 'hat' ? '' : (clothName(row.key, i) || '') + ' · ') + LOCK_TIP[row.key]);
+        if (lock) tooltip(b, (row.key === 'hat' ? '' : (clothName(row.key, i) || '') + ' · ') + lockTip(row, i));
         else if (row.hat || row.key === 'shirt' || row.key === 'pants') { const nm = row.hat ? label : clothName(row.key, i); if (nm) tooltip(b, nm); }
-        b.addEventListener('click', () => { if (lock) { sfx('bad'); ui.toast(LOCK_TIP[row.key], 'info'); return; } if (!on) set(i); });
+        b.addEventListener('click', () => { if (lock) { sfx('bad'); ui.toast(lockTip(row, i), 'info'); return; } if (!on) set(i); });
         strip.appendChild(b);
       }
       return h('div', { class: ['tn-b-lrow', row.hat && 'tn-v-hatrow'] },
@@ -180,7 +182,9 @@ export default function register(ui, game) {
           g.save(); g.beginPath(); g.rect(2, 2, W - 4, H - 4); g.clip();
           if (lock) g.globalAlpha = 0.4;
           // 头在帧的 x 3..20、y 0..17：发型取中间 18×13；帽子往下挪一点，露出整顶帽子
-          if (row.hat) g.drawImage(sp.canvas, sp.x + 4, sp.y + 0, 16, 14, 0, 3, 16, 14);
+          const own = row.hat && sp.h > 32 && game.world.art.has('item_' + hatId(i)) ? game.world.art.frame('item_' + hatId(i)) : null;
+          if (own) g.drawImage(own.atlas.image, own.x, own.y, 16, 16, 0, 0, 16, 16); // 比头还高的帽子（圣诞帽）放不下一整个脑袋：画它的图标
+          else if (row.hat) g.drawImage(sp.canvas, sp.x + 4, sp.y + 0, 16, 14, 0, 3, 16, 14);
           else g.drawImage(sp.canvas, sp.x + 3, sp.y + 0, 18, 13, 0, 2, 18, 13);
           g.restore();
           // 不戴帽子：右上角一道红色斜杠

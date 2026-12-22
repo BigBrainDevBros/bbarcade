@@ -71,3 +71,23 @@ def emote_crown():
         for i,c in enumerate(r):
             if c!='.': o.set(2+i,2+j,{'h':YH,'Y':Y,'d':YD,'R':R}[c])
     return o
+
+def flake(k):
+    """帽子上飘下来的、屋里下的雪：一个点、两个点、小十字"""
+    o=Px(k+1,k+1)
+    if k<2: o.rect(0,0,k+1,k+1,'#FFFFFF')
+    else:
+        o.rect(1,0,1,3,'#FFFFFF'); o.rect(0,1,3,1,'#FFFFFF')
+    if k==1: o.set(1,1,'#D5E4F4')
+    return o
+def pointer(d):
+    """屏幕边上指路的小箭头，d = 朝向 / 45 度（0 朝右，顺时针）"""
+    import math
+    o=Px(15,15); a=d*math.pi/4; c,s=math.cos(a),math.sin(a)
+    def f(x,y):
+        u=(x-7.5)*c+(y-7.5)*s; v=-(x-7.5)*s+(y-7.5)*c
+        if not (-3.4<=u<=4.6): return None
+        w=(4.6-u)*0.68+0.15
+        if abs(v)>w: return None
+        return '#FFE28A' if v<-w*0.25 and d not in (4,) or (d==4 and v>w*.25) else '#F0A04B'
+    o.fill(f); return o.outline()

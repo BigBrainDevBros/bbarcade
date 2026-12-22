@@ -50,7 +50,8 @@ export function lockOf(game, id) {
   if (C.CROPS[id]) return C.MASTERY.freeCrops.includes(id) || m('farm') ? null : 'farm';
   if (C.RECIPES[id]) return C.MASTERY.freeRecipes.includes(id) || m('cook') ? null : 'cook';
   if (C.CRAFTS[id]) return m(C.CRAFTS[id].by) ? null : C.CRAFTS[id].by;
-  if (C.FISH[id] && it.cat === 'fish') return C.MASTERY.freeFish.includes(C.FISH[id].rarity) || m('fish') ? null : 'fish';
+  const kind = C.FISH_KIND[id];   // 大的、巨型的和普通的是同一种鱼
+  if (kind && it.cat === 'fish') return C.MASTERY.freeFish.includes(C.FISH[kind.base].rarity) || m('fish') ? null : 'fish';
   // 铁矿、金矿：没精通采矿挖不动（铜矿谁都能挖；打怪也会掉，所以只在“自己挖”上锁）
   for (const tb of [C.NODES, C.NODES2]) for (const d of Object.values(tb || {})) if (d.item === id && d.need) return m(d.need) ? null : d.need;
   return null;
@@ -101,6 +102,9 @@ export function itemUse(id, C) {
     cloth: '做衣服、帽子、地毯的材料。',
     thread: '做衣服、帽子的材料。',
     f_trophy: '节日比赛拿了第一的奖杯，摆在家里。',
+    hat_santa: '戴上它，走到哪儿雪花飘到哪儿。戴过就归你，不能再卖；没戴过的能拿去交易行。',
+    f_snowglobe: '摆在家里，整间屋子都下雪。也能拿去交易行，和别人换铜板。',
+    f_train: '摆在家里，小火车一圈圈地跑。也能拿去交易行，和别人换铜板。',
     ore_copper: '锻造铜剑铁剑的料。野外带橙色矿纹的石头里挖，打史莱姆有时也掉。',
     ore_iron: '锻造铁剑金剑的料。精通采矿才挖得动，打蘑菇怪、紫史莱姆有时也掉。',
     ore_gold: '锻造金剑的料。二级野外的金矿，精通采矿才挖得动。',

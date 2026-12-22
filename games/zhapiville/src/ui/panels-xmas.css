@@ -1,0 +1,53 @@
+/* 拆圣诞礼物（tn-x-*）和量鱼的尺子（tn-c-*）。尺寸规矩和 ui.css 一样：美术像素 × --u。 */
+
+/* ================================================================ 拆礼物 */
+.tn-inset.tn-x-scene { display: block; width: max-content; max-width: 100%; margin: 0 auto; border-width: calc(3 * var(--u)); overflow: hidden; }
+.tn-x-in { position: relative; width: calc(240 * var(--u)); height: calc(128 * var(--u)); overflow: hidden; }
+.tn-x-cv { display: block; width: calc(240 * var(--u)); height: calc(128 * var(--u)); image-rendering: pixelated; background: #1E2A4A; }
+#ui .tn-x-hit { position: absolute; top: calc(68 * var(--u)); width: calc(46 * var(--u)); height: calc(52 * var(--u)); padding: 0; border: 0; background: none; cursor: pointer; }
+#ui .tn-x-hit:focus-visible { outline-offset: calc(-1 * var(--u)); }
+.tn-x-foot { display: flex; align-items: center; justify-content: center; gap: calc(6 * var(--u)); min-height: calc(40 * var(--u)); padding: calc(4 * var(--u)) calc(2 * var(--u)) 0; }
+.tn-x-foot.busy .tn-x-say { visibility: hidden; }
+.tn-x-three { display: flex; gap: calc(3 * var(--u)); }
+.tn-x-one { display: grid; justify-items: center; gap: calc(1 * var(--u)); font-size: 13px; white-space: nowrap; }
+.tn-x-one b { font-weight: 700; }
+.tn-x-one .tn-inset { width: calc(26 * var(--u)); height: calc(26 * var(--u)); }
+.tn-x-say { display: grid; gap: calc(1 * var(--u)); min-width: 0; font-size: 14px; }
+.tn-x-say > b { font-size: 18px; font-weight: 800; color: var(--text); line-height: 1.2; }
+.tn-x-say > .tn-muted { font-size: 13px; }
+.tn-x-say > .tn-x-name { font-size: 22px; color: var(--orange2); }
+.tn-x-only { margin: 0; font-size: 16px; font-weight: 800; }
+.tn-x-acts { display: flex; gap: calc(2 * var(--u)); margin-left: auto; flex: none; }
+.tn-x-foot:has(.tn-x-acts) { justify-content: flex-start; padding-left: calc(4 * var(--u)); padding-right: calc(4 * var(--u)); }
+
+/* ================================================================ 钓上来：量一量 */
+.tn-b-fcard.tn-c-card { column-gap: calc(5 * var(--u)); width: calc(192 * var(--u)); }
+.tn-inset.tn-c-board { border-width: calc(2 * var(--u)); overflow: hidden; }
+.tn-c-cv { display: block; width: calc(94 * var(--u)); height: calc(var(--ch, 44) * var(--u)); image-rendering: pixelated; }
+.tn-c-size { display: flex; align-items: baseline; gap: calc(1 * var(--u)); font-size: 15px; font-weight: 800; color: var(--text); white-space: nowrap; }
+.tn-c-size b { font-size: 30px; line-height: 1; font-weight: 800; }
+.tn-c-row { display: flex; flex-wrap: wrap; align-items: center; gap: calc(1 * var(--u)) calc(3 * var(--u)); min-height: calc(11 * var(--u)); }
+.tn-c-price { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); }
+.tn-c-mul { font-size: 15px; font-weight: 800; color: var(--orange2); }
+.tn-c-flags { display: inline-flex; align-items: center; gap: calc(2 * var(--u)); }
+.tn-c-rec { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); color: var(--good); font-size: 14px; font-weight: 800; white-space: nowrap; }
+.tn-c-rec .tn-ico, .tn-c-tip .tn-ico { --s: calc(var(--px) - 1); }
+.tn-c-tip { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); font-size: 13px; color: var(--muted); font-weight: 700; white-space: nowrap; }
+/* 没量完之前先不说价钱、纪录：位置留着 */
+.tn-c-card:not(.tn-c-on) .tn-c-row, .tn-c-card:not(.tn-c-on) .tn-c-tip { visibility: hidden; }
+.tn-c-on .tn-c-row { animation: tn-pop 120ms steps(4) both; }
+.tn-c-on.tn-c-g1 .tn-c-size b { color: #3B6EA5; }
+.tn-c-on.tn-c-g2 .tn-c-size b { color: var(--orange2); animation: tn-c-big 420ms steps(3) 3; }
+.tn-c-on.tn-c-g2 .tn-b-ftitle { color: var(--orange2); }
+.tn-c-shake { animation: tn-b-jolt 160ms steps(2) 3 !important; }
+@keyframes tn-c-big { 50% { transform: translateY(calc(-1 * var(--u))); } }
+
+@media (max-width: 719px) {
+  .tn-x-in { width: 100%; height: auto; aspect-ratio: 240 / 128; }
+  .tn-x-cv { width: 100%; height: 100%; }
+  .tn-x-foot { flex-wrap: wrap; }
+  .tn-b-fcard.tn-c-card { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tn-c-on .tn-c-row, .tn-c-on.tn-c-g2 .tn-c-size b, .tn-c-shake { animation: none !important; }
+}
