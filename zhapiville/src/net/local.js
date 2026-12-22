@@ -1,0 +1,321 @@
+/* local 后端：规则在浏览器里直接跑，进度存进给它的 storage（默认 localStorage；网站上是云存档）。
+   城里没有假人。别的人从 P 来：没联网 → town-solo.js（一个别人也没有）；
+   传了 opts.live（登录好的 Supabase 客户端）→ town-live.js（别的真人玩家）。 */
+import * as rules from '../rules/index.js';
+import { LIMITS } from '../data/content.js';
+import { emitter, makeStore, err, NET_MSG, PRICE_MAX, MAX_LISTINGS, PAGE_SIZE } from './util.js';
+import { createLocalV2 } from './local-v2.js';
+import { createSolo, MARKET_KEY } from './town-solo.js';
+import { createLive } from './town-live.js';
+
+export const SAVE_KEY = 'town.save.v1';
+export const SALES_KEY = 'town.sales.v1';
+export { MARKET_KEY };
+
+/**
+ * opts:
+ *   storage   localStorage 的替身（测试用）；null = 只放内存
+ *   clock     () => 毫秒时间（测试用），默认 Date.now
+ *   auth      BB.auth（可选），有的话 backend.account 就转给它
+ *   tickMs    多久检查一次挂单有没有被买走、有没有人来帮忙，默认 60 秒；0 = 不自动检查
+ *   live      { client, uid, invite, base }：登录好的 Supabase 客户端。有它，城里就是别的真人玩家
+ *   town      直接给一个“别的人从哪儿来”（测试用），形状见 town-solo.js
+ */
+export function createLocal(opts = {}) {
+  const clock = opts.clock || (() => Date.now());
+  const store = makeStore(opts.storage);
+  const bus = emitter();
+  const auth = opts.auth || null;
+  const P = opts.town || (opts.live && opts.live.client && opts.live.uid ? createLive({ ...opts.live, clock }) : createSolo({ store }));
+
+  // ---- 读档：坏档 / 旧版本就新开一个，旧的那份留在另一个键里，以后要救还救得回来
+  let state = rules.normalize(store.get(SAVE_KEY));
+  if (!state) {
+    const old = store.get(SAVE_KEY);
+    if (old) store.set(SAVE_KEY + '.broken', old);
+    const uid = P.uid || 'u_' + Math.floor(clock()).toString(36) + Math.floor(Math.random() * 1e9).toString(36);
+    state = rules.newState({ uid, name: '新来的', town: 'T1', slot: 0, now: clock() });
+    store.set(SAVE_KEY, state);
+  }
+  /* 联网时，别人认的是账号：存档里的 uid 跟着账号走（以前没联网时建的档是随机 uid） */
+  if (P.uid && state.uid !== P.uid) { state = { ...state, uid: P.uid }; store.set(SAVE_KEY, state); }
+
+  // 交易行：卖出去还没进口袋的货款（背包钱满了会留在这儿）
+  let sales = store.get(SALES_KEY);
+  if (!sales || typeof sales !== 'object' || !Array.isArray(sales.pending)) sales = { pending: [] };
+  {
+    /* 以前的本地账本（那时候有假邻居来买）：没领的货款带过来；联网以后单子都挂在全城的交易行上，本机挂着的退回背包 */
+    const old = store.get(MARKET_KEY);
+    if (old && typeof old === 'object' && Array.isArray(old.pending) && old.pending.length) { sales.pending = sales.pending.concat(old.pending.filter((p) => p && p.coins > 0)); store.set(SALES_KEY, sales); }
+    // （联网时只要本机还有挂着的单就再退一次：上次背包满了没退完的、没联网时新挂的，都不能卡在本机）
+    if (old && typeof old === 'object' && (old.pending || old.bought || old.day !== undefined || (P.kind === 'live' && Array.isArray(old.mine)))) {
+      let mine = Array.isArray(old.mine) ? old.mine.filter((l) => l && l.qty > 0) : [];
+      if (P.kind === 'live' && mine.length) {
+        const kept = [];
+        for (const l of mine) { const r = rules.marketCredit(state, l.item, l.qty); if (r.ok) state = r.state; else kept.push(l); }
+        mine = kept;
+        store.set(SAVE_KEY, state);
+      }
+      if (mine.length || P.kind !== 'live') store.set(MARKET_KEY, { mine: mine.map((l) => ({ id: l.id, item: l.item, qty: l.qty, price: l.price, at: l.at })), seq: old.seq || 0 });
+      else store.del(MARKET_KEY);
+      if (P.reload) P.reload();
+    }
+  }
+
+  const saveAll = () => { store.set(SAVE_KEY, state); store.set(SALES_KEY, sales); };
+  const setState = (s, events) => {
+    state = s;
+    saveAll();
+    try { P.publish(state, clock()); } catch (e) { /* 交不上去不耽误玩 */ }
+    bus.emit('state', state);
+    if (events && events.length) bus.emit('events', events);
+  };
+
+  // ---- 完整版的那些（野外被抢、摊位、工程、比赛、家、帮浇水、好友、留言）
+  const v2 = createLocalV2({ store, clock, P, getState: () => state, setState, emit: (evt, d) => bus.emit(evt, d) });
+
+  // ---- 动作排队：一个跑完再跑下一个（本地虽然是同步的，也照联网的样子排，行为一致）
+  let chain = Promise.resolve();
+  function act(action) {
+    const p = chain.then(async () => {
+      const now = clock();
+      const before = state;
+      let res = rules.apply(state, action, now);
+      if (!res.ok) { bus.emit('error', res.error); return { ok: false, error: res.error }; }
+      // 二三级野外全城共用、先到先得：规则说能采以后，再去全城的账上占这个节点
+      const taken = await v2.claimNode(action, now);
+      if (taken) { bus.emit('error', taken); return { ok: false, error: taken }; }
+      // 等回话的当口状态可能被别处改过（货款到账、收下别人帮的水）：按最新的再算一遍，别拿旧的盖掉
+      if (state !== before) {
+        res = rules.apply(state, action, now);
+        if (!res.ok) { bus.emit('error', res.error); return { ok: false, error: res.error }; }
+      }
+      setState(res.state, res.events);
+      return { ok: true, events: res.events };
+    });
+    chain = p.catch(() => {});
+    return p;
+  }
+
+  // ---- 交易行：单子挂在 P 那边（联网时是全城真人共用的一张表），这里只管自己的背包和钱
+  const off = () => err('offline', NET_MSG.offline);
+
+  /** 领货款：别人买走的部分记进待领；加铜板并发提示事件 */
+  let settling = null;
+  function settleMine(claim = true) {
+    if (settling) return settling;
+    settling = (async () => {
+      let got = [];
+      try { got = (await P.takeSales()) || []; } catch (e) { got = []; }
+      const ack = [];
+      if (!Array.isArray(sales.done)) sales.done = [];
+      for (const s of got) {
+        if (!s) continue;
+        // 带 id 的（联网）：记过账的不再记第二遍，只等着从库里删掉
+        if (s.id != null) { ack.push(s.id); if (sales.done.includes(s.id)) continue; sales.done.push(s.id); }
+        if (!(s.n > 0)) continue;
+        // 手续费：卖家付 5%（至少 1）；成交那一刻租着摊位就免
+        const gross = Math.max(0, Math.floor(Number(s.gross) || 0));
+        const fee = rules.marketFee(gross, v2 && v2.stallActive(s.at));
+        sales.pending.push({ item: s.item, n: s.n, coins: gross - fee, fee, buyer: s.buyer, at: s.at });
+      }
+      if (sales.done.length > 400) sales.done = sales.done.slice(-400);
+      if (got.length) saveAll();
+      // 账记下了，再把库里那几笔删掉；删成了就不用再记着这些 id（删没删成，下次都不会重复到账）
+      if (ack.length && P.ackSales) {
+        try { await P.ackSales(ack); sales.done = sales.done.filter((id) => !ack.includes(id)); store.set(SALES_KEY, sales); } catch (e) { /* 下次再删 */ }
+      }
+      if (claim && sales.pending.length) {
+        let s = state;
+        const events = [];
+        const left = [];
+        for (const p of sales.pending) {
+          if (!(p.coins > 0)) { events.push({ type: 'market_sold', item: p.item, n: p.n, coins: 0, fee: p.fee || 0, buyer: p.buyer, at: p.at }); continue; }
+          const r = rules.addCoins(s, p.coins);
+          if (!r.ok) { left.push(p); continue; }
+          s = r.state;
+          events.push({ type: 'market_sold', item: p.item, n: p.n, coins: p.coins, fee: p.fee || 0, buyer: p.buyer, at: p.at });
+          events.push({ type: 'coins', n: p.coins });
+        }
+        sales.pending = left;
+        if (events.length) setState(s, events);
+      }
+    })().then(() => { settling = null; }, () => { settling = null; });
+    return settling;
+  }
+
+  const rowOf = (l) => ({ id: l.id, item: l.item, qty: l.qty, price: l.price, sellerName: l.seller === state.uid ? state.name : l.sellerName, seller: l.seller, mine: l.seller === state.uid });
+  async function allRows() { return ((await P.listings()) || []).filter((l) => l && l.qty > 0).map(rowOf); }
+  const sameId = (a, b) => String(a) === String(b);
+
+  const marketApi = {
+    async search({ item, seller, sort, page } = {}) {
+      await settleMine();
+      let rows = await allRows();
+      if (item) rows = rows.filter(r => r.item === item);
+      if (seller) rows = rows.filter(r => r.seller === seller);
+      const tie = (a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true });
+      if (sort === '-price') rows.sort((a, b) => b.price - a.price || tie(a, b));
+      else rows.sort((a, b) => a.price - b.price || tie(a, b));
+      const pg = Number.isInteger(page) && page >= 0 ? page : 0;
+      const slice = rows.slice(pg * PAGE_SIZE, pg * PAGE_SIZE + PAGE_SIZE);
+      return { rows: slice, more: rows.length > (pg + 1) * PAGE_SIZE };
+    },
+    async list(item, qty, price) {
+      const now = clock();
+      await settleMine();
+      if (!Number.isSafeInteger(price) || price < 1 || price > PRICE_MAX) return err('bad_price', NET_MSG.bad_price);
+      let rows;
+      try { rows = await allRows(); } catch (e) { return off(); }
+      if (rows.filter(r => r.mine).length >= MAX_LISTINGS) return err('too_many_listings', NET_MSG.too_many_listings);
+      const pre = rules.marketDebit(state, item, qty);
+      if (!pre.ok) return pre;
+      let res;
+      try { res = await P.list({ item, qty, price, at: now, sellerName: state.name }); } catch (e) { return off(); }
+      if (!res || !res.ok) return res && res.code === 'too_many_listings' ? err('too_many_listings', NET_MSG.too_many_listings) : off();
+      const r = rules.marketDebit(state, item, qty);
+      if (!r.ok) { try { await P.cancel(res.id); } catch (e) { /* 货还在背包里，单子下次能撤 */ } return r; }
+      setState(r.state, r.events.concat([{ type: 'market_listed', item, n: qty, price }]));
+      return { ok: true };
+    },
+    async buy(id, qty) {
+      await settleMine();
+      if (!Number.isSafeInteger(qty) || qty < 1 || qty > LIMITS.stack) return err('bad_qty', rules.MSG.bad_qty);
+      let rows;
+      try { rows = await allRows(); } catch (e) { return off(); }
+      const row = rows.find(r => sameId(r.id, id));
+      if (!row) return err('no_listing', NET_MSG.no_listing);
+      if (row.mine) return err('own_listing', NET_MSG.own_listing);
+      if (row.qty < qty) return err('sold_out', NET_MSG.sold_out);
+      // 先看付不付得起、背包放不放得下，再去全城的账上真的买
+      const pay0 = rules.payCoins(state, row.price * qty);
+      if (!pay0.ok) return pay0;
+      const got0 = rules.marketCredit(pay0.state, row.item, qty);
+      if (!got0.ok) return got0;
+      let res;
+      try { res = await P.buy(row.id, qty); } catch (e) { return off(); }
+      if (!res || !res.ok) return err((res && res.code) || 'no_listing', NET_MSG[(res && res.code) || 'no_listing'] || NET_MSG.no_listing);
+      const price = Number.isSafeInteger(res.price) ? res.price : row.price;
+      const paid = rules.payCoins(state, price * qty);
+      if (!paid.ok) return paid;
+      const got = rules.marketCredit(paid.state, row.item, qty);
+      if (!got.ok) return got;
+      setState(got.state, paid.events.concat(got.events, [{ type: 'market_bought', item: row.item, n: qty, coins: price * qty }]));
+      return { ok: true };
+    },
+    async cancel(id) {
+      await settleMine();
+      let rows;
+      try { rows = await allRows(); } catch (e) { return off(); }
+      const l = rows.find(r => r.mine && sameId(r.id, id));
+      if (!l) return err('no_listing', NET_MSG.no_listing);
+      const pre = rules.marketCredit(state, l.item, l.qty);
+      if (!pre.ok) return pre;
+      let res;
+      try { res = await P.cancel(l.id); } catch (e) { return off(); }
+      if (!res || !res.ok) return err('no_listing', NET_MSG.no_listing);
+      // 撤的那一刻可能刚被人买走一部分：退回来的是真正剩下的
+      const qty = Number.isSafeInteger(res.qty) && res.qty > 0 ? Math.min(res.qty, l.qty) : l.qty;
+      const back = rules.marketCredit(state, l.item, qty);
+      if (!back.ok) return back;
+      setState(back.state, back.events.concat([{ type: 'market_cancelled', item: l.item, n: qty }]));
+      return { ok: true };
+    },
+    async mine() {
+      await settleMine();
+      return (await allRows()).filter(r => r.mine);
+    },
+  };
+
+  // ---- 城里的人：自己 + 这座城里别的真人玩家
+  const town = {
+    async members(townId) {
+      if (townId && townId !== state.town) return v2.town2.members(townId);
+      const me = { uid: state.uid, name: state.name, slot: state.slot, look: state.look, online: true, plot: state.plot, me: true };
+      const others = (await v2.town2.members(state.town)).filter((m) => m.slot !== state.slot);
+      return [me].concat(others);
+    },
+    list: () => v2.town2.list(),
+    project: () => v2.town2.project(),
+    donate: (item, n) => v2.town2.donate(item, n),
+  };
+
+  // ---- 在场同步：联网时看得到同一个地方的别的玩家；没联网时一个人也没有
+  const presence = P.presence;
+
+  // ---- 账号：有 BB.auth 就转给它，没有就只有游客
+  const account = {
+    get status() { return auth && auth.status === 'in' ? 'in' : 'guest'; },
+    get name() { return auth && auth.status === 'in' ? auth.name : state.name; },
+    signIn: (n, p) => (auth && auth.signIn ? auth.signIn(n, p) : Promise.resolve(err('no_auth', NET_MSG.no_auth))),
+    signUp: (n, p) => (auth && auth.signUp ? auth.signUp(n, p) : Promise.resolve(err('no_auth', NET_MSG.no_auth))),
+    signOut: () => (auth && auth.signOut ? auth.signOut() : Promise.resolve()),
+  };
+
+  // 开局先结算一次：离线时被买走的单现在到账，界面会收到 'events' 里的 market_sold 提示
+  // （放到下一拍，让调用方先挂好监听）
+  let timer = null;
+  const tickMs = opts.tickMs === undefined ? 60000 : opts.tickMs;
+  const backend = {
+    mode: 'local',
+    now: () => clock(),
+    get state() { return state; },
+    on: bus.on,
+    act,
+    town,
+    market: marketApi,
+    presence,
+    account,
+    wild: v2.wild,
+    stalls: v2.stalls,
+    home: v2.home,
+    help: v2.help,
+    rank: v2.rank,
+    friends: v2.friends,
+    notes: v2.notes,
+    invite: v2.invite,
+    /** 城里别的人是不是真人玩家（联网了）：'live' | 'solo' */
+    people: P.kind,
+    persistent: store.persistent,
+    /** 测试 / 调试用：立刻结算一次挂单 */
+    _settle: () => settleMine().then(() => v2.tick(clock())),
+    /** 清档重来（界面“重新开始”可以用） */
+    reset() {
+      store.del(SAVE_KEY); store.del(MARKET_KEY); store.del(SALES_KEY); store.del('town.social.v1');
+      sales = { pending: [] };
+      if (P.reset) P.reset();
+      v2.resetSoc();
+      const uid = P.uid || 'u_' + Math.floor(clock()).toString(36) + Math.floor(Math.random() * 1e9).toString(36);
+      setState(rules.newState({ uid, name: '新来的', town: state.town, slot: state.slot, now: clock() }), []);
+    },
+    destroy() { if (timer) clearInterval(timer); timer = null; try { P.destroy(); } catch (e) { /* 不管 */ } },
+  };
+
+  /* 进城：联网时去认领自己的门牌（哪座城、第几户）。认下来的和存档里的不一样，就按认下来的改。
+     createBackend 会等这一步（最多几秒）；没连上就先按存档里的进城，之后连上了发现门牌不一样再整页重来。 */
+  let joined = false, started = false, greet = null;
+  async function hello(late) {
+    let info = null;
+    try { info = await P.hello(state); } catch (e) { return false; }
+    joined = true;
+    if (info && typeof info.town === 'string' && Number.isInteger(info.slot) && (info.town !== state.town || info.slot !== state.slot)) {
+      const next = rules.normalize({ ...state, town: info.town, slot: info.slot });
+      if (next) { setState(next, []); if (late || started) bus.emit('mode', 'moved'); }
+    }
+    try { P.publish(state, clock(), true); } catch (e) { /* 不管 */ }
+    if (late || started) v2.welcome(info); else greet = info;   // 一开始的那次：等界面挂好监听再说（见下面）
+    return true;
+  }
+  backend.ready = hello(false);
+  /** createBackend 等够了、不等了：之后才认下门牌的话，按“晚到”处理（门牌变了就整页重来） */
+  backend.started = () => { started = true; };
+  const tickAll = () => { if (!joined) hello(true); settleMine().then(() => v2.tick(clock())); };
+  // （用 setTimeout 而不是微任务：createBackend 是 async 的，调用方 await 完才挂监听）
+  setTimeout(() => { backend.ready.then(() => { started = true; if (greet) { v2.welcome(greet); greet = null; } return settleMine(); }).then(() => v2.tick(clock())); }, 0);
+  if (tickMs > 0 && typeof setInterval === 'function') {
+    timer = setInterval(tickAll, tickMs);
+    // Node 里别让这个定时器拖住进程
+    if (timer && typeof timer.unref === 'function') timer.unref();
+  }
+  return backend;
+}

@@ -1,0 +1,92 @@
+/* 《扎啤小镇》在 bbarcade 上的进城口：必须登录才能玩。样子跟游戏里的面板一个规矩：
+   奶油纸面、深色像素描边、9 宫格的框（assets/ui），尺寸都是 N × --u，不用圆角、阴影、渐变。
+   --u、--px 和颜色来自游戏的 src/ui/ui.css。背景是用游戏自己的像素图拼的小镇一角（../bb/cz/gate.png）。 */
+.cz-gate { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; overflow: hidden; background: #7CC576;
+  font-family: var(--ui-font, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif); color: var(--text, #4A3020); font-weight: 700; touch-action: manipulation; }
+.cz-gate[hidden] { display: none; }
+.cz-gate.out { opacity: 0; transition: opacity 240ms steps(4); pointer-events: none; }
+.cz-bg { position: absolute; inset: 0; background: url(../bb/cz/gate.png) 50% 58% / cover no-repeat; image-rendering: pixelated; image-rendering: crisp-edges; }
+/* 路过的邻居：戴草帽的小人从左走到右（走在两块地上面的空地上，不踩菜） */
+.cz-walker { position: absolute; left: 0; bottom: 30%; width: calc(24 * var(--u)); height: calc(32 * var(--u)); image-rendering: pixelated;
+  background: url(../bb/cz/walker.png) 0 0 / calc(96 * var(--u)) calc(32 * var(--u)) no-repeat;
+  animation: cz-step 640ms steps(4) infinite, cz-cross 26s linear infinite; }
+@keyframes cz-step { to { background-position: calc(-96 * var(--u)) 0; } }
+@keyframes cz-cross { from { transform: translateX(-12vw); } to { transform: translateX(112vw); } }
+
+/* 作者署名：登录页最底下一行小字（奶油色、深色像素描边）；游戏里在账号面板最底下 */
+.cz-credit { position: absolute; left: 0; right: 0; bottom: calc(3 * var(--u) + env(safe-area-inset-bottom, 0px)); margin: 0; text-align: center; pointer-events: none;
+  font-size: 12px; font-weight: 800; line-height: 1; letter-spacing: .18em; text-indent: .18em; color: var(--cream, #FFF4DF);
+  text-shadow: 1px 0 0 #2B2228, -1px 0 0 #2B2228, 0 1px 0 #2B2228, 0 -1px 0 #2B2228, 1px 1px 0 #2B2228, -1px 1px 0 #2B2228, 1px -1px 0 #2B2228, -1px -1px 0 #2B2228; }
+.cz-by { margin: calc(2 * var(--u)) 0 0; text-align: center; font-size: 11px; font-weight: 700; line-height: 1.4; letter-spacing: .12em; color: var(--muted, #93714F); }
+
+.cz-card { position: relative; box-sizing: border-box; width: min(calc(100vw - 8 * var(--u)), calc(104 * var(--u))); min-width: min(calc(100vw - 16px), 264px);
+  display: grid; gap: calc(3 * var(--u)); justify-items: stretch; margin: 0;
+  border-style: solid; border-color: transparent; border-width: calc(6 * var(--u)); padding: calc(18 * var(--u)) calc(4 * var(--u)) calc(3 * var(--u));
+  border-image: url(assets/ui/panel.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated;
+  animation: cz-up 160ms steps(4) both; }
+@keyframes cz-up { from { transform: translateY(calc(4 * var(--u))); opacity: 0; } }
+/* 标志：红顶房子 + 扎啤小镇四个大字 + ZHAPIVILLE 木牌，比面板宽一点，木牌压在面板上沿。
+   --l 是标志一个像素画几格：跟着 --u 走；屏幕不够高时小一号。面板往下让半个标志的位置，两样合起来居中 */
+.cz-card.has-logo { --l: var(--u); padding-top: calc(6 * var(--u)); margin-top: calc(66 * var(--l)); }
+.cz-logo { position: absolute; left: 50%; bottom: calc(100% - 3 * var(--l) + 2 * var(--u)); width: calc(112 * var(--l)); height: calc(74 * var(--l)); margin-left: calc(-56 * var(--l));
+  background: url(../bb/cz/logo.png) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
+.cz-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; font-size: calc(9 * var(--u)); font-weight: 900; line-height: 1; letter-spacing: .12em; text-indent: .12em; text-align: center; color: var(--text, #4A3020); }
+/* 邀请信：从朋友发的链接点进来时，登录框上面多一条纸色小卡：一只像素信封（红心火漆，轻轻跳）+ 是谁请的。
+   名字是链接里带来的，页面只把它当文字显示；长名字自己折行，不把卡片撑宽。 */
+.cz-invite { display: flex; align-items: center; gap: calc(3 * var(--u)); box-sizing: border-box; min-width: 0;
+  border-style: solid; border-color: transparent; border-width: calc(3 * var(--u)) calc(4 * var(--u)); padding: calc(1 * var(--u)) 0;
+  border-image: url(assets/ui/card.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; }
+.cz-invite-art { flex: none; line-height: 0; animation: cz-hop 1400ms steps(2) infinite; }
+.cz-env { display: block; width: calc(16 * var(--u)); height: calc(12 * var(--u)); }
+.cz-invite-col { display: grid; gap: calc(1 * var(--u)); min-width: 0; }
+.cz-invite-t { margin: 0; font-size: 14px; font-weight: 800; line-height: 1.4; color: var(--text, #4A3020); overflow-wrap: anywhere; }
+.cz-invite-n { font-weight: 900; color: var(--orange2, #C46F2A); }
+.cz-invite-s { margin: 0; font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--muted, #93714F); }
+@keyframes cz-hop { 50% { transform: translateY(calc(-1 * var(--u))); } }
+.cz-field { position: relative; display: flex; align-items: center; }
+.cz-ico { display: inline-block; flex: none; width: calc(16 * var(--s, 2) * 1px); height: calc(16 * var(--s, 2) * 1px); image-rendering: pixelated;
+  background: url(assets/ui_icons.png) no-repeat; background-size: calc(var(--sw, 128) * var(--s, 2) * 1px) calc(var(--sh, 144) * var(--s, 2) * 1px);
+  background-position: calc(var(--fx, 0) * var(--s, 2) * -1px) calc(var(--fy, 0) * var(--s, 2) * -1px); visibility: hidden; }
+.cz-ico.on { visibility: visible; }
+.cz-field > .cz-ico { position: absolute; left: calc(3 * var(--u)); z-index: 1; opacity: .8; pointer-events: none; }
+.cz-input { box-sizing: border-box; width: 100%; min-width: 0; min-height: calc(16 * var(--u)); margin: 0;
+  border-style: solid; border-color: transparent; border-width: calc(3 * var(--u)); padding: 0 calc(1 * var(--u)) 0 calc(2 * var(--u) + 32px);
+  border-image: url(assets/ui/inset.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; background: none; border-radius: 0;
+  font: inherit; font-size: 16px; font-weight: 800; color: var(--text, #4A3020); outline: none; -webkit-user-select: text; user-select: text; -webkit-appearance: none; appearance: none; }
+.cz-input::placeholder { color: var(--muted, #93714F); opacity: .8; font-weight: 700; }
+.cz-input:focus { outline: calc(1 * var(--u)) solid var(--orange, #F0A04B); outline-offset: 0; }
+.cz-err { margin: 0; min-height: 1.4em; text-align: center; font-size: 13px; line-height: 1.4; color: var(--bad, #D9483B); }
+.cz-note { margin: 0; text-align: center; font-size: 14px; line-height: 1.6; color: var(--text, #4A3020); }
+.cz-btns { display: grid; grid-template-columns: 1fr 1fr; gap: calc(2 * var(--u)); }
+.cz-btns.one { grid-template-columns: 1fr; }
+.cz-btn { display: inline-flex; align-items: center; justify-content: center; gap: calc(2 * var(--u)); box-sizing: border-box; min-height: calc(17 * var(--u)); margin: 0;
+  border-style: solid; border-color: transparent; border-width: calc(3 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u)); padding: 0 calc(2 * var(--u));
+  border-image: url(assets/ui/button.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; background: none; border-radius: 0;
+  font: inherit; font-size: 16px; font-weight: 800; line-height: 1; color: var(--text, #4A3020); white-space: nowrap; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.cz-btn:hover:not(:disabled) { border-image-source: url(assets/ui/button_hover.png); }
+.cz-btn:active:not(:disabled) { border-image-source: url(assets/ui/button_down.png); }
+.cz-btn:active:not(:disabled) > * { transform: translateY(var(--u)); }
+.cz-btn:disabled { border-image-source: url(assets/ui/button_disabled.png); color: var(--muted, #93714F); cursor: default; }
+.cz-btn.plain { border-image-source: url(assets/ui/card.png); }
+.cz-btn.plain:hover:not(:disabled) { border-image-source: url(assets/ui/inset.png); }
+.cz-btn:focus-visible, .cz-home:focus-visible { outline: calc(1 * var(--u)) solid var(--orange, #F0A04B); outline-offset: calc(1 * var(--u)); }
+.cz-home { display: flex; align-items: center; justify-content: center; gap: calc(1 * var(--u)); margin-top: calc(1 * var(--u)); padding-top: calc(3 * var(--u));
+  background: url(assets/ui/divider.png) 0 0 / calc(8 * var(--u)) calc(2 * var(--u)) repeat-x; image-rendering: pixelated;
+  font-size: 13px; font-weight: 800; color: var(--muted, #93714F); text-decoration: none; }
+.cz-home:hover { color: var(--orange2, #C46F2A); }
+.cz-dots::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: cz-dots 900ms steps(4) infinite; }
+@keyframes cz-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+
+/* 游戏里盖在最上面的两样：进度在别处更新了（整屏）、还没存上去（角上一小条） */
+.cz-over { position: fixed; inset: 0; z-index: 190; display: grid; place-items: center; background: rgba(43, 34, 40, .55); font-family: var(--ui-font, system-ui, sans-serif); font-weight: 700; }
+.cz-over .cz-card { padding-top: calc(4 * var(--u)); }
+.cz-chip { position: fixed; left: 50%; top: calc(2 * var(--u)); transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: calc(2 * var(--u)); pointer-events: none;
+  border-style: solid; border-color: transparent; border-width: calc(3 * var(--u)) calc(4 * var(--u)); border-image: url(assets/ui/tooltip.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated;
+  font-family: var(--ui-font, system-ui, sans-serif); font-size: 13px; font-weight: 800; color: var(--cream, #FFF4DF); white-space: nowrap; }
+.cz-chip[hidden] { display: none; }
+/* 竖屏时两块地在画面外，小人走最下面，不从面板后头钻过去 */
+@media (max-aspect-ratio: 1/1) { .cz-walker { bottom: 7%; } }
+@media (max-width: 719px) { .cz-invite-t { font-size: 13px; } }
+@media (max-height: 760px) { .cz-card.has-logo { --l: 2px; } }
+@media (max-height: 520px) { .cz-logo { display: none; } .cz-card, .cz-card.has-logo { padding-top: calc(4 * var(--u)); margin-top: 0; } .cz-title { position: static; width: auto; height: auto; overflow: visible; clip-path: none; } .cz-invite-s { display: none; } }
+@media (prefers-reduced-motion: reduce) { .cz-walker { display: none; } .cz-card, .cz-invite-art { animation: none; } }

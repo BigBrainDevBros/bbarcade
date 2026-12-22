@@ -1,0 +1,250 @@
+/* 《扎啤小镇》（Zhapiville，原名《小城》Cozyville）在 bbarcade 上的进城口。文件、样式和表名里的 cozyville / cz 是旧名，不改，玩家看不到。
+   要先加载 ../bb/ 的账号文件和 cloud-save.js。
+   必须登录才能玩：游戏启动前先等 CZ.gate()，它只在“登录好了，而且这个账号的存档取回来了”之后兑现。
+   - 已经登录（在首页或别的游戏里登过）：不出现登录页，直接取存档进城。
+   - 没登录：盖一整屏登录页（用户名 + 密码，登录 / 注册），没有“先逛逛”的口子。
+   - 进城以后退出登录、或者在别的页面退出了：先把进度交上去，再回到登录页。
+   - 进度在别的设备上更新了：停下这一页，让玩家刷新接着最新的玩。
+   - 朋友发来的邀请链接（?from=名字&u=账号编号）：先记在这台设备上（7 天内有效）、把地址栏收拾干净，登录页上说一句是谁请的；
+     登录好以后连同登录好的账号一起交给游戏（CZ.live），游戏据此把新来的人安排进朋友那座城。
+   城里别的人都是真人玩家：CZ.live = { client, uid, invite, base, onInviteUsed }，游戏用它连上同一座城的人。 */
+(function (root) {
+  'use strict';
+  var doc = root.document, BB = root.BB || {}, A = BB.auth || null, CZ = (root.CZ = root.CZ || {});
+  var el = function (tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+
+  /* ---- 邀请链接 ----
+     链接里的东西谁都能改，一律当不可信的：u 必须是一个账号编号的样子；from 只留 16 个字、去掉看不见的控制字符，
+     而且只当文字放进页面（textContent），不当 HTML。这里不碰密码，也不往别处发任何东西。 */
+  var INV_KEY = 'cz.invite', INV_MS = 7 * 86400000;
+  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  var memInvite = null; /* 这台设备存不了东西（隐私模式）时，至少这一页记得 */
+  function cleanFrom(v) {
+    var t = String(v == null ? '' : v).replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2060-\u206F\uFEFF]/g, '').trim();
+    return Array.from(t).slice(0, 16).join('').trim();
+  }
+  function dropInvite() { memInvite = null; try { root.localStorage.removeItem(INV_KEY); } catch (e) { /* 不管 */ } }
+  /* 地址栏里带着邀请：合格就记下来，并把这两个参数从地址栏拿掉（别的参数留着） */
+  function takeUrlInvite() {
+    try {
+      var loc = root.location, q = new root.URLSearchParams(loc.search);
+      var u = String(q.get('u') || '').trim();
+      if (!UUID.test(u)) return;
+      var inv = { u: u.toLowerCase(), from: cleanFrom(q.get('from')), at: Date.now() };
+      memInvite = inv;
+      try { root.localStorage.setItem(INV_KEY, JSON.stringify(inv)); } catch (e) { /* 存不了就只记在这一页 */ }
+      q.delete('u'); q.delete('from');
+      var rest = q.toString();
+      root.history.replaceState(root.history.state, '', loc.pathname + (rest ? '?' + rest : '') + loc.hash);
+    } catch (e) { /* 老浏览器：没有邀请照样能登录 */ }
+  }
+  /* 还作数的邀请：{ u, from }；没有、坏了、过了 7 天都是 null */
+  function pendingInvite() {
+    var v = null;
+    try { v = JSON.parse(root.localStorage.getItem(INV_KEY)); } catch (e) { v = null; }
+    if (!v || typeof v !== 'object') v = memInvite;
+    if (!v || typeof v !== 'object' || typeof v.u !== 'string' || !UUID.test(v.u)) return null;
+    var age = Date.now() - Number(v.at);
+    if (!(age < INV_MS)) { dropInvite(); return null; }
+    return { u: v.u.toLowerCase(), from: cleanFrom(v.from) };
+  }
+  takeUrlInvite();
+
+  /* 邀请信：16×12 的像素信封，红心火漆。就地画成一张小 SVG（同色横着连着的格子并成一条） */
+  var ENV = ['################', '#wwwwwwwwwwwwww#', '##wwwwwwwwwwww##', '#w##wwwwwwww##w#', '#www#rrwwrr#www#', '#wwwwrhrrrrwwww#', '#wwwwrrrrrrwwww#', '#www#wrrrrw#www#', '#ww#wwwrrwww#ww#', '#w#wwwwwwwwww#w#', '#ssssssssssssss#', '################'];
+  var ENV_COL = { '#': '#2B2228', w: '#FFF4DF', s: '#E8D7B0', r: '#D9483B', h: '#F58A6E' };
+  function envelope() {
+    var NS = 'http://www.w3.org/2000/svg', svg = doc.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 12'); svg.setAttribute('class', 'cz-env'); svg.setAttribute('shape-rendering', 'crispEdges'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+    ENV.forEach(function (row, y) {
+      for (var x = 0; x < row.length;) {
+        var ch = row[x], n = 1;
+        while (x + n < row.length && row[x + n] === ch) n++;
+        if (ENV_COL[ch]) { var r = doc.createElementNS(NS, 'rect'); r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', n); r.setAttribute('height', 1); r.setAttribute('fill', ENV_COL[ch]); svg.appendChild(r); }
+        x += n;
+      }
+    });
+    return svg;
+  }
+  /* 登录页上的那一条：“某某 邀请你来扎啤小镇做邻居”。名字是链接里带来的，只用 textContent */
+  function inviteBanner(inv) {
+    var b = el('div', 'cz-invite'); b.setAttribute('role', 'note');
+    var art = el('span', 'cz-invite-art'); art.appendChild(envelope()); b.appendChild(art);
+    var col = el('div', 'cz-invite-col'), t = el('p', 'cz-invite-t');
+    if (inv.from) { t.appendChild(el('b', 'cz-invite-n', inv.from)); t.appendChild(el('span', '', ' 邀请你来扎啤小镇做邻居')); }
+    else t.textContent = '朋友邀请你来扎啤小镇做邻居';
+    col.appendChild(t);
+    col.appendChild(el('p', 'cz-invite-s', '第一次来？填好后点注册'));
+    b.appendChild(col);
+    return b;
+  }
+
+  /* 图标用游戏自己的那张图，位置按 assets/ui_icons.json 找，游戏重排了图也不会错位 */
+  var iconMap = null, iconWait = [];
+  function paint(i) {
+    var f = iconMap && iconMap.frames && iconMap.frames['icon_' + i.dataset.i];
+    if (!f) return;
+    i.style.setProperty('--fx', f.x); i.style.setProperty('--fy', f.y);
+    if (iconMap.size) { i.style.setProperty('--sw', iconMap.size[0]); i.style.setProperty('--sh', iconMap.size[1]); }
+    i.classList.add('on');
+  }
+  function icon(name) { var i = el('i', 'cz-ico'); i.dataset.i = name; i.setAttribute('aria-hidden', 'true'); if (iconMap) paint(i); else iconWait.push(i); return i; }
+  try { root.fetch('assets/ui_icons.json').then(function (r) { return r.json(); }).then(function (j) { iconMap = j; iconWait.forEach(paint); iconWait = []; }, function () {}); } catch (e) { /* 没图标也能登录 */ }
+
+  var gate = null;
+  function mount(card) {
+    if (!gate) {
+      gate = el('div', 'cz-gate');
+      gate.appendChild(el('div', 'cz-bg'));
+      gate.appendChild(el('div', 'cz-walker'));
+      gate.appendChild(el('p', 'cz-credit', '作者 Luffy · 与 Claude 协作'));
+      doc.body.appendChild(gate);
+    }
+    gate.hidden = false; gate.classList.remove('out');
+    var old = gate.querySelector('.cz-card'); if (old) old.remove();
+    gate.appendChild(card);
+  }
+  function unmount() { if (!gate) return; var g = gate; g.classList.add('out'); setTimeout(function () { g.hidden = true; }, 260); }
+  /* 标志是一整张画（房子 + 扎啤小镇 + ZHAPIVILLE 木牌，见 tools/zhapiville-logo.py）；标题的字留给读屏，矮屏幕放不下画时才显示出来 */
+  function head(card) { card.classList.add('has-logo'); card.appendChild(el('div', 'cz-logo')); card.appendChild(el('h1', 'cz-title', '扎啤小镇')); }
+  function home() { var a = el('a', 'cz-home'); a.href = '../'; a.appendChild(icon('home')); a.appendChild(el('span', '', '回游戏厅')); return a; }
+
+  /* 登录页。登录或注册成功才兑现。 */
+  function signInCard() {
+    return new Promise(function (done) {
+      var card = el('form', 'cz-card'); card.setAttribute('novalidate', ''); card.setAttribute('aria-label', '登录扎啤小镇');
+      head(card);
+      var inv = pendingInvite();
+      if (inv) card.appendChild(inviteBanner(inv));
+      var user = el('input', 'cz-input'); user.type = 'text'; user.name = 'username'; user.autocomplete = 'username'; user.placeholder = '用户名'; user.maxLength = 16; user.setAttribute('aria-label', '用户名');
+      user.autocapitalize = 'off'; user.spellcheck = false;
+      var pass = el('input', 'cz-input'); pass.type = 'password'; pass.name = 'password'; pass.autocomplete = 'current-password'; pass.placeholder = '密码'; pass.maxLength = 64; pass.setAttribute('aria-label', '密码');
+      var f1 = el('label', 'cz-field'); f1.appendChild(icon('user')); f1.appendChild(user);
+      var f2 = el('label', 'cz-field'); f2.appendChild(icon('lock')); f2.appendChild(pass);
+      var err = el('p', 'cz-err'); err.setAttribute('role', 'alert');
+      var up = el('button', 'cz-btn plain'); up.type = 'button'; up.appendChild(el('span', '', '注册'));
+      var inn = el('button', 'cz-btn'); inn.type = 'submit'; inn.appendChild(icon('door')); var innT = el('span', '', '登录'); inn.appendChild(innT);
+      var btns = el('div', 'cz-btns'); btns.appendChild(up); btns.appendChild(inn);
+      card.appendChild(f1); card.appendChild(f2); card.appendChild(err); card.appendChild(btns); card.appendChild(home());
+      var busy = false;
+      var clear = function () { err.textContent = ''; };
+      user.addEventListener('input', clear); pass.addEventListener('input', clear);
+      function go(kind) {
+        if (busy) return;
+        var name = user.value.trim(), pw = pass.value;
+        if (!name) { err.textContent = '先填用户名'; user.focus(); return; }
+        if (!pw) { err.textContent = '密码还没填'; pass.focus(); return; }
+        if (kind === 'up') { var bad = A.nameError ? A.nameError(name) : ''; if (bad) { err.textContent = bad; user.focus(); return; } }
+        busy = true; up.disabled = inn.disabled = true; err.textContent = '';
+        var label = kind === 'in' ? innT : up.firstChild, was = label.textContent; label.textContent = kind === 'in' ? '正在登录' : '正在注册'; label.classList.add('cz-dots');
+        Promise.resolve(kind === 'in' ? A.signIn(name, pw) : A.signUp(name, pw)).then(function (r) { return r; }, function () { return { ok: false, error: '没连上，等会儿再试' }; }).then(function (r) {
+          busy = false; up.disabled = inn.disabled = false; label.textContent = was; label.classList.remove('cz-dots');
+          if (r && r.ok) { pass.value = ''; done(); return; }
+          /* 账号文件里“可以先不登录照常玩”那句在这里不成立，换一句 */
+          var msg = (r && r.error) || (kind === 'in' ? '没登录上' : '没注册成');
+          if (/可以先不登录/.test(msg)) msg = '连不上账号服务器，看看网络再试';
+          err.textContent = msg;
+        });
+      }
+      card.addEventListener('submit', function (e) { e.preventDefault(); go('in'); });
+      up.addEventListener('click', function () { go('up'); });
+      [user, pass].forEach(function (i) { i.addEventListener('keydown', function (e) { e.stopPropagation(); }); });
+      mount(card);
+      try { if (!root.matchMedia || !root.matchMedia('(pointer: coarse)').matches) user.focus(); } catch (e) { /* 不管 */ }
+      /* 在别的页面登录了（比如另一个标签页的首页）：这里也跟着进城 */
+      var off = A.on(function () { if (A.status === 'in' && !busy) { off(); done(); } });
+      var done0 = done; done = function () { off(); done0(); };
+    });
+  }
+  /* 一句话 + 一个按钮的卡片（取存档失败、账号服务没加载出来）。按了按钮才兑现。 */
+  function noteCard(text, btn) {
+    return new Promise(function (done) {
+      var card = el('div', 'cz-card'); head(card);
+      card.appendChild(el('p', 'cz-note', text));
+      var b = el('button', 'cz-btn'); b.type = 'button'; b.appendChild(el('span', '', btn));
+      var row = el('div', 'cz-btns one'); row.appendChild(b); card.appendChild(row); card.appendChild(home());
+      b.addEventListener('click', function () { done(); });
+      mount(card); try { b.focus(); } catch (e) { /* 不管 */ }
+    });
+  }
+  function waitCard(text) { var card = el('div', 'cz-card'); head(card); var p = el('p', 'cz-note cz-dots', text); card.appendChild(p); mount(card); }
+
+  var started = false, leaving = false;
+  CZ.gate = function () {
+    root.__czGate = true;
+    if (!A || A.status === 'off' || !CZ.open) return noteCard('账号服务没加载出来。', '再试一次').then(function () { root.location.reload(); return new Promise(function () {}); });
+    var shown = false;
+    function loop() {
+      return Promise.resolve(A.ready).then(function () {
+        if (A.status !== 'in') { shown = true; return signInCard(); }
+      }).then(function () {
+        if (shown) waitCard('正在取存档');
+        return CZ.open();
+      }).then(function (r) {
+        if (r && r.ok) return;
+        shown = true;
+        if (A.status !== 'in') return loop();
+        return noteCard((r && r.error) || '存档没取回来，看看网络再试一次', '再试一次').then(loop);
+      });
+    }
+    return loop().then(function () {
+      /* 城里别的人都是真人玩家：把登录好的账号交给游戏。带着邀请来的，一起交过去（自己点自己的链接不算） */
+      var uid = A.user && A.user.id ? String(A.user.id) : '';
+      var inv = pendingInvite();
+      if (inv && uid && inv.u === uid.toLowerCase()) { dropInvite(); inv = null; }
+      CZ.live = uid && A.client ? {
+        client: A.client, uid: uid, invite: inv, base: root.location.origin + root.location.pathname,
+        onInviteUsed: function () { memInvite = null; try { root.localStorage.removeItem('cz.invite'); } catch (e) { /* 不管 */ } }
+      } : null;
+      started = true; root.__czGate = false; unmount();
+      /* 模块没加载出来时别让人干等（页面原来那个 12 秒的提醒，登录页开着的时候不算数，这里补上） */
+      setTimeout(function () { var t = doc.getElementById('boot-t'); if (t && !root.__town) { t.className = 'boot-err'; t.textContent = '加载得太慢了，可能是网络不通。刷新一下再试。'; } }, 15000);
+      A.on(function () {
+        if (leaving) return;
+        if (A.status !== 'in' || !A.user || A.user.id !== CZ.uid) { leaving = true; CZ.close(); root.location.reload(); }
+      });
+    });
+  };
+
+  /* 游戏建好、界面还没建时调用：新号的名字先用账号名（进城以后在衣柜里还能改） */
+  CZ.afterBoot = function (game) {
+    try {
+      var s = game && game.state, name = A && A.name ? Array.from(String(A.name)).slice(0, 12).join('') : '';
+      if (s && name && s.name === '新来的' && !(s.xp > 0)) return Promise.resolve(game.act({ type: 'set_name', name: name, quiet: true })).then(function () {}, function () {});
+    } catch (e) { /* 名字改不了不耽误玩 */ }
+    return Promise.resolve();
+  };
+
+  /* 退出登录：先把进度交上去（最多等 6 秒），再退出，回到登录页 */
+  CZ.leave = function () {
+    if (leaving) return Promise.resolve();
+    leaving = true;
+    return Promise.race([CZ.flush ? CZ.flush() : Promise.resolve(), wait(6000)]).then(function () {}, function () {}).then(function () {
+      CZ.close();
+      return A && A.signOut ? A.signOut() : null;
+    }).then(function () {}, function () {}).then(function () { root.location.reload(); });
+  };
+
+  /* 存档状态变了：别处接着玩了 → 整屏停下；存不上去 → 角上一小条 */
+  var chip = null, over = null, offT = null;
+  if (CZ.on) CZ.on(function () {
+    if (!started) return;
+    if (CZ.state === 'taken' && !over) {
+      over = el('div', 'cz-over'); var card = el('div', 'cz-card');
+      card.appendChild(el('p', 'cz-note', '进度在别的设备上更新了。'));
+      var b = el('button', 'cz-btn'); b.type = 'button'; b.appendChild(el('span', '', '接着最新的玩'));
+      var row = el('div', 'cz-btns one'); row.appendChild(b); card.appendChild(row);
+      b.addEventListener('click', function () { root.location.reload(); });
+      over.appendChild(card); doc.body.appendChild(over); try { b.focus(); } catch (e) { /* 不管 */ }
+      ['keydown', 'keyup', 'pointerdown', 'mousedown', 'touchstart', 'wheel'].forEach(function (t) { over.addEventListener(t, function (e) { e.stopPropagation(); }); });
+    }
+    if (CZ.state === 'offline') {
+      if (!offT) offT = setTimeout(function () {
+        if (CZ.state !== 'offline') return;
+        if (!chip) { chip = el('div', 'cz-chip'); chip.setAttribute('role', 'status'); chip.appendChild(el('span', '', '还没存上去，连上网会自动再存')); doc.body.appendChild(chip); }
+        chip.hidden = false;
+      }, 8000);
+    } else if (CZ.state === 'ready') { if (offT) { clearTimeout(offT); offT = null; } if (chip) chip.hidden = true; }
+  });
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,8 @@
+/* 界面 B 部分的模块清单。B 每写好一个文件，就把它的名字加进来（不带 .js）。
+   index.js 启动时只 import 这里列着的文件——列着的才去加载，这样文件还没写的时候浏览器不会去请求一个 404。
+   每个模块：export default function register(ui, game) { ui.registerPanel('market', (params) => openPanel({...})) }
+   可选的有：market cook fishing look notice account help guide
+   第二批：crafts（选专精 crafts + 工作台 craft）travel（电车站 tram + 摊位 stall）project rank social（好友 friends + 留言本 guestbook）。
+   第三批：invite（邀请朋友 invite；城里只有真人玩家，靠它把朋友请来）。
+   不是面板的共用文件（info.js）不登记，谁用谁 import。 */
+export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite'];

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="theme-color" content="#7CC576">
+<title>扎啤小镇 · Big Brain Arcade</title>
+<meta name="claude:search" content="扎啤小镇（Zhapiville）：一个 2D 像素风的多人生活经营游戏。镇上住的都是真人玩家，一个镇十户：种地、浇水、收菜、钓鱼、去野外采集、做饭，在交易行跟别的玩家买卖，串门、帮浇水，一起盖小镇工程，还能发邀请链接把朋友请来做邻居。画面是暖色调的粗描边像素画，玩法像星露谷物语。在 bbarcade.fun 登录后游玩，进度跟着账号走；没登录的预览里镇上只有自己。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%237CC576'/%3E%3Cpath d='M3 9h10v5H3z' fill='%23FFF4DF' stroke='%232B2228'/%3E%3Cpath d='M2 9l6-6 6 6z' fill='%23C46F2A' stroke='%232B2228'/%3E%3Crect x='7' y='11' width='2' height='3' fill='%234A3020'/%3E%3C/svg%3E">
+<meta name="description" content="像素小镇，住的都是真人玩家。种地、钓鱼、串门、帮浇水，把朋友请来做邻居。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Big Brain Arcade">
+<meta property="og:title" content="扎啤小镇：来和我做邻居">
+<meta property="og:description" content="像素小镇，住的都是真人玩家。种地、钓鱼、串门、帮浇水。">
+<meta property="og:url" content="https://bbarcade.fun/zhapiville/">
+<meta property="og:image" content="https://bbarcade.fun/bb/cz/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="src/ui/ui.css">
+<link rel="stylesheet" href="gate.css">
+</head>
+<body>
+<canvas id="game" aria-label="扎啤小镇"></canvas>
+<div id="signs" aria-hidden="true"></div>
+<canvas id="snow" aria-hidden="true" hidden></canvas>
+<div id="tint"></div>
+<div id="glow" aria-hidden="true" hidden></div>
+<div id="labels"></div>
+<div id="ui"></div>
+<div id="fade"></div>
+<div id="boot"><div class="boot-card"><div class="boot-house"><i></i></div><div id="boot-t">正在进镇</div><div class="boot-bar"><i></i></div></div></div>
+<noscript><p style="padding:24px">这个游戏需要开着 JavaScript 才能玩。</p></noscript>
+<script src="town-config.js"></script>
+<script src="../bb/vendor/supabase.js"></script>
+<script src="../bb/bb-config.js"></script>
+<script src="../bb/bb-auth.js"></script>
+<script src="cloud-save.js"></script>
+<script src="gate.js"></script>
+<script>/* 模块没加载出来（网不通、文件缺了）时别让人干等：12 秒还没进城就把话说明白 */
+setTimeout(function () { var t = document.getElementById('boot-t'); if (t && !window.__town && !window.__czGate) { t.className = 'boot-err'; t.textContent = '加载得太慢了，可能是网络不通。刷新一下再试。'; } }, 12000);</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
