@@ -31,7 +31,7 @@ const PRICE_MAX = 999999;
 
 function useCss() {
   if (document.getElementById('tn-b-css')) return;
-  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=9821b8faf5ac', import.meta.url).href }));
+  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=292d09d1313e', import.meta.url).href }));
 }
 const errMsg = (r, fallback) => (r && r.error ? (typeof r.error === 'string' ? r.error : r.error.msg) : '') || fallback;
 const icon = (s) => (s.startsWith('item:') ? itemIcon(s.slice(5)) : uiIcon(s.slice(3)));

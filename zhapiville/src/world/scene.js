@@ -158,8 +158,9 @@ export class Scene {
     }
     return best;
   }
-  /* A*，八个方向，不许斜着擦过墙角。返回世界像素的路点（每格的中心偏下，人的脚踩在那儿）。 */
-  findPath(sx, sy, gx, gy, limit = 4000) {
+  /* A*，八个方向，不许斜着擦过墙角。返回世界像素的路点（每格的中心偏下，人的脚踩在那儿）。
+     cost(k)：第 k 格走起来几倍费劲（最少 1；不给就都一样），指路用它让线顺着大路走。 */
+  findPath(sx, sy, gx, gy, limit = 4000, cost = null) {
     const W = this.map.w, H = this.map.h;
     const s = [Math.floor(sx / TILE), Math.floor((sy - 3) / TILE)], g = [Math.floor(gx / TILE), Math.floor((gy - 3) / TILE)];
     if (!this.walkable(g[0], g[1])) { const n = this.nearestWalkable(g[0], g[1], s[0], s[1], 4); if (!n) return null; g[0] = n[0]; g[1] = n[1]; }
@@ -187,7 +188,7 @@ export class Scene {
         if (!this.walkable(x, y) && !(x === s[0] && y === s[1])) continue;
         if (dx && dy && (!this.walkable(cx + dx, cy) || !this.walkable(cx, cy + dy))) continue;
         const k = y * W + x; if (closed.has(k)) continue;
-        const ng = gs.get(cur) + (dx && dy ? 1.414 : 1);
+        const ng = gs.get(cur) + (dx && dy ? 1.414 : 1) * (cost ? cost(k) : 1);
         if (ng < (gs.has(k) ? gs.get(k) : 1e9)) { came.set(k, cur); gs.set(k, ng); fs.set(k, ng + hfn(k)); if (!open.includes(k)) open.push(k); }
       }
     }

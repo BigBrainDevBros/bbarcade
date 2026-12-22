@@ -1,5 +1,5 @@
 /* 指路（界面这一半）：左上角一张小卡，永远写着眼下最值得做的那一件。
-   做什么由 src/guide/goals.js 从存档里算；怎么走（脚下的光点、目的地的牌子）由 world/guide.js 画。这里管三件事：
+   做什么由 src/guide/goals.js 从存档里算；怎么走（脚下的光带、目的地的牌子）由 world/guide.js 画。这里管三件事：
    - 小卡：图标 + 几个字 + 一排「还差几个」的小图；点卡片 = 自己走过去；右边两个小按钮：换一件、收起来。
      收起来以后只剩一枚小路牌，按它或者按 G 又回来。体验日里底下多一排七门手艺的小徽章。
    - 到了地方：快捷栏上该拿的那一格亮起来；打开面板，要点的那一行亮起来。
@@ -21,7 +21,7 @@ function read() { try { const v = JSON.parse(localStorage.getItem(KEY)); return 
 function write(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* 隐私模式：这一局记得就行 */ } }
 
 export default function register(ui, game) {
-  useCss('tn-way-css', new URL('./panels-way.css?v=9821b8faf5ac', import.meta.url).href);
+  useCss('tn-way-css', new URL('./panels-way.css?v=292d09d1313e', import.meta.url).href);
   const R = game.rules, C = game.content;
   const save = read(); save.skip = save.skip || {}; save.sword = save.sword || {};
   const guide = () => (game.world && game.world.guide) || null;
