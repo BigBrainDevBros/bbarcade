@@ -49,7 +49,7 @@ export function createCharFactory(atlas, extra = []) {
     const hk = hatOf(look);
     const prefix = 'h' + clampIdx(look && look.hairStyle, raw.styles || 1) + 't' + (hk < 0 ? 'n' : hk) + '/';
     const mine = { name: 'chars#' + key, texture: t, image: cv, frames: {}, anims: meta.anims };
-    for (const name in src.frames) if (name.startsWith(prefix)) mine.frames[name.slice(prefix.length)] = Object.assign({}, src.frames[name], { atlas: mine });
+    for (const name in src.frames) if (name.startsWith(prefix)) mine.frames[name.slice(prefix.length)] = Object.assign({}, src.frames[name], { atlas: mine, key: name.slice(prefix.length) });
     cache.set(key, mine);
     return mine;
   }

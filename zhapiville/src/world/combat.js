@@ -1,11 +1,12 @@
 /* 打怪（浏览器这一半）：野外的怪怎么转悠、怎么跳过来、怎么挨打，主角怎么挥剑、掉心、被打晕。
    规则只认“打倒了哪只怪”（rules 里的 hunt 动作，扣体力、给掉落都在那边算），一刀一刀的打斗全在这里演：
    - 怪：每只有固定的家（地图 map.mobs），在家附近转；主角走近了就追，追远了回家。史莱姆和雪绒球一跳一跳地走，蘑菇怪迈小碎步。
-   - 挥剑：E / 空格 / 点怪。朝着面前挥一道弧，弧里的怪都挨一下。拿的是背包里最好的那把剑，没有剑就是木棍。
+   - 挥剑：E / 空格 / 点怪。在野外剑一直拿在手上（画法在 held.js）。朝着面前挥一道弧，弧里的怪都挨一下。拿的是背包里最好的那把剑，没有剑就是木棍。
    - 手感：打中时停顿几帧（顿帧）、怪闪白、往后弹、飘伤害数字、镜头轻轻一抖；被碰到时主角也往后弹，闪一秒（这一秒不会再掉心）。
    - 心：5 颗（10 点），过一会儿不挨打就慢慢回；回到城里立刻回满。掉光了就晕过去，醒来在城门口，体力少一半，东西一样不掉。
    出错就整个关掉（和 deco.js 的 safe() 一样）：怪不见了、剑挥不出来，但别的照常玩。 */
 import { Z, zOf } from '../engine/gfx.js';
+import { SWING_SHOW } from './held.js';
 
 const DIRV = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
 const WILD_LEVEL = { wild: 1, wild2: 2, wild3: 3 };
@@ -16,7 +17,7 @@ const REACH = 25;                           /* 剑能够着多远（从胸口算
 const MOB_R = 7;                            /* 怪的半径 */
 const TOUCH = 10;                           /* 怪和主角离这么近算碰到 */
 const HOPPY = { slime: 1, slimep: 1, puff: 1 };
-const NOOP = { enter() {}, update() {}, queue() {}, draw() {}, frozen: () => false, active: () => false, mobAhead: () => null, mobAt: () => null, swing: () => false, attack: () => false, canSwing: () => false, hint: () => null, hp: () => null, shake: () => ({ x: 0, y: 0 }), hidePlayer: () => false, healFull() {} };
+const NOOP = { enter() {}, update() {}, queue() {}, draw() {}, frozen: () => false, active: () => false, mobAhead: () => null, mobAt: () => null, swing: () => false, attack: () => false, canSwing: () => false, weapon: () => null, swinging: () => null, swings: () => 0, hint: () => null, hp: () => null, shake: () => ({ x: 0, y: 0 }), hidePlayer: () => false, healFull() {} };
 
 export function createCombat(ctx) {
   try { return makeCombat(ctx); } catch (e) { console.warn('[combat] 打怪没开：' + (e && e.message)); return NOOP; }
@@ -32,7 +33,7 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
 
   let mobs = [], level = 0, time = 0;
   let hp = HUNT.hp, maxHp = HUNT.hp, invuln = 0, hurtAt = -99, regen = 0, down = false;
-  let swingT = -1, swingDir = 'down', swingTier = 'stick', swingHit = false, swingCd = 0, buffered = -9;
+  let swingT = -1, swingDir = 'down', swingTier = 'stick', swingHit = false, swingCd = 0, buffered = -9, swings = 0;
   let stop = 0, shakeT = 0, shakeA = 0;
   let pushX = 0, pushY = 0;
   const nums = [], poofs = [];
@@ -74,7 +75,7 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
     if (stop > 0) { stop -= dt; return; }           /* 顿帧：怪和主角都停一下，特效照走 */
     if (paused) return;
     const t = now();
-    if (swingT >= 0) { swingT += dt; if (!swingHit && swingT >= 0.05) { swingHit = true; resolveSwing(); } if (swingT > 0.2) swingT = -1; }
+    if (swingT >= 0) { swingT += dt; if (!swingHit && swingT >= 0.05) { swingHit = true; resolveSwing(); } if (swingT > SWING_SHOW) swingT = -1; }
     if (swingCd > 0) swingCd -= dt;
     if (buffered >= 0 && time - buffered < 0.25 && swingCd <= 0 && player.lock <= 0) swing();
     if (invuln > 0) invuln -= dt;
@@ -179,7 +180,7 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
   function swing() {
     if (!canSwing()) { if (level && !down) buffered = time; return false; }
     buffered = -9;
-    swingT = 0; swingHit = false; swingDir = player.dir; swingTier = tierNow();
+    swingT = 0; swingHit = false; swings++; swingDir = player.dir; swingTier = tierNow();
     if (!art.has('slash_' + swingTier + '_right_1')) swingTier = 'stick';
     swingCd = (HUNT.swingMs || 300) / 1000;
     player.play('use', 160);
@@ -279,13 +280,7 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
       if (!art.has(f)) continue;
       blend.add(art.frame(f), Math.round(m.x), Math.round(m.y), zOf(m.y), { flipX: m.flip });
     }
-    /* 剑的弧光：朝上挥时画在人后面 */
-    if (swingT >= 0) {
-      const k = swingT < 0.05 ? 0 : swingT < 0.12 ? 1 : 2;
-      const d = swingDir === 'left' ? 'right' : swingDir;
-      const f = 'slash_' + swingTier + '_' + d + '_' + k;
-      if (art.has(f)) dyn.add(art.frame(f), Math.round(player.x), Math.round(player.y - 11), swingDir === 'up' ? zOf(player.y) - 0.0004 : zOf(player.y + 10), { flipX: swingDir === 'left' });
-    }
+    /* 剑和弧光跟着人一起画（world/held.js） */
     for (const p of poofs) {
       const k = Math.min(3, Math.floor(p.t / 0.085));
       const f = 'poof_' + k; if (art.has(f)) dyn.add(art.frame(f), Math.round(p.x), Math.round(p.y), Z.fx);
@@ -299,6 +294,11 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
     }
   }
 
+  /* 手上拿着什么：一出城门就拿着最好的那把剑（没剑是木棍），回城、晕倒时收起来 */
+  function weapon() { return level && !down ? tierNow() : null; }
+  /* 正在挥的这一下（给画剑的用）；n = 挥到第几下了，报给别的玩家 */
+  function swinging() { return level && swingT >= 0 ? { t: swingT, dir: swingDir, tier: swingTier } : null; }
+
   /* ---------------- 出错就关掉 ---------------- */
   const safe = (fn, dflt) => (...a) => {
     if (broken) return dflt;
@@ -309,7 +309,7 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
     frozen: () => !broken && stop > 0 && !!level,
     active: () => !broken && !!level,
     mobAhead: safe(mobAhead, null), mobAt: safe(mobAt, null),
-    swing: safe(swing, false), queue: () => { if (!broken && level && !down) buffered = time; }, attack: safe(attack, false), canSwing: safe(canSwing, false), hint: safe(hint, null),
+    swing: safe(swing, false), queue: () => { if (!broken && level && !down) buffered = time; }, attack: safe(attack, false), canSwing: safe(canSwing, false), weapon: safe(weapon, null), swinging: safe(swinging, null), swings: () => swings, hint: safe(hint, null),
     hp: () => (broken ? null : { hp, max: maxHp, wild: !!level }),
     shake: () => (shakeT > 0 && !broken ? { x: Math.round((Math.random() * 2 - 1) * shakeA), y: Math.round((Math.random() * 2 - 1) * shakeA) } : { x: 0, y: 0 }),
     hidePlayer: () => !broken && invuln > 0 && !down && Math.floor(invuln * 16) % 2 === 1,
