@@ -17,10 +17,11 @@ import { createHeld, tierNo, tierOf, SWING_SHOW } from './held.js';
 import { createXmasWorld } from './xmas.js';
 import { createMusic } from '../engine/music.js';
 import { createGuide } from './guide.js';
+import { HALF, FEET, fits, nearestSpot, readSpot } from './spot.js';
 
 const REACH = 30;                       /* 离目标多近才够得着 */
 const DIRV = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
-const HALF = 4, FEET = 4;               /* 脚下碰撞盒：宽 8、高 4 */
+
 const BUILDERS = { town: buildTown, wild: buildWild, wild2: buildWild2, wild3: buildWild3, plaza: buildPlaza, home: buildHome };
 const WILD_LEVEL = { wild: 1, wild2: 2, wild3: 3 };
 const NODE_VERB = { copper: '挖铜矿', iron: '挖铁矿', gold: '挖金矿', tree: '砍柴', rock: '捡石头', bush: '摘野莓', mushroom: '采蘑菇', herb: '挖野菜', flower: '摘花', grass: '割草', hardwood: '砍硬木', amber: '敲琥珀', truffle: '挖松露', honey: '取蜂蜜', silk: '摘蚕茧', dye: '摘染料花', lingzhi: '采灵芝', goldwood: '砍金丝木', lotus: '摘雪莲', pearl: '取珍珠' };
@@ -306,17 +307,10 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
 
   /* 新摆的家具、新盖的工程、新租的摊位可能正好压在人脚下：把人挪到最近的空地方，免得卡死在里面 */
   function unstick() {
-    const free = (x, y) => !cur.blocked(x - HALF, y - FEET, x + HALF, y);
-    if (free(player.x, player.y)) return;
-    for (let r = 2; r <= 96; r += 2) for (let k = 0; k < 24; k++) {
-      const a = (k / 24) * Math.PI * 2, x = player.x + Math.cos(a) * r, y = player.y + Math.sin(a) * r;
-      if (!free(x, y)) continue;
-      /* 别挪到出口上（一挪就换了场景） */
-      if (cur.map.exits.some((e) => x >= e.x0 && x <= e.x1 && y >= e.y0 && y <= e.y1)) continue;
-      /* 也别挪进家具围死的角落：那里得走得到别处 */
-      if (!roomy(x, y)) continue;
-      player.x = x; player.y = y; path = null; pending = null; return;
-    }
+    if (fits(cur, player.x, player.y)) return;
+    /* 也别挪进家具围死的角落：那里得走得到别处 */
+    const at = nearestSpot(cur, player.x, player.y, roomy);
+    if (at) { player.x = at.x; player.y = at.y; path = null; pending = null; return; }
     /* 屋里到处都围死了：站回门口 */
     if (cur.map.indoor && cur.map.spawn) { player.x = cur.map.spawn.x; player.y = cur.map.spawn.y; path = null; pending = null; }
   }
@@ -873,15 +867,15 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   /* 记住上次站在哪（只是方便，丢了也没关系）。只记自己城里和野外的位置；在广场、别人城、屋里时记电车站 / 家门口。 */
   const POS_KEY = 'town.pos.v1';
   function savePos() {
-    let scene = cur.map.id, x = Math.round(player.x), y = Math.round(player.y);
+    let scene = cur.map.id, x = player.x, y = player.y;   /* 不取整，见 spot.js */
     if (scene === 'plaza' || view.visiting) { const t = scenes.town.map.spots.find((s) => s.kind === 'tram'); scene = 'town'; x = t.x - 18; y = t.y + 6; }
     else if (scene === 'home') { const p = scenes.town.map.plots[(view.home && view.home.slot) || 0]; scene = 'town'; x = p.door.x; y = p.door.y + 6; }
     try { localStorage.setItem(POS_KEY, JSON.stringify({ uid: myUid(), scene, x, y, dir: player.dir })); } catch (e) { /* 存不了就算了 */ }
   }
-  let saved = null; try { saved = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); } catch (e) { saved = null; }
-  const explicit = startScene !== 'town';
-  if (!explicit && saved && saved.uid === myUid() && (WILD_LEVEL[saved.scene] !== undefined || saved.scene === 'town') && Number.isFinite(saved.x) && Number.isFinite(saved.y) && !sceneOf(saved.scene).blocked(saved.x - HALF, saved.y - FEET, saved.x + HALF, saved.y)) {
-    enter(saved.scene, { x: saved.x, y: saved.y }, saved.dir in DIRV ? saved.dir : 'down');
+  let raw = null; try { raw = localStorage.getItem(POS_KEY); } catch (e) { /* 读不了就从家门口开始 */ }
+  const saved = startScene === 'town' ? readSpot(raw, myUid(), (id) => id === 'town' || WILD_LEVEL[id] !== undefined, sceneOf) : null;
+  if (saved) {
+    enter(saved.scene, saved, saved.dir);
   } else {
     const first = BUILDERS[startScene] && startScene !== 'home' ? startScene : 'town';
     enter(first);
