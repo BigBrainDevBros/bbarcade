@@ -100,9 +100,13 @@ export default async function ui({ GAME, modules, FakeCz, S, clock, run, ok, sec
   at().dispatchEvent(new win.Event('x')); $('#game').dispatchEvent(new win.MouseEvent('pointerdown', { bubbles: true })); ok(!typing() && !box().hidden, '点一下外面：光标离开，框还开着');
   ok(clockText(clock.now - 86400000, clock.now).startsWith('昨天 '), '昨天说的写着昨天');
   me.chat.stop(); man.chat.stop(); yuan.chat.stop();
+  Object.defineProperty(me.chat, 'status', { value: 'off' });   // 前面那个框已经拆了，别让它还接着 Y
   $('.tn-ch').remove(); S.noChat = true;
   const late = createChat({ P: { uid: me.uid, chat: liveChat(async (p) => { const r = await p; if (r.error) throw r.error; return r.data; }, FakeCz.client(S, () => me.uid), { cleanName: String, cleanLook: (l) => l }) }, getState: () => ({}), ls: null });
-  late.enter(); register({}, { ...game, backend: { chat: late } }); await run(500); click($('.tn-ch-btn')); ok(/马上就开/.test($('.tn-ch-list').textContent), '库里还没有聊天：框里说马上就开'); late.stop(); $('.tn-ch').remove(); S.noChat = false;
+  late.enter(); register({}, { ...game, backend: { chat: late } }); ok($('.tn-ch').hidden, '还没问到库里有没有聊天：先不出来');
+  await run(500); await tap('KeyY'); await run(20); ok($('.tn-ch').hidden && $('.tn-ch-box').hidden, '库里还没有聊天：按钮和框都不出来，按 Y 也没反应');
+  S.noChat = false; await run(130000); ok(!$('.tn-ch').hidden && !$('.tn-ch-btn').hidden, '库里装好了：不用刷新，按钮自己出来'); await tap('KeyY'); await run(20); ok(!$('.tn-ch-box').hidden, '这时按 Y 就打开');
+  late.stop(); $('.tn-ch').remove();
   coarse = true; register({}, game); ok(!$('.tn-ch'), '手机上先不放'); coarse = false;
   register({}, { ...game, backend: { chat: { on: false } } }); ok(!$('.tn-ch'), '没登录的试玩：没有聊天框');
   await run(1000);

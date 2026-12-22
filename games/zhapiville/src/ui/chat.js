@@ -159,7 +159,6 @@ export default function register(ui, game) {
   function blank() {
     const st = chat.status;
     if (st === 'ok') return h('div', { class: 'tn-ch-blank' }, uiIcon(ICON[room], 4), h('p', null, room === 'all' ? '还没有人说话' : (townName(chat.town) || '镇上') + '还没有人说话'));
-    if (st === 'off') return h('div', { class: 'tn-ch-blank' }, uiIcon('clock', 4), h('p', null, '聊天马上就开'));
     if (st === 'err') return h('div', { class: 'tn-ch-blank' }, uiIcon('chat', 4), h('p', null, '没连上，正在再试'));
     return h('div', { class: 'tn-ch-blank' }, h('i', { class: 'tn-dots' }, h('i'), h('i'), h('i')));
   }
@@ -172,7 +171,11 @@ export default function register(ui, game) {
       list.appendChild(h('div', { class: 'tn-ch-hrow' }, uiIcon('pix:hush'), h('b', { style: { color: inkOf(m.uid) } }, m.name), b));
     }
   }
+  /* 库里还没装上聊天时整个不出来（每两分钟自己再看一眼，装上了就冒出来）：别摆一个打了字也发不出去的框 */
+  const ready = () => chat.status !== 'off' && chat.status !== 'loading';
   function draw() {
+    root.hidden = !ready();
+    if (root.hidden && open) { show(false); return; }
     const all = chat.unread();
     dot.hidden = !all; dot.textContent = countText(all);
     btn.classList.toggle('has', !!all);
@@ -271,7 +274,7 @@ export default function register(ui, game) {
   input.addEventListener('keyup', (e) => { if (e.code === 'KeyY') swallow = false; });
   input.addEventListener('input', () => { if (later) { clearTimeout(later); later = null; } if (note.dataset.code !== 'too_fast') say.note(''); count(); });
   bindKey('KeyY', (e) => {
-    if (isOpen()) return false;                           // 开着背包、正在钓鱼：不抢
+    if (isOpen() || !ready()) return false;               // 开着背包、正在钓鱼：不抢；聊天还没开：当没按
     if (e.repeat) return true;
     swallow = true;
     show(true);
@@ -294,5 +297,5 @@ export default function register(ui, game) {
 
   draw();
   chat.begin();
-  ui.chat = { open: (r) => show(true, r), close: () => show(false), isOpen: () => open };
+  ui.chat = { ready, open: (r) => show(true, r), close: () => show(false), isOpen: () => open };
 }

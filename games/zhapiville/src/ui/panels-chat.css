@@ -1,7 +1,7 @@
 /* 左下角的聊天框（tn-ch-*）。尺寸规矩和 ui.css 一样：美术像素 × --u，框都用 9 宫格图。 */
 .tn-ch { --lift: 0px; position: absolute; left: calc(4 * var(--u)); bottom: calc(6 * var(--u) + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
 .tn-ch > * { pointer-events: auto; }
-.tn-ch [hidden] { display: none !important; }
+.tn-ch[hidden], .tn-ch [hidden] { display: none !important; }
 
 /* ================================================================ 收着 */
 .tn-btn.tn-ch-btn { position: relative; display: grid; place-items: center; width: calc(22 * var(--u)); height: calc(22 * var(--u)); min-height: 0; padding: 0; border-width: calc(2 * var(--u)); }
