@@ -1,0 +1,53 @@
+/* 配方页（recipes.js）。版式借背包的两栏 .tn-bag：左边配方，右边还是那张卡。类名一律 .tn-r-*。 */
+@media (min-width: 720px) { .tn-r-open .tn-pbody { height: calc(190 * var(--u)); } }
+.tn-r-page { display: grid; gap: calc(4 * var(--u)); min-width: 0; align-content: start; }
+
+/* 走过的路：◀ 和一排小格 */
+.tn-r-trail { display: flex; align-items: center; gap: calc(1 * var(--u)); min-height: calc(18 * var(--u)); }
+.tn-r-trail .tn-slot { width: calc(18 * var(--u)); height: calc(18 * var(--u)); border-width: calc(1 * var(--u)); }
+.tn-r-trail .tn-slot .tn-ico { --s: calc(var(--px) - 1); }
+.tn-r-back { margin-right: calc(1 * var(--u)); flex: none; }
+.tn-r-step { line-height: 0; opacity: .7; }
+.tn-r-more { color: var(--muted); font-weight: 800; }
+
+/* 小节标题：怎么做 / 能做成 + 那张台子 */
+.tn-r-sec { min-width: 0; }
+.tn-r-sec h3 { margin: 0 0 calc(2 * var(--u)); display: flex; align-items: center; gap: calc(2 * var(--u)); font-size: 15px; font-weight: 800; color: var(--text); min-height: calc(11 * var(--u)); }
+.tn-r-sec h3 .tn-divider { flex: 1; }
+.tn-r-st { display: inline-flex; align-items: center; gap: calc(2 * var(--u)); font-size: 13px; color: var(--muted); }
+.tn-r-st .tn-ico { flex: none; }
+
+/* 够不够：数字的颜色（描着墨边，所以用亮一点的绿和红） */
+.tn-r-page .tn-slot .tn-n { font-size: 13px; }
+.tn-r-page .tn-slot.ok .tn-n, .tn-r-page .tn-slot.no .tn-n { right: 0; left: 0; text-align: center; bottom: 0; }
+.tn-r .tn-slot.ok .tn-n { color: #B9F08A; }
+.tn-r .tn-slot.no .tn-n { color: #FFA08C; }
+.tn-r-dim > .tn-item { opacity: .45; filter: grayscale(.6); }
+
+/* 正在看的这一样：点了还是这一页 */
+.tn-r-here { cursor: default; }
+.tn-slot.tn-r-here:hover:not(.on) { filter: none; }
+
+/* 大的一条：原料 → 成品，都带名字 */
+.tn-r-making { display: flex; align-items: flex-start; gap: calc(1 * var(--u)); }
+.tn-r-cell { display: grid; justify-items: center; gap: calc(1 * var(--u)); width: calc(25 * var(--u)); font-size: 12px; font-weight: 700; color: var(--text); line-height: 1.2; text-align: center; }
+.tn-r-arrow { height: calc(22 * var(--u)); display: grid; place-items: center; flex: none; }
+.tn-r-arrow .tn-ico { --s: calc(var(--px) - 1); }
+
+/* 小的一条：成品 + 名字，右边一排原料 */
+.tn-r-list { display: grid; }
+.tn-r-row { display: flex; align-items: center; gap: calc(2 * var(--u)); padding: calc(1 * var(--u)); }
+.tn-r-row + .tn-r-row { border-top: var(--u) solid var(--paper2); }
+.tn-r-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(1 * var(--u)); font-size: 14px; font-weight: 800; }
+.tn-r-tick { line-height: 0; }
+.tn-r-tick .tn-ico { --s: 1; }
+.tn-r-ins { display: flex; gap: calc(1 * var(--u)); flex: none; }
+.tn-r-ins .tn-slot { width: calc(20 * var(--u)); height: calc(20 * var(--u)); border-width: calc(2 * var(--u)); }
+.tn-r-ins .tn-slot .tn-ico { --s: calc(var(--px) - 1); }
+.tn-r-ins .tn-slot > .tn-ico { transform: translateY(calc(-2 * var(--u))); }
+
+@media (max-width: 719px) {
+  .tn-r-making { flex-wrap: wrap; }
+  .tn-r-row { flex-wrap: wrap; }
+  .tn-r-page .tn-slot .tn-n { font-size: 11px; }
+}
