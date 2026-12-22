@@ -1,10 +1,12 @@
 /* 留言板：小城公告（今天是哪一季第几天、离换季还有几天、这一季能种什么）+ 两页：
    - 留言：最近 30 条（小头像、名字、多久以前、一句话；自己的能删），上面能贴一条（60 字，一分钟一条）。game.backend.notes.*
-   - 同城的人：居民名单（小头像、名字、住几号地、在不在线）。game.backend.town.members()
+   - 同城的人：住在这座城的玩家（都是真人；小头像、名字、住几号地、在不在线）。game.backend.town.members() → [我, …别的玩家]
+     城里只有自己时照实说，并给一个“邀请朋友”的按钮。
    都是异步的：加载中 / 出错都有样子。 */
 import { h, openPanel, itemIcon, uiIcon, badge, button, iconButton, tabs, tooltip, loadingState, errorState, emptyState, SEASON_ZH, currentPanel, avatar, agoText, errText, sfx } from './core.js';
 import { cssV2 } from './info.js';
 import { textField } from './social.js';
+import { aloneBox } from './invite.js';
 
 const NEXT = { spring: 'summer', summer: 'autumn', autumn: 'winter', winter: 'spring' };
 
@@ -125,13 +127,16 @@ export default function register(ui, game) {
   // ---------------- 同城的人
   function renderPeople(box) {
     if (st.status === 'loading' || st.status === 'idle') { box.appendChild(loadingState('正在挨家敲门…')); return; }
-    if (st.status === 'err') { box.appendChild(errorState('没问到邻居名单，等会儿再试', () => load())); return; }
-    if (!st.rows.length) { box.appendChild(emptyState('城里还没别人，你是第一个！', 'home')); return; }
+    if (st.status === 'err') { box.appendChild(errorState('没问到同城的人，等会儿再试', () => load())); return; }
     const me = game.state.uid;
     const rows = st.rows.slice().sort((a, b) => (b.uid === me) - (a.uid === me) || (b.online ? 1 : 0) - (a.online ? 1 : 0) || a.slot - b.slot);
-    const grid = h('div', { class: 'tn-b-people' });
-    for (const m of rows) grid.appendChild(person(m, m.uid === me || m.me));
-    box.appendChild(grid);
+    if (rows.length) {
+      const grid = h('div', { class: 'tn-b-people' });
+      for (const m of rows) grid.appendChild(person(m, m.uid === me || m.me));
+      box.appendChild(grid);
+    }
+    // 城里只有自己（别的人都是真人玩家，没人就是没人）：照实说，给个邀请按钮
+    if (!rows.some((m) => m.uid !== me && !m.me)) box.appendChild(aloneBox(game));
   }
 
   function person(m, isMe) {

@@ -61,7 +61,7 @@ export default function register(ui, game) {
 
     function render(body) {
       cancelAnimationFrame(raf);
-      if (first) body.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('home'), '刚搬来小城？先捏一个自己，邻居们都会看到你。'));
+      if (first) body.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('home'), '刚搬来小城？先捏一个自己，城里别的玩家看到的就是这个样子。'));
       const wrap = h('div', { class: 'tn-b-lookwrap' });
 
       // ---------------- 左：预览

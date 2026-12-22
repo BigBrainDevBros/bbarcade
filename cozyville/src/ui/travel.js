@@ -45,10 +45,10 @@ function registerTram(ui, game) {
 
     // 线路图
     const stops = [
-      { id: 'plaza', name: '全服广场', sub: '摊位、交易行大厅，各个城的人都在', icon: 'stall', go: { to: 'plaza' } },
+      { id: 'plaza', name: '全服广场', sub: '摊位和交易行大厅，各城玩家碰头的地方', icon: 'stall', go: { to: 'plaza' } },
       { id: s.town, name: tn(s.town), sub: '我住的城', icon: 'home', go: { to: 'back' }, mine: true },
     ];
-    if (st.status === 'ok') for (const t of st.towns) if (t.id !== s.town) stops.push({ id: t.id, name: t.name || tn(t.id), sub: (t.pop || 0) + ' 个人住在这儿 · 能串门、帮浇水', icon: 'friends', go: { to: 'town', town: t.id } });
+    if (st.status === 'ok') for (const t of st.towns) if (t.id !== s.town) stops.push({ id: t.id, name: t.name || tn(t.id), sub: '住着 ' + (t.pop || 0) + ' 位玩家 · 能串门、帮浇水', icon: 'friends', go: { to: 'town', town: t.id } });
 
     const line = h('div', { class: 'tn-v-line' });
     for (const stop of stops) {
@@ -71,6 +71,8 @@ function registerTram(ui, game) {
     }
     if (st.status === 'loading' || st.status === 'idle') line.appendChild(h('div', { class: 'tn-v-stop more' }, h('span', { class: 'tn-v-dot' }, h('i')), loadingState('正在查别的城…')));
     else if (st.status === 'err') line.appendChild(h('div', { class: 'tn-v-stop more' }, h('span', { class: 'tn-v-dot' }, h('i')), errorState('没查到别的城', () => load())));
+    // 别的城只有住了玩家才会出现在线路上：一座都没有时照实说一句
+    else if (!st.towns.some((t) => t.id !== s.town)) line.appendChild(h('div', { class: 'tn-v-stop more' }, h('span', { class: 'tn-v-dot' }, h('i')), h('p', { class: 'tn-hint-line tn-v-nostop' }, uiIcon('friends'), '别的城还没有玩家住下，线路上先只有这两站。')));
     body.appendChild(line);
   }
 

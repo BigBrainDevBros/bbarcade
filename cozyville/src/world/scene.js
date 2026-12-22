@@ -1,7 +1,7 @@
 /* 一张地图变成能画、能撞、能寻路的场景。
    画：地形用双网格拼（每种地形一层，瓦片错开半格，看四个角）；物件按脚底的 y 定前后。
    撞：水和地图边缘挡路，物件按图集里写的 foot（脚下的矩形）挡路。
-   寻路：按格子做 A*，给“点哪儿走哪儿”和邻居散步用。 */
+   寻路：按格子做 A*，给“点哪儿走哪儿”用。 */
 import { THREE, TILE, Z, zOf, QuadBatch, Layer } from '../engine/gfx.js';
 import { T, TERRAIN_NAMES } from './maps.js';
 

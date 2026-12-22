@@ -89,7 +89,7 @@ export default function register(ui, game) {
     } else {
       p('你精通了', h('b', { class: 'tn-v-hl' }, crafts().map((k) => C.CRAFT_KINDS[k].name).join('和')), '，往后就靠这两门手艺过日子啦。');
       ruled.appendChild(craftRows(crafts()));
-      p(h('span', { class: 'tn-v-lmuted' }, '缺什么可以去交易行看看，邻居的摊位上也常有好东西。'));
+      p(h('span', { class: 'tn-v-lmuted' }, '缺什么可以去交易行看看，那儿的货都是别的玩家挂的。'));
     }
     ruled.appendChild(h('div', { class: 'tn-v-sign' }, h('span', null, '小城镇长'), h('span', { class: 'tn-v-stamp', 'aria-hidden': 'true' }, '镇')));
     body.appendChild(h('div', { class: 'tn-inset tn-v-paper' }, envelope('tn-v-paperenv'), ruled));

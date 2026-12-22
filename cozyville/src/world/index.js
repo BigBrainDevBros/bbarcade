@@ -3,7 +3,9 @@
      game.world.scene / .player / .toScreen(tx, ty) / .hint() / .charSprite() / .charAnims()
      game.world.travel({ to: 'plaza' | 'town' | 'home' | 'back', town?, uid? })
      game.world.view   现在看的是哪座城、谁的家
-     game.world.refresh()  界面做了会改变场景的事（租摊位、捐工程…）以后叫一声 */
+     game.world.peers  现在和我站在同一个地方的别的真人玩家（presence 给的）
+     game.world.refresh()  界面做了会改变场景的事（租摊位、捐工程…）以后叫一声
+   城里不放假人：画出来的人只有自己和 presence 里的真人玩家。没人在线，城就是空的；没人住的房子、没人租的摊位就空着。 */
 import { createGfx, loadAtlas, createArt, Layer, TILE, Z, zOf } from '../engine/gfx.js';
 import { createInput } from '../engine/input.js';
 import { buildTown, buildWild, buildWild2, buildWild3, buildPlaza, buildHome, NODE_EMPTY, PLOT_W, PLOT_H, HOME_W, HOME_H, HOME_ORIGIN } from './maps.js';
@@ -14,13 +16,19 @@ import { createCombat } from './combat.js';
 import { createMusic } from '../engine/music.js';
 
 const SPEED = 74;                       /* 主角每秒走多少像素（约 4.6 格） */
-const NPC_SPEED = 36;
 const REACH = 30;                       /* 离目标多近才够得着 */
 const DIRV = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
 const HALF = 4, FEET = 4;               /* 脚下碰撞盒：宽 8、高 4 */
 const BUILDERS = { town: buildTown, wild: buildWild, wild2: buildWild2, wild3: buildWild3, plaza: buildPlaza, home: buildHome };
 const WILD_LEVEL = { wild: 1, wild2: 2, wild3: 3 };
 const NODE_VERB = { copper: '挖铜矿', iron: '挖铁矿', gold: '挖金矿', tree: '砍柴', rock: '捡石头', bush: '摘野莓', mushroom: '采蘑菇', herb: '挖野菜', flower: '摘花', grass: '割草', hardwood: '砍硬木', amber: '敲琥珀', truffle: '挖松露', honey: '取蜂蜜', silk: '摘蚕茧', dye: '摘染料花', lingzhi: '采灵芝', goldwood: '砍金丝木', lotus: '摘雪莲', pearl: '取珍珠' };
+const WAVE_EMOTE = 'emote_heart';        /* 打招呼时头顶冒的小图标 */
+const WAVE_GAP = 1.8;                   /* 两次打招呼至少隔几秒（免得连点刷屏） */
+const EMOTE_RE = /^emote_[a-z]{1,12}$/; /* 别人发来的表情名只认这个样子的 */
+const EMOTE_FRESH_MS = 4000;            /* 别人的表情：多久以内的才算“刚刚” */
+const PEER_LABEL_FAR = 120;             /* 别的玩家离多近就标名字 */
+const STALL_LABEL_FAR = 130;            /* 摊位离多近就标摊主的名字 */
+const DIRS = ['up', 'down', 'left', 'right'];
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 export async function createWorld(game, { canvas, scene: startScene = 'town' }) {
@@ -58,24 +66,25 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   let target = null;                    /* 现在对着的东西 */
   /* 现在看的是哪座城（自己的还是串门）、谁的家 */
   const view = { town: me.town || 'T1', visiting: false, home: null };
-  let members = [], bySlot = new Map();
-  const npcs = [];                      /* 城里不在线的邻居（游客模式下就是全部邻居） */
-  const crowd = [];                     /* 广场上的人：摊主和闲逛的 */
-  const peers = new Map();              /* 在线的别的玩家（presence） */
+  let members = [], bySlot = new Map(), membersTown = null;   /* 这座城的住户（真人；只有自己时就只有自己） */
+  const peers = new Map();              /* 和我在同一个地方的别的真人玩家（presence）：uid → { actor, tx, ty, emoteAt, lookT } */
   const effects = [];                   /* 一次性的小特效 */
   const taken = { 2: new Set(), 3: new Set() };   /* 今天已经被采走的二、三级节点 */
   let stalls = [], project = null, furn = [];
   /* 打怪：怪、挥剑、心。出错只关掉它自己 */
   const combat = createCombat({ game, art, player, effects, scene: () => cur, move: (dx, dy) => tryMove(dx, dy), faint: faintBack });
-  let lastUsed = null, saveT = 0, fishAt = null, ripe = [], ripeT = 0, stepT = 0, tintT = 0, time = 0, running = false, farmDirty = true, farmTick = 0, nodeSig = '', presenceT = 0, membersT = 0, pollT = 0, switching = false, refreshT = null;
+  let lastUsed = null, saveT = 0, fishAt = null, ripe = [], ripeT = 0, stepT = 0, tintT = 0, time = 0, running = false, farmDirty = true, farmTick = 0, nodeSig = '', presenceT = 0, membersT = 0, pollT = 0, switching = false, refreshT = null, waveT = -99, emoteN = 0, emoteAt = 0;
 
   const myUid = () => game.state && game.state.uid;
   const inv = (id) => (game.state && game.state.inv && game.state.inv[id]) || 0;
   const itemName = (id) => { const it = (game.content.ITEMS || {})[id]; return (it && it.name) || id; };
   const atHomeTown = () => !view.visiting;
+  /* 能不能请朋友来住（联网了才有邀请链接，界面也得装好了） */
+  const canInvite = () => { try { const inv = B().invite; return !!(inv && inv.on && game.ui && game.ui.open); } catch (e) { return false; } };
+  const peerName = (p) => (p && p.actor && p.actor.name) || '邻居';
 
   const world = {
-    gfx, art, input, scenes, player, npcs, peers, crowd, view, sceneOf,
+    gfx, art, input, scenes, player, peers, view, sceneOf,
     get scene() { return cur ? cur.map.id : null; },
     get target() { return target; },
     toScreen(tx, ty) { return gfx.toScreen(tx * TILE, ty * TILE); },
@@ -112,7 +121,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       if (t.node.gone) return { text: '今天被人采走了', can: false };
       return t.node.ready === false ? { text: '还没长出来', can: false } : { text: NODE_VERB[t.node.kind] || '采集', can: true };
     }
-    if (t.type === 'npc') return { text: '和' + t.npc.actor.name + '打招呼', can: true };
+    if (t.type === 'peer') return { text: '向 ' + peerName(t.peer) + ' 打招呼', can: true };
     if (t.type === 'mob') return combat.hint(t.mob);
     if (t.type === 'water') return { text: '钓鱼', can: game.tool === 'rod' };
     if (t.type === 'floor') return { text: '摆在这儿', can: true };
@@ -127,10 +136,12 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       const plain = { station: '收购站', seedshop: '种子铺', market: '交易行', notice: '留言板', tram: '电车站', well: '水井', workbench: '锻造台', loom: '裁缝台', project: '小城工程', guestbook: '留言本' }[k];
       if (plain) return { text: plain, can: true };
       if (k === 'stall') { const st = stalls.find((x) => x.slot === t.spot.slot); return st && st.uid ? { text: (st.mine ? '我' : st.name) + '的摊位', can: true } : { text: '空摊位 · 可以租', can: true }; }
-      if (k === 'stove') return mine ? { text: '做饭', can: true } : { text: (owner ? owner.name : '别人') + '家的灶台', can: false };
-      if (k === 'door') return mine ? { text: '回家', can: true } : owner ? { text: '去' + owner.name + '家看看', can: true } : { text: '空房子', can: false };
-      if (k === 'sign') return { text: mine ? '我的地' : owner ? owner.name + '的地' : '空地', can: false };
-      if (k === 'mailbox') return mine ? { text: '看看信箱', can: true } : { text: (owner ? owner.name + '家' : '空房子') + '的信箱', can: false };
+      /* 没人住的房子、地、信箱：在自己城里而且能发邀请时，点一下就是“请朋友来住” */
+      const invitable = !mine && !owner && atHomeTown() && canInvite(), more = invitable ? ' · 请朋友来安家' : '';
+      if (k === 'stove') return mine ? { text: '做饭', can: true } : { text: owner ? owner.name + '家的灶台' : '空房子的灶台', can: false };
+      if (k === 'door') return mine ? { text: '回家', can: true } : owner ? { text: '去' + owner.name + '家看看', can: true } : { text: '空房子' + more, can: invitable };
+      if (k === 'sign') return mine ? { text: '我的地', can: false } : owner ? { text: owner.name + '的地', can: false } : { text: '空地' + more, can: invitable };
+      if (k === 'mailbox') return mine ? { text: '看看信箱', can: true } : owner ? { text: owner.name + '家的信箱', can: false } : { text: '空房子的信箱' + more, can: invitable };
     }
     return null;
   }
@@ -148,7 +159,8 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     player.x = s.x; player.y = s.y; if (dir) player.dir = dir;
     path = null; pending = null; target = null; nodeSig = ''; peers.clear();
     combat.enter(cur.map);
-    try { const b = B(); b.presence.leave(); b.presence.join(presenceKey(name), { name: player.name, look: player.look }); } catch (e) { /* 游客模式没有 */ }
+    /* 先把“我站在哪儿”报成新地方的位置，再进这个地方的频道（不然别人第一眼看到的是我在上一个地方的坐标） */
+    try { const b = B(), at = myPos(); b.presence.leave(); b.presence.update(at); b.presence.join(presenceKey(name), { name: player.name, look: player.look, x: at.x, y: at.y, dir: at.dir }); } catch (e) { /* 没有 presence 就算了 */ }
     game.emit('scene', name);
     refreshScene();
   }
@@ -199,66 +211,21 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     return false;
   }
 
-  /* ---------------- 同城的人 ---------------- */
+  /* ---------------- 同城的人 ----------------
+     members = 这座城的住户，全是真人（自己城里含自己；只有自己时就只有自己一个）。
+     没人住的门牌不在名单里：bySlot.get(slot) 拿不到，就是空房子。
+     这里只管门牌和地里的庄稼；人只有在线、而且和我在同一个地方时才画出来（见 wirePresence）。 */
   async function refreshMembers() {
-    const b = B();
-    members = await ask(() => (view.visiting ? b.town.members(view.town) : b.town.members()), []);
+    const b = B(), town = view.town, visiting = view.visiting;
+    const got = await ask(() => (visiting ? b.town.members(town) : b.town.members()), null);
+    if (view.town !== town || view.visiting !== visiting) return;   /* 等的时候换了城：这份名单不是现在这座城的 */
+    if (Array.isArray(got)) { members = got.filter((m) => m && m.uid != null && Number.isInteger(m.slot)); membersTown = town; }
+    /* 没问到（断网）：还是这座城就先用着上一份，别让邻居的房子忽然变成空房子 */
+    else if (membersTown !== town) { members = []; membersTown = town; }
     bySlot = new Map(); for (const m of members) bySlot.set(m.slot, m);
     deco.setHomes(scenes.town, bySlot, game.state && game.state.slot, atHomeTown());
-    /* 不在线的邻居由这里演（在线的走 presence）。按 uid 对齐，别每次重建让人瞬移。 */
-    const want = members.filter((m) => m.uid !== myUid());
-    for (let i = npcs.length - 1; i >= 0; i--) if (!want.find((m) => m.uid === npcs[i].uid)) npcs.splice(i, 1);
-    for (const m of want) {
-      let n = npcs.find((k) => k.uid === m.uid);
-      if (!n) { n = makeNpc(m); npcs.push(n); }
-      else if (factory.lookKey(m.look) !== factory.lookKey(n.actor.look)) n.actor.setLook(m.look);
-      n.member = m; n.actor.name = m.name;
-    }
     farmDirty = true;
   }
-  function seeded(str) { let s = [...String(str)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7); return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
-  function makeNpc(m) {
-    const town = scenes.town, plot = town.map.plots[m.slot] || town.map.plots[0];
-    const a = new Actor(factory, m.look, m.name), rnd = seeded(m.uid);
-    /* 一开始都在自己地里 */
-    a.x = (plot.farm.x + 1 + rnd() * (PLOT_W - 2)) * TILE; a.y = (plot.farm.y + 1 + rnd() * (PLOT_H - 2)) * TILE; a.dir = ['down', 'left', 'right', 'up'][(rnd() * 4) | 0];
-    return { uid: m.uid, member: m, actor: a, plot, rnd, wait: rnd() * 5, path: null, work: 0, scene: town };
-  }
-  function npcThink(n) {
-    const sc = n.scene, r = n.rnd();
-    let goal;
-    if (sc === scenes.town) {
-      const plot = n.plot;
-      if (r < 0.42) { goal = { x: (plot.farm.x + n.rnd() * PLOT_W) * TILE, y: (plot.farm.y + 0.6 + n.rnd() * (PLOT_H - 0.6)) * TILE }; n.work = 2 + n.rnd() * 4; }
-      else if (r < 0.7) { const spots = sc.map.spots.filter((s) => ['station', 'seedshop', 'market', 'notice', 'well', 'workbench', 'loom'].includes(s.kind)); const s = spots[(n.rnd() * spots.length) | 0]; goal = { x: s.x + (n.rnd() - 0.5) * 30, y: s.y + 10 + n.rnd() * 14 }; n.work = 0; }
-      else if (r < 0.88) { goal = { x: (18 + n.rnd() * 20) * TILE, y: (24 + n.rnd() * 7) * TILE }; n.work = 0; }
-      else { const other = sc.map.plots[(n.rnd() * sc.map.plots.length) | 0]; goal = { x: other.gate.x + (n.rnd() - 0.5) * 20, y: other.gate.y + 14 }; n.work = 0; }
-    } else {
-      /* 广场上闲逛的人：在摊位、大厅、雕像之间转 */
-      const spots = sc.map.spots; const s = spots[(n.rnd() * spots.length) | 0];
-      goal = r < 0.75 ? { x: s.x + (n.rnd() - 0.5) * 34, y: s.y + 12 + n.rnd() * 16 } : { x: (10 + n.rnd() * 30) * TILE, y: (14 + n.rnd() * 16) * TILE };
-      n.work = 0;
-    }
-    n.path = sc.findPath(n.actor.x, n.actor.y, goal.x, goal.y, 2500);
-    if (!n.path) n.wait = 1 + n.rnd() * 2;
-  }
-  function npcUpdate(n, dt) {
-    const a = n.actor;
-    if (n.fixed) { a.moving = false; a.update(dt); return; }
-    if (n.path && n.path.length) {
-      const p = n.path[0], dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy), step = NPC_SPEED * dt;
-      if (d <= step) { a.x = p.x; a.y = p.y; n.path.shift(); }
-      else { a.x += (dx / d) * step; a.y += (dy / d) * step; a.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'; }
-      a.moving = true;
-      if (!n.path.length) { n.path = null; n.wait = (n.work || 0) + 1.5 + n.rnd() * 5; if (n.work) { a.dir = 'down'; } else if (n.rnd() < 0.25) a.say(['emote_note', 'emote_heart', 'emote_zzz'][(n.rnd() * 3) | 0], 2); }
-    } else {
-      a.moving = false; n.wait -= dt;
-      if (n.work > 0) { n.work -= dt; if (a.lock <= 0 && n.rnd() < dt * 0.9) a.play('use', 360); }
-      if (n.wait <= 0) npcThink(n);
-    }
-    a.update(dt);
-  }
-  const actorsHere = () => (cur === scenes.town ? npcs : cur === scenes.plaza ? crowd : []);
 
   /* ---------------- 场景里会变的东西：工程建筑、摊位、家具、被采走的节点 ---------------- */
   function refreshSoon() { clearTimeout(refreshT); refreshT = setTimeout(refreshScene, 250); }
@@ -275,15 +242,15 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       cur.setHidden((p) => p.kind === 'well' && done.has('fountain'));
       cur.setExtra(extra);
     } else if (id === 'plaza') {
-      stalls = await ask(() => B().stalls.list(), []);
+      const rows = await ask(() => B().stalls.list(), []);
       if (cur !== here) return;
+      stalls = Array.isArray(rows) ? rows.filter(Boolean) : [];
       const extra = [];
       for (const st of cur.map.stalls) {
         const s = stalls.find((x) => x.slot === st.slot && x.uid);
         extra.push({ frame: s ? 'stall_' + 'abc'[st.slot % 3] : 'stall_empty', x: st.x, y: st.y, foot: [30, 10] });
       }
-      cur.setExtra(extra);
-      buildCrowd();
+      cur.setExtra(extra);   /* 摊主的名字写在摊位上头的小牌子上（见 drawLabels），摊位后面不站人 */
     } else if (id === 'home') {
       buildFurniture();
     } else if (WILD_LEVEL[id] > 1) {
@@ -291,24 +258,6 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       const list = await ask(() => B().wild.taken(lv), []);
       taken[lv] = new Set(list);
       syncNodes(true);
-    }
-  }
-  /* 广场上的人：每个有主的摊位后面站着摊主，再加几个闲逛的 */
-  async function buildCrowd() {
-    const plaza = scenes.plaza; crowd.length = 0;
-    for (const st of plaza.map.stalls) {
-      const s = stalls.find((x) => x.slot === st.slot && x.uid); if (!s || s.uid === myUid()) continue;
-      const a = new Actor(factory, s.look, s.name); a.x = st.x + 24; a.y = st.y + 3; a.dir = 'down'; /* 摊主站在摊位右手边招呼客人 */
-      crowd.push({ uid: 'stall:' + s.uid, actor: a, fixed: true, rnd: seeded(s.uid), scene: plaza, stall: st.slot });
-    }
-    const towns = await ask(() => B().town.list(), []);
-    const other = towns.find((t) => !t.mine);
-    const walkers = other ? await ask(() => B().town.members(other.id), []) : [];
-    for (const m of walkers.slice(0, 7)) {
-      if (m.uid === myUid() || crowd.find((c) => c.uid === 'stall:' + m.uid)) continue;
-      const a = new Actor(factory, m.look, m.name), rnd = seeded(m.uid + 'p');
-      a.x = (12 + rnd() * 26) * TILE; a.y = (15 + rnd() * 14) * TILE;
-      crowd.push({ uid: 'walk:' + m.uid, actor: a, rnd, wait: rnd() * 4, path: null, work: 0, scene: plaza });
     }
   }
   /* 家具：自己家读自己的状态，别人家读拿到的快照 */
@@ -388,8 +337,8 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     let best = null, bd = 1e9;
     for (const sp of cur.map.spots) { const d = Math.hypot(sp.x - wx, sp.y - wy); if (d < sp.r + slack && d < bd) { bd = d; best = { type: 'spot', spot: sp, wx: sp.x, wy: sp.y }; } }
     for (const n of cur.map.nodes) { const d = Math.hypot(n.x - wx, n.y - 6 - wy); if (d < 13 + slack && d < bd) { bd = d; best = { type: 'node', node: n, wx: n.x, wy: n.y - 2 }; } }
-    /* 邻居、广场上的人：能打招呼 */
-    for (const n of actorsHere()) { if (n.fixed) continue; const d = Math.hypot(n.actor.x - wx, n.actor.y - 10 - wy); if (d < 11 + slack && d < bd) { bd = d; best = { type: 'npc', npc: n, wx: n.actor.x, wy: n.actor.y - 6 }; } }
+    /* 别的真人玩家：能打招呼 */
+    for (const [uid, p] of peers) { const a = p.actor; if (!a) continue; const d = Math.hypot(a.x - wx, a.y - 10 - wy); if (d < 11 + slack && d < bd) { bd = d; best = peerTarget(uid, p); } }
     if (cur === scenes.home) for (const f of furn) { const d = Math.hypot(f.x - wx, f.y - wy); if (d < 12 + slack + (f.meta.w > 1 ? 6 : 0) && d < bd) { bd = d; best = { type: 'furn', i: f.i, item: f.item, wx: f.x, wy: f.y }; } }
     return best;
   }
@@ -398,6 +347,8 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     if (cur.map.indoor || !cur.isWater(tx, ty)) return null;
     return { type: 'water', spot: cur.map.fishZone ? cur.map.fishZone(ty) : 'river', wx: tx * TILE + 8, wy: ty * TILE + 8 };
   }
+  /* 别的玩家当目标：人会走动，位置跟着人走 */
+  const peerTarget = (uid, p) => ({ type: 'peer', uid, peer: p, get wx() { return p.actor.x; }, get wy() { return p.actor.y - 6; } });
   /* 怪当目标：位置跟着怪走 */
   const mobTarget = (m) => (m ? { type: 'mob', mob: m, get wx() { return m.x; }, get wy() { return m.y - 5; } } : null);
   /* 键盘：看面前那一格 / 面前的东西（野外面前有怪就先对着怪） */
@@ -445,7 +396,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       else if (res.error) ui.toast(res.error.msg, 'bad');
       return;
     }
-    if (t.type === 'npc') return greet(t.npc);
+    if (t.type === 'peer') return wave(t);
     if (t.type === 'mob') return combat.attack(t.mob);
     if (t.type === 'node') {
       if (t.node.gone) return ui.toast('今天被人抢先采走了，明天再来', 'info');
@@ -487,30 +438,24 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       if (k === 'stall') return ui.open('stall', { slot: t.spot.slot });
       if (k === 'guestbook') return ui.open('guestbook', { uid: (view.home && view.home.uid) || myUid() });
       if (k === 'well') return ui.toast(project && (project.done || []).includes('fountain') ? '喷泉哗哗地响' : '井水清清的', 'info');
-      if (k === 'stove') return mine ? ui.open('cook') : ui.toast((owner ? owner.name : '别人') + '家的灶台', 'info');
-      if (k === 'door') { if (mine) return travel({ to: 'home' }); if (owner) return travel({ to: 'home', uid: owner.uid }); return ui.toast('这间还空着，等新邻居', 'info'); }
-      if (k === 'sign') return ui.toast(mine ? '这是你的地' : owner ? owner.name + '的地' : '这块地还空着', 'info');
-      if (k === 'mailbox') return mine ? (ui.letter ? ui.letter() : ui.open('letter')) : ui.toast(owner ? '这是' + owner.name + '家的信箱' : '这个信箱还空着', 'info');
+      /* 没人住的：在自己城里而且能发邀请，就打开“请朋友来住”；不然只说一句还空着 */
+      const vacant = (msg) => (atHomeTown() && canInvite() ? ui.open('invite') : ui.toast(msg, 'info'));
+      if (k === 'stove') return mine ? ui.open('cook') : ui.toast(owner ? owner.name + '家的灶台' : '空房子的灶台，还没人用', 'info');
+      if (k === 'door') { if (mine) return travel({ to: 'home' }); if (owner) return travel({ to: 'home', uid: owner.uid }); return vacant('这间还空着，等新邻居'); }
+      if (k === 'sign') return mine ? ui.toast('这是你的地', 'info') : owner ? ui.toast(owner.name + '的地', 'info') : vacant('这块地还空着');
+      if (k === 'mailbox') return mine ? (ui.letter ? ui.letter() : ui.open('letter')) : owner ? ui.toast('这是' + owner.name + '家的信箱', 'info') : vacant('这个信箱还空着');
     }
   }
-  /* 和邻居打招呼：对方停下来转向你，说一句应景的话 */
-  const HELLO = {
-    any: ['今天天气真好。', '吃了吗？', '你家的地打理得不错嘛。', '交易行里有便宜货，去看看。', '收购站的价钱太低了，我都挂交易行。', '坐电车去广场逛逛吧，摊位上东西多。', '野外的蘑菇今天长出来了吗？', '钓鱼要等鱼漂沉下去再收竿，别急。', '饿了就吃点东西，能补体力。', '二级野外的东西每天就那么多，得赶早。', '没有的东西别硬撑，找会做的人买。'],
-    spring: ['春天种土豆正好。', '白菜冬春都能种，我种了一片。'], summer: ['夏天的番茄收了还会再长，划算。', '玉米长得慢，但是值钱。'],
-    autumn: ['秋天该种南瓜了，就是要等半天。', '棉花留着，裁缝收。'], winter: ['冬天能种的不多，萝卜顶着吧。', '天冷了，多喝点鱼汤。'],
-    night: ['这么晚还不睡？', '晚上钓鱼安静。'], morning: ['早啊！', '一早起来先浇水。'],
-    plaza: ['这儿比城里热闹多了。', '租个摊位卖东西不收手续费。', '我是坐电车从别的城过来的。', '大厅里什么都查得到。'],
-  };
-  function greet(n) {
-    const a = n.actor, dx = player.x - a.x, dy = player.y - a.y;
-    a.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
-    n.path = null; n.wait = 3.5; n.work = 0; a.moving = false;
-    const h = hourNow(); let pool = cur === scenes.plaza ? HELLO.plaza.concat(HELLO.any.slice(0, 4)) : HELLO.any.concat(HELLO[rules.time ? rules.time.season(game.now()) : 'spring'] || []);
-    if (h >= 21 || h < 5) pool = pool.concat(HELLO.night); else if (h < 9) pool = pool.concat(HELLO.morning);
-    n.said = ((n.said == null ? Math.floor(Math.random() * pool.length) : n.said + 1 + Math.floor(Math.random() * 3))) % pool.length;
-    a.say(['emote_note', 'emote_heart', 'emote_exclaim'][n.said % 3], 2.2); player.say('emote_note', 1.4);
+  /* 向别的玩家打招呼：自己头顶冒个小图标；表情跟着位置一起报出去，对方那边也看得见 */
+  function wave(t) {
+    const p = peers.get(t.uid);
+    if (!p || p !== t.peer) return game.ui.toast('人已经走开了', 'info');
+    if (time - waveT < WAVE_GAP) return;
+    waveT = time;
+    player.say(WAVE_EMOTE, 1.6);
+    presenceT = 1;                       /* 下一帧就报，别让对方等 */
     game.sfx.play('open');
-    game.ui.toast(a.name + '：' + pool[n.said], 'info');
+    game.ui.toast('你向 ' + peerName(p) + ' 打了招呼', 'info');
   }
   function spark(kind, wx, wy) {
     const name = kind === 'water' ? 'drop' : kind === 'till' || kind === 'plant' ? 'dust' : 'sparkle';
@@ -642,7 +587,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       if (a) f = art.frame(a.frames[Math.floor(time * (a.fps || 3) + p.x * 0.07) % a.frames.length]); else f = art.frame(p.frame);
       dyn.add(f, p.x, p.y, Z.ground);
     }
-    for (const n of actorsHere()) drawActor(n.actor);
+    /* 画出来的人只有两种：别的真人玩家，和自己 */
     for (const p of peers.values()) if (p.actor) drawActor(p.actor);
     if (!combat.hidePlayer()) drawActor(player);   /* 挨打以后闪一秒 */
     mobLayer.begin(); combat.draw(dyn, mobLayer); mobLayer.end();
@@ -669,24 +614,31 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     deco.draw(cur, player, hourNow());
   }
 
-  /* 头顶的名字：只给离得近的人标，免得满屏都是字 */
+  /* 小名牌：别的玩家头顶的名字、有主的摊位上头摊主的名字。只标离得近的，免得满屏都是字。
+     名字是别人起的：只当文字放进去（textContent），不当网页内容。 */
   const labelBox = document.getElementById('labels'), labelEls = new Map();
+  const short = (name, n) => { const all = [...String(name || '')]; return all.length > n ? all.slice(0, n).join('') + '…' : all.join(''); };
   function drawLabels() {
     if (!labelBox) return;
     const seen = new Set();
-    const put = (key, a, far) => {
-      if (!a.name) return;
-      if (Math.hypot(a.x - player.x, a.y - player.y) > (far || 78)) return;
+    const put = (key, text, wx, wy, far, cls) => {
+      if (!text) return;
+      if (Math.hypot(wx - player.x, wy - player.y) > far) return;
       let el = labelEls.get(key);
-      if (!el) { el = document.createElement('div'); el.className = 'nm'; labelBox.appendChild(el); labelEls.set(key, el); }
-      if (el.textContent !== a.name) el.textContent = a.name;
-      const p = gfx.toScreen(a.x, a.y - 31);
+      if (!el) { el = document.createElement('div'); labelBox.appendChild(el); labelEls.set(key, el); }
+      if (el.className !== cls) el.className = cls;
+      if (el.textContent !== text) el.textContent = text;
+      const p = gfx.toScreen(wx, wy);
       el.style.transform = 'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px) translate(-50%,-100%)';
       seen.add(key);
     };
-    if (!game.paused) {
-      for (const n of actorsHere()) put(n.uid, n.actor, n.fixed ? 110 : 78);
-      for (const [uid, p] of peers) if (p.actor) put(uid, p.actor);
+    if (!game.paused && cur) {
+      for (const [uid, p] of peers) if (p.actor) put('p:' + uid, p.actor.name, p.actor.x, p.actor.y - 31, PEER_LABEL_FAR, 'nm');
+      /* 广场：有人租了的摊位，把摊主的名字标在棚子上头（自己的写“我的摊位”） */
+      if (cur === scenes.plaza) for (const st of cur.map.stalls) {
+        const s = stalls.find((x) => x.slot === st.slot && x.uid); if (!s) continue;
+        put('stall:' + st.slot, s.mine ? '我的摊位' : short(s.name || '邻居', 6) + '的摊位', st.x, st.y - 35, STALL_LABEL_FAR, s.mine ? 'nm stall me' : 'nm stall');
+      }
     }
     for (const [k, el] of labelEls) if (!seen.has(k)) { el.remove(); labelEls.delete(k); }
   }
@@ -715,7 +667,6 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     const hitStop = combat.frozen();     /* 打中的一瞬间停几帧（这几帧按的键留到下一帧再算） */
     if (!hitStop) updatePlayer(dt);
     combat.update(dt, game.paused || switching);
-    for (const n of actorsHere()) npcUpdate(n, dt);
     for (const p of peers.values()) peerUpdate(p, dt);
     for (const e of effects) e.t += dt;
     /* 自己地里熟了的，隔一会儿闪一下，提醒该收了 */
@@ -728,7 +679,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     tintT += dt; if (tintT > 20) { tintT = 0; applyTint(); }
     musicT += dt; if (musicT > 1.5 && musicOn) { musicT = 0; music.update({ scene: cur && cur.map.id, hour: hourNow() }); }
     saveT += dt; if (saveT > 3) { saveT = 0; savePos(); }
-    presenceT += dt; if (presenceT > 0.13) { presenceT = 0; try { B().presence.update({ x: Math.round(player.x), y: Math.round(player.y), dir: player.dir, anim: player.anim }); } catch (e) { /* 没有就算了 */ } }
+    presenceT += dt; if (presenceT > 0.13) { presenceT = 0; try { B().presence.update(myPos()); } catch (e) { /* 没有就算了 */ } }
     camera(); deco.tick(dt, cur); draw();
     if (!hitStop) input.endFrame();
     requestAnimationFrame(frame);
@@ -744,28 +695,50 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     await switchScene('town', gate, 'down');
     game.ui.toast('你被打晕了，醒来已经在城门口' + (lost ? '，体力少了 ' + lost + ' 点' : '') + '。东西一样没丢', 'info');
   }
-  /* 在线的别的玩家：位置是隔一会儿才来一次的，这里平滑一下 */
+  /* 报给别人的：我站在哪儿、朝哪边、在干什么、头顶冒着什么表情（emoteAt = 这个表情是什么时候冒出来的） */
+  function myPos() {
+    if (player.emoteN !== emoteN) { emoteN = player.emoteN; emoteAt = game.now(); }
+    const emote = player.emote && EMOTE_RE.test(player.emote) ? player.emote : '';
+    return { x: Math.round(player.x), y: Math.round(player.y), dir: player.dir, anim: player.anim, emote, emoteAt };
+  }
+  /* 别的真人玩家：位置是隔一会儿才来一次的，这里平滑一下 */
   function peerUpdate(p, dt) {
     const a = p.actor; if (!a) return;
     const dx = p.tx - a.x, dy = p.ty - a.y, d = Math.hypot(dx, dy);
     if (d > 120) { a.x = p.tx; a.y = p.ty; } else if (d > 0.5) { const s = Math.min(d, SPEED * 1.15 * dt); a.x += (dx / d) * s; a.y += (dy / d) * s; }
     a.moving = d > 1; a.update(dt);
   }
+  /* presence 给的是“现在和我在同一个地方的真人”。别人发来的东西一律不信：坐标收进地图里，方向、表情只认认识的，名字只当文字用。 */
   function wirePresence() {
+    const clamp = (v, hi, d) => (Number.isFinite(v) ? Math.max(0, Math.min(hi, v)) : d);
     try {
       B().presence.onPeers((map) => {
+        if (!map || typeof map.entries !== 'function') return;
+        const now = game.now(), W = cur ? cur.pxW : 1e4, H = cur ? cur.pxH : 1e4;
         for (const [uid, v] of map) {
-          if (uid === myUid()) continue;
+          if (!v || uid === myUid()) continue;
           let p = peers.get(uid);
-          if (!p) { p = { actor: new Actor(factory, v.look, v.name), tx: v.x, ty: v.y }; p.actor.x = v.x; p.actor.y = v.y; peers.set(uid, p); }
-          p.tx = v.x; p.ty = v.y; p.actor.dir = v.dir || 'down'; p.actor.name = v.name || '';
+          const x = clamp(v.x, W, p ? p.tx : 0), y = clamp(v.y, H, p ? p.ty : 0);
+          const name = typeof v.name === 'string' ? [...v.name].slice(0, 16).join('') : '';
+          const emote = typeof v.emote === 'string' && EMOTE_RE.test(v.emote) && art.has(v.emote) ? v.emote : '';
+          const at = Number.isFinite(v.emoteAt) && v.emoteAt > 0 ? v.emoteAt : 0;
+          const fresh = at > 0 && Math.abs(now - at) < EMOTE_FRESH_MS;
+          if (!p) {
+            p = { actor: new Actor(factory, v.look, name), tx: x, ty: y, emoteAt: 0, lookT: time };
+            p.actor.x = x; p.actor.y = y; peers.set(uid, p);
+          } else if (time - p.lookT > 5 && factory.lookKey(v.look) !== factory.lookKey(p.actor.look)) { p.actor.setLook(v.look); p.lookT = time; }   /* 换了衣服（隔几秒才认一次） */
+          p.tx = x; p.ty = y; p.actor.dir = DIRS.includes(v.dir) ? v.dir : 'down'; p.actor.name = name;
           if (v.anim === 'use' && p.actor.anim !== 'use') p.actor.play('use', 300);
-          /* 在线的人不再由假邻居演 */
-          const i = npcs.findIndex((n) => n.uid === uid); if (i >= 0) npcs.splice(i, 1);
+          /* 对方头顶刚冒出一个新表情（打招呼、帮浇水…）：这边也冒一下。
+             “刚刚”按两边的钟算（4 秒以内）；两台设备的钟对不上时，只要比上一次见到的新也算。旧的不重播。 */
+          if (at && at !== p.emoteAt) {
+            if (emote && (fresh || (p.emoteAt > 0 && at > p.emoteAt))) p.actor.say(emote, 1.6);
+            p.emoteAt = at;
+          }
         }
         for (const uid of [...peers.keys()]) if (!map.has(uid)) peers.delete(uid);
       });
-    } catch (e) { /* 游客模式没有 presence */ }
+    } catch (e) { /* 这个后端没有 presence */ }
   }
 
   function start() {

@@ -1,6 +1,7 @@
 /* 界面入口：initUI(game) → ui（接口见 ARCHITECTURE.md「界面接口」）。
    A 的东西（HUD、背包、种子铺、收购站）直接装；B 的模块按 parts.js 的清单异步装上，
-   装好之前 ui.open('market') 之类会打开一个“还在装修”的小面板，不会崩。 */
+   装好之前 ui.open('market') 之类会打开一个“还在装修”的小面板，不会崩。
+   城里别的人都是真人玩家（没登录的单机试玩里只有自己）；ui.open('invite') 是邀请朋友的面板。 */
 import * as core from './core.js';
 import { PARTS } from './parts.js';
 import { initHud } from './hud.js';
@@ -32,8 +33,9 @@ export function initUI(game) {
   registerShop(ui, game);
   ui.hud = initHud(ui, game);
   // ARCHITECTURE 里列着的别名
-  core.registerPanel('neighbors', (p) => (core.hasPanel('notice') ? core.openByName('notice', p)
-    : core.openPanel({ name: 'neighbors', title: '邻居', icon: 'friends', width: 220, render(b) { b.appendChild(core.emptyState('还在装修，过几天再来', 'lock')); } })));
+  // 'neighbors'：同城的人（都是真人玩家）。就是留言板的“同城的人”那一页
+  core.registerPanel('neighbors', (p) => (core.hasPanel('notice') ? core.openByName('notice', { tab: 'people', ...(p || {}) })
+    : core.openPanel({ name: 'neighbors', title: '同城的人', icon: 'friends', width: 220, render(b) { b.appendChild(core.emptyState('还在装修，过几天再来', 'lock')); } })));
 
   // B 的模块：清单里有的才加载；某一个坏了不影响别的
   ui.ready = Promise.all(PARTS.map(async (name) => {

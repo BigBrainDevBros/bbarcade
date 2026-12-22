@@ -57,7 +57,7 @@ export default function register(ui, game) {
   let offState = null, pending = false;
   const typing = () => { const a = document.activeElement; return !!(a && a.tagName === 'INPUT' && a.closest('.tn-p-market')); };
 
-  // 挂单被邻居买走：不管面板开没开都提示一句
+  // 挂单被别的玩家买走（买家都是真人，没人会自动来买）：不管面板开没开都提示一句
   game.on('events', (evs) => {
     for (const e of evs || []) {
       if (e.type !== 'market_sold') continue;
@@ -254,7 +254,7 @@ export default function register(ui, game) {
       h('div', { class: 'tn-inset' }, itemIcon(r.item), h('span', { class: 'tn-b-qty tn-num' }, '×' + r.qty)),
       h('div', { class: 'tn-col tn-b-mwho' },
         h('div', { class: 'tn-row' }, h('span', { class: 'tn-name' }, itemName(r.item)), r.mine ? badge('我的') : null),
-        h('span', { class: 'tn-muted tn-small tn-b-seller' }, uiIcon('user'), r.mine ? '我挂的' : (r.sellerName || '邻居')),
+        h('span', { class: 'tn-muted tn-small tn-b-seller' }, uiIcon('user'), r.mine ? '我挂的' : (r.sellerName || '别的玩家')),
         // 种子买回去也得会种：没精通种地的种子标出来
         it.cat === 'seed' ? lockTag(game, r.item) : null,
       ),
@@ -312,7 +312,8 @@ export default function register(ui, game) {
       else feeEl.append(h('span', { class: 'tn-muted' }, '5% ·'), coins(fee));
       const vs = sv.price / suggest;
       note.className = 'tn-small tn-b-pnote ' + (vs >= 1.6 ? 'tn-bad' : vs <= 0.5 ? 'tn-bad' : 'tn-muted');
-      note.textContent = vs >= 1.6 ? '太贵了，邻居不会买' : vs >= 1.25 ? '有点贵，要等等才卖得掉' : vs <= it.sell / suggest + 0.001 ? '比收购站还便宜？亏啦' : vs <= 0.85 ? '便宜，很快就卖掉' : '价钱公道';
+      // 买家都是别的玩家：这里只说价钱高低，卖不卖得掉由他们定
+      note.textContent = vs >= 1.6 ? '比建议价贵很多，别的玩家多半不会买' : vs >= 1.25 ? '有点贵，要等有人愿意出这个价' : vs <= it.sell / suggest + 0.001 ? '比收购站还便宜？亏啦' : vs <= 0.85 ? '便宜，别的玩家看到容易出手' : '价钱公道';
       go.setDisabled(full || st.busy, full ? '已经挂满 10 单了' : st.busy ? '正在挂…' : undefined);
     }
     const note = h('span');
@@ -384,11 +385,11 @@ export default function register(ui, game) {
     if (m.status === 'loading' || m.status === 'idle') { box.appendChild(loadingState('正在找你的挂单…')); return; }
     if (m.status === 'err') { box.appendChild(errorState('没连上交易行，等会儿再试', () => loadMine())); return; }
     if (!m.rows.length) {
-      box.appendChild(emptyState('还没挂东西。挂出去的货，邻居看上了就会买走，钱自动进口袋。', 'market'));
+      box.appendChild(emptyState('还没挂东西。挂出去的货，别的玩家买走以后，钱自动进口袋。', 'market'));
       box.appendChild(h('div', { class: 'tn-b-center' }, button({ label: '去挂一单', kind: 'plain', small: true, onClick: () => { st.tab = 'sell'; rerender(); } })));
       return;
     }
-    box.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('clock'), '挂着 ' + m.rows.length + ' / ' + MAX_LISTINGS + ' 单。价钱越公道，卖得越快。'));
+    box.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('clock'), '挂着 ' + m.rows.length + ' / ' + MAX_LISTINGS + ' 单。有玩家买走，钱就自动进口袋。'));
     const list = h('div', { class: 'tn-b-list' });
     for (const r of m.rows) {
       const back = button({ label: '撤回', kind: 'plain', small: true, onClick: async () => {

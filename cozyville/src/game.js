@@ -24,9 +24,12 @@ export async function createGame(opts = {}) {
   };
   /* 调试用：网址带 ?debug 时可以用 window.__townSkip（毫秒）把游客模式的时钟往后拨，测作物成熟、换日 */
   const dbg = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug');
-  game.backend = await createBackend(dbg ? { mode: 'local', storage: opts.storage, clock: () => Date.now() + (window.__townSkip || 0) } : { mode: opts.mode || 'auto', storage: opts.storage });
+  game.backend = await createBackend(dbg ? { mode: 'local', storage: opts.storage, live: opts.live, clock: () => Date.now() + (window.__townSkip || 0) } : { mode: opts.mode || 'auto', storage: opts.storage, live: opts.live });
   game.backend.on('state', (s) => game.emit('state', s));
-  game.backend.on('events', (ev) => game.emit('events', ev));
+  /* 界面装好以前出来的消息（刚进城就到的货款、“谁请你来的”）先攒着，等界面好了再说，不然没人听见 */
+  let early = [];
+  game.backend.on('events', (ev) => { if (early) { early.push(...(ev || [])); if (early.length > 60) early = early.slice(-60); } else game.emit('events', ev); });
+  game.on('ready', () => { const list = early; early = null; if (list && list.length) setTimeout(() => game.emit('events', list), 900); });
   game.backend.on('error', (e) => game.emit('error', e));
   /* 后端说“身份变了”（登录、退出、在别处被登出）：最稳的做法是整页重来，按新的身份重新进城 */
   game.backend.on('mode', (m) => { game.emit('mode', m); setTimeout(() => { try { location.reload(); } catch (e) { /* 忽略 */ } }, 600); });

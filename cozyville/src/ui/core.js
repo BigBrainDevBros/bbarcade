@@ -374,21 +374,23 @@ function hideTip(el) { if (tipEl && (!el || tipFor === el)) { tipEl.classList.re
 // 提示（toast）：从下面弹出，最多同时 3 条
 // ---------------------------------------------------------------------------
 let toastBox = null;
-export function toast(text, kind = 'info') {
+export function toast(text, kind = 'info', ms) {
   if (!text) return;
+  // ms：这条多留一会儿（字多的提示用）；不给就按老样子
+  const stay = ms > 0 ? ms : kind === 'bad' ? 2600 : 2200;
   if (!toastBox) { toastBox = h('div', { class: 'tn-toasts', 'aria-live': 'polite' }); uiRoot().appendChild(toastBox); }
   // 同一句话连着来：不叠，只让旧的那条跳一下
   const last = toastBox.lastElementChild;
   if (last && last.dataset.text === text && !last.classList.contains('out')) {
     last.classList.remove('bump'); void last.offsetWidth; last.classList.add('bump');
-    clearTimeout(last._t); last._t = setTimeout(() => dismiss(last), 2200);
+    clearTimeout(last._t); last._t = setTimeout(() => dismiss(last), stay);
     return;
   }
   const icon = kind === 'good' ? 'check' : kind === 'bad' ? 'close' : null;
   const el = h('div', { class: 'tn-toast tn-toast-' + kind, dataset: { text } }, icon ? uiIcon(icon) : null, h('span', null, text));
   toastBox.appendChild(el);
   while (toastBox.children.length > 3) toastBox.firstElementChild.remove();
-  el._t = setTimeout(() => dismiss(el), kind === 'bad' ? 2600 : 2200);
+  el._t = setTimeout(() => dismiss(el), stay);
   if (kind === 'bad') sfx('bad');
 }
 function dismiss(el) { el.classList.add('out'); setTimeout(() => el.remove(), 200); }
@@ -516,8 +518,8 @@ export function openByName(name, params) {
     return null;
   }
 }
-const PLACEHOLDER_TITLE = { market: '交易行', cook: '灶台', look: '换衣服', notice: '留言板', neighbors: '邻居', account: '账号', help: '怎么玩', bag: '背包', seedshop: '种子铺', station: '收购站',
-  crafts: '选手艺', craft: '工作台', letter: '镇长的信', tram: '电车站', stall: '摊位', project: '小城工程', rank: '节日比赛', friends: '好友', guestbook: '留言本' };
+const PLACEHOLDER_TITLE = { market: '交易行', cook: '灶台', look: '换衣服', notice: '留言板', neighbors: '同城的人', account: '账号', help: '怎么玩', bag: '背包', seedshop: '种子铺', station: '收购站',
+  crafts: '选手艺', craft: '工作台', letter: '镇长的信', tram: '电车站', stall: '摊位', project: '小城工程', rank: '节日比赛', friends: '好友', guestbook: '留言本', invite: '邀请朋友' };
 
 // ---------------------------------------------------------------------------
 // 键盘：Esc 关、B / Tab 背包、数字键给快捷栏；面板开着时 E / 空格 / 回车不穿到世界

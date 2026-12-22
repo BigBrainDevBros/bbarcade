@@ -30,6 +30,18 @@
   background: url(../bb/cz/logo-house.png) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
 .cz-title { margin: 0; text-align: center; font-size: calc(10 * var(--u)); font-weight: 900; line-height: 1; letter-spacing: .32em; text-indent: .32em; color: var(--text, #4A3020); }
 .cz-sub { margin: calc(-1 * var(--u)) 0 calc(1 * var(--u)); text-align: center; font-size: 11px; font-weight: 800; letter-spacing: .42em; text-indent: .42em; color: var(--muted, #93714F); }
+/* 邀请信：从朋友发的链接点进来时，登录框上面多一条纸色小卡：一只像素信封（红心火漆，轻轻跳）+ 是谁请的。
+   名字是链接里带来的，页面只把它当文字显示；长名字自己折行，不把卡片撑宽。 */
+.cz-invite { display: flex; align-items: center; gap: calc(3 * var(--u)); box-sizing: border-box; min-width: 0;
+  border-style: solid; border-color: transparent; border-width: calc(3 * var(--u)) calc(4 * var(--u)); padding: calc(1 * var(--u)) 0;
+  border-image: url(assets/ui/card.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; }
+.cz-invite-art { flex: none; line-height: 0; animation: cz-hop 1400ms steps(2) infinite; }
+.cz-env { display: block; width: calc(16 * var(--u)); height: calc(12 * var(--u)); }
+.cz-invite-col { display: grid; gap: calc(1 * var(--u)); min-width: 0; }
+.cz-invite-t { margin: 0; font-size: 14px; font-weight: 800; line-height: 1.4; color: var(--text, #4A3020); overflow-wrap: anywhere; }
+.cz-invite-n { font-weight: 900; color: var(--orange2, #C46F2A); }
+.cz-invite-s { margin: 0; font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--muted, #93714F); }
+@keyframes cz-hop { 50% { transform: translateY(calc(-1 * var(--u))); } }
 .cz-field { position: relative; display: flex; align-items: center; }
 .cz-ico { display: inline-block; flex: none; width: calc(16 * var(--s, 2) * 1px); height: calc(16 * var(--s, 2) * 1px); image-rendering: pixelated;
   background: url(assets/ui_icons.png) no-repeat; background-size: calc(var(--sw, 128) * var(--s, 2) * 1px) calc(var(--sh, 144) * var(--s, 2) * 1px);
@@ -73,5 +85,6 @@
 .cz-chip[hidden] { display: none; }
 /* 竖屏时两块地在画面外，小人走最下面，不从面板后头钻过去 */
 @media (max-aspect-ratio: 1/1) { .cz-walker { bottom: 7%; } }
-@media (max-height: 520px) { .cz-logo { display: none; } .cz-card { padding-top: calc(4 * var(--u)); } }
-@media (prefers-reduced-motion: reduce) { .cz-walker { display: none; } .cz-card { animation: none; } }
+@media (max-width: 719px) { .cz-invite-t { font-size: 13px; } }
+@media (max-height: 520px) { .cz-logo { display: none; } .cz-card { padding-top: calc(4 * var(--u)); } .cz-invite-s { display: none; } }
+@media (prefers-reduced-motion: reduce) { .cz-walker { display: none; } .cz-card, .cz-invite-art { animation: none; } }

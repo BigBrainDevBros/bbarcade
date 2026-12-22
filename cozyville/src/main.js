@@ -13,7 +13,7 @@ async function boot() {
   if (!window.CZ || !window.CZ.gate) throw new Error('账号服务没加载出来');
   await window.CZ.gate();
   step(0.15, '正在进城');
-  const game = await createGame({ mode: 'local', storage: window.CZ.storage });
+  const game = await createGame({ mode: 'local', storage: window.CZ.storage, live: window.CZ.live });
   window.__town = game;
   await window.CZ.afterBoot(game);
   step(0.4, '正在搬东西');

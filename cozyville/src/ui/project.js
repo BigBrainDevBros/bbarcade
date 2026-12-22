@@ -58,7 +58,7 @@ export default function register(ui, game) {
         h('b', { class: 'tn-v-big' }, p.name),
         h('div', { class: 'tn-v-perkline' }, ico(PERK_ICON[p.key] || 'star'), h('span', null, '盖好以后全城：', h('b', null, p.perk || def.perk || ''))),
         bar(pct / 100, 'big'),
-        h('span', { class: 'tn-muted tn-small' }, '大家一起捐，够了就自动开工。多捐的不收。'))));
+        h('span', { class: 'tn-muted tn-small' }, '同城的玩家一起捐，够了就自动开工。多捐的不收。'))));
 
     // ---------------- 每样东西
     body.appendChild(h('div', { class: 'tn-shop-sub' }, '还要这些', divider()));

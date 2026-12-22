@@ -1,8 +1,10 @@
-/* 常驻界面：左上角状态卡（+ 手艺入口）、右上角图标按钮、底部快捷栏、提示条、触屏交互按钮。
+/* 常驻界面：左上角状态卡（+ 手艺入口、邀请朋友的小按钮）、右上角图标按钮、底部快捷栏、提示条、触屏交互按钮。
    完整版：右上角多了比赛、好友；手机上放不下就把声音 / 账号 / 帮助收进“更多”。
+   邀请朋友的小按钮放在状态卡下面、手艺入口旁边：手机上右上角那一排已经满了，这里正好空着一格。
    快捷栏跟着场景变：自己家里列背包里的家具；广场、别人城里、别人家里只留四件工具。 */
 import { h, uiRoot, uiIcon, itemIcon, anyIcon, iconButton, tooltip, itemName, num, sfx, bindKey, isOpen, onPanelChange, currentPanel, SEASON_ZH, openByName, closePanel, toast } from './core.js';
 import { cssV2, craftInfo, KINDS, THEME_ICON, trialOn } from './info.js';
+import { inviteIcon, canInvite } from './invite.js';
 
 const TOOLS = ['hand', 'hoe', 'can', 'rod'];
 const TOOL_NAME = { hand: '空手 · 收菜、开门', hoe: '锄头 · 锄地', can: '水壶 · 浇水', rod: '鱼竿 · 钓鱼' };
@@ -59,7 +61,23 @@ export function initHud(ui, game) {
   const craftsB = h('button', { type: 'button', class: 'tn-v-craftsb' });
   craftsB.addEventListener('click', () => { sfx('click'); craftsB.classList.remove('nag'); toggle('crafts'); });
   tooltip(craftsB, () => { const c = (game.state && game.state.crafts) || []; return trialOn(game) ? '体验日：今天所有手艺都开着，选好两门就提前结束' : c.length >= 2 ? '我的手艺：' + c.map((k) => game.content.CRAFT_KINDS[k].name).join('、') : '每人能精通两门手艺，点这里选'; });
-  hud.appendChild(h('div', { class: 'tn-leftcol' }, status, craftsB));
+  // 邀请朋友：只有图标。登录了、拿得到邀请链接才露出来；城里只有自己时换成醒目的黄油色
+  const inviteB = h('button', { type: 'button', class: 'tn-v-inviteb', 'aria-label': '邀请朋友' }, inviteIcon());
+  inviteB.addEventListener('click', () => { sfx('click'); toggle('invite'); });
+  tooltip(inviteB, () => (inviteB.classList.contains('need') ? '城里还没别人，邀请朋友来做邻居' : '邀请朋友'));
+  inviteB.hidden = true;
+  hud.appendChild(h('div', { class: 'tn-leftcol' }, status, h('div', { class: 'tn-v-leftrow' }, craftsB, inviteB)));
+  let aloneAt = 0;
+  async function drawInvite() {
+    const can = canInvite(game);
+    inviteB.hidden = !can;
+    if (!can) return;
+    const t = Date.now();
+    if (t - aloneAt < 5000) return;
+    aloneAt = t;
+    try { const m = (await game.backend.town.members()) || []; inviteB.classList.toggle('need', m.filter((x) => x && !x.me && x.uid !== game.state.uid).length === 0); }
+    catch (e) { /* 没问到：样子先不变 */ }
+  }
   let lastDay = null, lastSeason = null, lastSt = '', lastCoins = null, lastTheme = '', lastCrafts = null;
 
   function contest() { try { return R.contestView ? R.contestView(game.state, game.now()) : null; } catch (e) { return null; } }
@@ -139,7 +157,7 @@ export function initHud(ui, game) {
   const moreB = iconButton({ icon: 'settings', title: '更多', class: 'tn-v-moreb', onClick: () => setMore(!moreOpen) });
   const topBtns = [
     ['bag', iconButton({ icon: 'bag', title: '背包（B）', onClick: () => toggle('bag') }), true],
-    ['notice', iconButton({ icon: 'note', title: '留言板 · 邻居', onClick: () => toggle('notice') }), true],
+    ['notice', iconButton({ icon: 'note', title: '留言板 · 同城的人', onClick: () => toggle('notice') }), true],
     ['friends', iconButton({ icon: 'friends', title: '好友', onClick: () => toggle('friends') }), true],
     ['rank', iconButton({ icon: 'trophy', title: '节日比赛', onClick: () => toggle('rank') }), true],
     ['sound', soundB, false],
@@ -164,7 +182,7 @@ export function initHud(ui, game) {
   if (narrow) { if (narrow.addEventListener) narrow.addEventListener('change', layoutTop); else if (narrow.addListener) narrow.addListener(layoutTop); }
   window.addEventListener('pointerdown', (e) => { if (moreOpen && !topRow.contains(e.target)) setMore(false); }, true);
   function toggle(name) { setMore(false); const c = currentPanel(); if (c && c.name === name) closePanel(); else openByName(name); }
-  onPanelChange((name) => { for (const [k, b] of topBtns) b.classList.toggle('on', k === name); craftsB.classList.toggle('on', name === 'crafts'); });
+  onPanelChange((name) => { for (const [k, b] of topBtns) b.classList.toggle('on', k === name); craftsB.classList.toggle('on', name === 'crafts'); inviteB.classList.toggle('on', name === 'invite'); });
 
   // ------------------------------------------------------------ 快捷栏 + 提示条
   const hintKey = h('span', { class: 'tn-key' }, 'E');
@@ -210,7 +228,7 @@ export function initHud(ui, game) {
       return itemName(id) + (ok ? ' · 拿着去空地播种' : ' · 要精通种地才能种');
     }
     if (id.startsWith('f_')) return itemName(id) + ' · 对着地板按 E 摆';
-    if (id === 'can' && mode() === 'away') return '水壶 · 帮邻居浇水';
+    if (id === 'can' && mode() === 'away') return '水壶 · 帮别的玩家浇水';
     return TOOL_NAME[id] || itemName(id);
   }
   function drawHotbar() {
@@ -330,18 +348,30 @@ export function initHud(ui, game) {
   // ------------------------------------------------------------ 事件提示
   game.on('events', (evs) => {
     for (const e of evs || []) {
-      if (e.type === 'helped' && e.n) toast((e.by || '邻居') + '帮你浇了 ' + e.n + ' 格地', 'good');
+      if (e.type === 'helped' && e.n) toast((e.by || '有人') + '帮你浇了 ' + e.n + ' 格地', 'good');
       else if (e.type === 'help_given') toast('帮了一把！今天还能帮 ' + e.left + ' 次', 'good');
       else if (e.type === 'project_done') toast((e.name || '工程') + '盖好了！全城都有好处', 'good');
+      // 邀请：我请的人搬进来了 / 我是被人请来的（两边都已经自动加好友）。名字是别的玩家起的，只当文字用
+      else if (e.type === 'invite_joined') {
+        const where = townOf(e.town);
+        sfx('coin');
+        toast(who(e.name) + ' 接受了你的邀请，' + (e.town && e.town === game.state.town ? '搬进了' + where + '，成了你的邻居' : where ? '搬进了' + where : '搬来小城了'), 'good', 5200);
+        aloneAt = 0; drawInvite();
+      } else if (e.type === 'invite_welcome') {
+        toast('你和 ' + who(e.name) + ' 成了好友，' + (e.sameTown ? '你们住在同一座城' : '对方住在别的城，坐电车能去串门'), 'good', 5200);
+      }
     }
   });
+  function who(name) { const n = String(name || '').trim(); return n || '朋友'; }
+  function townOf(id) { try { return id && game.content.townName ? game.content.townName(id) : ''; } catch (e) { return ''; } }
 
   // ------------------------------------------------------------ 刷新
   game.on('state', () => { drawStatus(); drawHotbar(); });
   game.on('tool', drawHotbar);
   game.on('scene', () => { sig = ''; drawHotbar(); });
-  game.on('ready', () => { drawStatus(); drawHotbar(); nagOnce(); });
-  drawStatus(); drawHotbar(); drawHint();
+  game.on('ready', () => { drawStatus(); drawHotbar(); nagOnce(); drawInvite(); });
+  drawStatus(); drawHotbar(); drawHint(); drawInvite();
+  setInterval(drawInvite, 120000); // 城里来没来人：两分钟看一眼就够
   setInterval(drawHint, 150);
   setInterval(() => { drawStatus(); drawHotbar(); }, 1000); // 体力换日、钟、季节换了种子要变
   if (game.world) setTimeout(nagOnce, 0);

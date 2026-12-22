@@ -1,4 +1,4 @@
-/* 人物：主角、邻居、别的玩家都用同一张底图 chars.png，按每个人的外观（肤色、发色、发型、上衣、裤子）
+/* 人物：主角和别的真人玩家都用同一张底图 chars.png，按每个人的外观（肤色、发色、发型、上衣、裤子）
    在画布上现拼一张自己的贴图：先画身体，再把发型盖到头上，最后把底图里的“标记色”换成这个人的颜色。
    同一种外观只拼一次。
 
@@ -61,12 +61,13 @@ export class Actor {
   constructor(factory, look, name) {
     this.factory = factory; this.setLook(look);
     this.name = name || ''; this.x = 0; this.y = 0; this.dir = 'down';
-    this.anim = 'idle'; this.t = Math.random() * 10; this.lock = 0; this.emote = null; this.emoteT = 0; this.moving = false;
+    this.anim = 'idle'; this.t = Math.random() * 10; this.lock = 0; this.emote = null; this.emoteT = 0; this.emoteN = 0; this.moving = false;
   }
   setLook(look) { this.look = look || {}; this.sheet = this.factory.build(this.look); }
   /* 播一次动作（锄地、浇水、采东西），期间不能走 */
   play(anim, ms = 320) { this.anim = anim; this.t = 0; this.lock = ms / 1000; }
-  say(emote, sec = 1.6) { this.emote = emote; this.emoteT = sec; }
+  /* 头顶冒一个小图标。emoteN 每冒一次加一（世界靠它知道“又冒了一次”，好报给别的玩家） */
+  say(emote, sec = 1.6) { this.emote = emote; this.emoteT = sec; this.emoteN++; }
   update(dt) {
     this.t += dt;
     if (this.lock > 0) { this.lock -= dt; if (this.lock <= 0 && this.anim !== 'hold') this.anim = 'idle'; }

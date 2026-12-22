@@ -1,6 +1,7 @@
 /* 怎么玩：尽量用图。键位图（WASD / 方向键走、E / 空格交互、数字键换工具、B 背包、Esc 关）、手机怎么点、一天的流程五步、
    小城生活（专精、野外打怪、采矿、锻造、电车、摆家具、帮浇水、工程、比赛）。 */
 import { h, openPanel, itemIcon, uiIcon, divider } from './core.js';
+import { pix } from './invite.js';
 import { cssV2 } from './info.js';
 
 function useCss() {
@@ -55,7 +56,7 @@ export default function register(ui) {
     body.appendChild(h('section', { class: 'tn-b-hsec' }, h('h3', { class: 'tn-shop-sub' }, '怎么操作', divider()), h('div', { class: 'tn-b-two' }, coarse ? [phone, pc] : [pc, phone])));
     const tips = [
       ['stamina', '锄地、浇水、钓鱼都费体力。每天凌晨 4 点回满，饿了做饭吃。'],
-      ['market', '收购站什么都收但价低；交易行能卖给邻居，价钱自己定。'],
+      ['market', '收购站什么都收但价低；交易行是玩家之间买卖，价钱自己定，有人买才算卖掉。'],
       ['fish', '拿鱼竿去水边，鱼漂沉下去再收竿，游标停在绿色里最好。'],
       ['spring', '一周换一季，每季能种的东西不一样。'],
     ];
@@ -71,12 +72,13 @@ export default function register(ui) {
       ['note', '镇长的信', '自家门口的信箱里有镇长的信，左上角的小信封也能打开，忘了做什么就看看。'],
       ['tram', '电车', '城里的电车站，车票 2 铜板：去全服广场逛摊位，去别的城串门。'],
       ['door', '摆家具', '对着自家门按 E 进屋。快捷栏里选一件家具，对着地板按 E 摆；空手对着家具按 E 收回来。'],
-      ['help_water', '帮浇水', '去邻居地里，拿水壶对着干了的地按 E，就是帮他浇水。一天能帮 10 次。'],
-      ['project', '小城工程', '大家一起捐东西盖钟楼、喷泉、渔船，盖好了全城都有好处。'],
+      ['pix:invite', '邀请朋友', '小城里住的都是真人玩家。登录以后把邀请链接发给朋友，朋友登录就搬来做邻居，你们自动成为好友。'],
+      ['help_water', '帮浇水', '去别的玩家地里，拿水壶对着干了的地按 E，就是帮这家浇水。一天能帮 10 次。'],
+      ['project', '小城工程', '同城的玩家一起捐东西盖钟楼、喷泉、渔船，盖好了全城都有好处。'],
       ['trophy', '节日比赛', '每季一场，比谁做得多。城里前三名有铜板，第一名还有奖杯。'],
     ];
     body.appendChild(h('section', { class: 'tn-b-hsec' }, h('h3', { class: 'tn-shop-sub' }, '小城生活', divider()),
       h('div', { class: 'tn-v-life' }, life.map(([ic, t, d]) => h('div', { class: 'tn-card tn-v-lifecard' },
-        h('span', { class: 'tn-inset tn-v-lifeico' }, uiIcon(ic)), h('div', { class: 'tn-col' }, h('b', null, t), h('span', { class: 'tn-small tn-v-lifet' }, d)))))));
+        h('span', { class: 'tn-inset tn-v-lifeico' }, ic.startsWith('pix:') ? pix(ic.slice(4)) : uiIcon(ic)), h('div', { class: 'tn-col' }, h('b', null, t), h('span', { class: 'tn-small tn-v-lifet' }, d)))))));
   }
 }
