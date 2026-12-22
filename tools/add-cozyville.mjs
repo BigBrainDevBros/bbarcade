@@ -126,6 +126,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
 copyDir(GAME, OUT);
 for (const f of ['cloud-save.js', 'gate.js', 'gate.css']) copy(path.join(KIT, 'cozyville', f), path.join(OUT, f));
 copy(path.join(KIT, 'cozyville', 'moved.html'), path.join(OLD, 'index.html'));
+copy(path.join(KIT, 'bb-auth.js'), path.join(SITE, 'bb', 'bb-auth.js'));   // 三个游戏和首页共用的账号文件：注册时查名字在这里
 copyDir(path.join(KIT, 'cozyville', 'art'), path.join(SITE, 'bb', 'cz'));
 for (const [rel, list] of Object.entries(GAME_PATCHES)) { console.log('zhapiville/' + rel); patch(path.join(OUT, rel), list); }
 stamp();

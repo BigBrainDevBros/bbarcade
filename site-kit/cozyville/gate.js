@@ -8,6 +8,7 @@
    - 游戏出了新版本：开着的页面顶上弹一张小卡，刷新前先把进度存好。版本号由 tools/add-cozyville.mjs 按文件内容算出来，
      写在 version.json 和页面头里（<meta name="cz-version">），两边不一样就是有新的。没有这个 meta 的页面（自己电脑上开的）不查。
    - 新来的先给自己起个名字：登录名可能是真名，不该自动让全镇都看见。
+   - 名字里有种族歧视或者黄的词（数据库说了算，见 A.nameAllowed）：注册不了；已经叫这种名字的，换一个才能进镇，进度都在。
    - 朋友发来的邀请链接（?from=名字&u=账号编号）：先记在这台设备上（7 天内有效）、把地址栏收拾干净，登录页上说一句是谁请的；
      登录好以后连同登录好的账号一起交给游戏（CZ.live），游戏据此把新来的人安排进朋友那座城。
    城里别的人都是真人玩家：CZ.live = { client, uid, invite, base, onInviteUsed }，游戏用它连上同一座城的人。 */
@@ -72,13 +73,16 @@
     return svg;
   }
   function envelope() { return pixels(ENV, ENV_COL, 'cz-env'); }
+  /* 名字能不能用 → true / false / null（没问到）。浏览器里还留着上一版账号文件时没有这个函数，也当没问到 */
+  function allowed(name) { return A && A.nameAllowed ? A.nameAllowed(name) : Promise.resolve(null); }
   /* 登录页上的那一条：“某某 邀请你来扎啤小镇做邻居”。名字是链接里带来的，只用 textContent */
   function inviteBanner(inv) {
     var b = el('div', 'cz-invite'); b.setAttribute('role', 'note');
     var art = el('span', 'cz-invite-art'); art.appendChild(envelope()); b.appendChild(art);
     var col = el('div', 'cz-invite-col'), t = el('p', 'cz-invite-t');
-    if (inv.from) { t.appendChild(el('b', 'cz-invite-n', inv.from)); t.appendChild(el('span', '', ' 邀请你来扎啤小镇做邻居')); }
-    else t.textContent = '朋友邀请你来扎啤小镇做邻居';
+    t.textContent = '朋友邀请你来扎啤小镇做邻居';
+    /* 链接谁都能改：数据库说这个名字没问题才写上，不然就是“朋友” */
+    if (inv.from) allowed(inv.from).then(function (v) { if (v !== true) return; t.textContent = ''; t.appendChild(el('b', 'cz-invite-n', inv.from)); t.appendChild(el('span', '', ' 邀请你来扎啤小镇做邻居')); });
     col.appendChild(t);
     col.appendChild(el('p', 'cz-invite-s', '第一次来？填好后点注册'));
     b.appendChild(col);
@@ -178,19 +182,33 @@
   }
   function waitCard(text) { var card = el('div', 'cz-card'); head(card); var p = el('p', 'cz-note cz-dots', text); card.appendChild(p); mount(card); }
 
-  /* 新来的：先起个名字。用登录名垫着，改不改随他；空着就用登录名 */
-  function nameCard(first) {
+  /* 起名字。first：垫在框里的（登录名，改不改随他，空着就用它）；没有就得自己填。
+     bad：原来的名字不能用，换好了才放进镇。名字行不行由游戏去问（set_name），不行就留在这张卡片上再起一个 */
+  function nameCard(game, first, bad) {
     return new Promise(function (done) {
-      var card = el('form', 'cz-card'); card.setAttribute('novalidate', ''); card.setAttribute('aria-label', '起个名字');
+      var card = el('form', 'cz-card'); card.setAttribute('novalidate', ''); card.setAttribute('aria-label', bad ? '换个名字' : '起个名字');
       head(card);
-      card.appendChild(el('p', 'cz-note', '镇上的人怎么叫你？'));
-      var i = el('input', 'cz-input'); i.type = 'text'; i.name = 'nickname'; i.autocomplete = 'off'; i.maxLength = 12; i.value = first; i.placeholder = '名字'; i.spellcheck = false; i.setAttribute('aria-label', '名字');
+      card.appendChild(el('p', 'cz-note', bad ? '原来的名字不能用，换一个再进镇' : '镇上的人怎么叫你？'));
+      var i = el('input', 'cz-input'); i.type = 'text'; i.name = 'nickname'; i.autocomplete = 'off'; i.maxLength = 12; i.value = first; i.placeholder = bad ? '新名字' : '名字'; i.spellcheck = false; i.setAttribute('aria-label', bad ? '新名字' : '名字');
       var f = el('label', 'cz-field'); f.appendChild(icon('user')); f.appendChild(i); card.appendChild(f);
-      card.appendChild(el('p', 'cz-sub', '大家都看得到，以后在衣柜里能改'));
-      var b = el('button', 'cz-btn'); b.type = 'submit'; b.appendChild(icon('door')); b.appendChild(el('span', '', '进镇'));
+      var err = el('p', 'cz-err'); err.setAttribute('role', 'alert'); card.appendChild(err);
+      card.appendChild(el('p', 'cz-sub', bad ? '钱、地和东西都还在' : '大家都看得到，以后在衣柜里能改'));
+      var b = el('button', 'cz-btn'); b.type = 'submit'; b.appendChild(icon('door')); var bT = el('span', '', '进镇'); b.appendChild(bT);
       var row = el('div', 'cz-btns one'); row.appendChild(b); card.appendChild(row);
+      if (bad) card.appendChild(home());
       i.addEventListener('keydown', function (e) { e.stopPropagation(); });
-      card.addEventListener('submit', function (e) { e.preventDefault(); b.disabled = true; done(cleanFrom(i.value).slice(0, 12) || first); });
+      i.addEventListener('input', function () { err.textContent = ''; });
+      function again(msg) { b.disabled = false; bT.classList.remove('cz-dots'); err.textContent = msg; try { i.focus(); i.select(); } catch (e) { /* 不管 */ } }
+      card.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (b.disabled) return;
+        var v = Array.from(cleanFrom(i.value)).slice(0, 12).join('').trim() || first;
+        if (!v) { again('先起个名字'); return; }
+        b.disabled = true; bT.classList.add('cz-dots'); err.textContent = '';
+        Promise.resolve().then(function () { return game.act({ type: 'set_name', name: v, quiet: true }); }).then(function (r) {
+          if (r && r.ok === false) again((r.error && r.error.msg) || '这个名字不能用，换一个吧'); else done();
+        }, function () { if (bad) again('没换成，再试一次'); else done(); });
+      });
       mount(card);
       try { if (!root.matchMedia || !root.matchMedia('(pointer: coarse)').matches) { i.focus(); i.select(); } } catch (e) { /* 不管 */ }
     });
@@ -279,6 +297,7 @@
         client: A.client, uid: uid, invite: inv, base: root.location.origin + root.location.pathname,
         onInviteUsed: function () { memInvite = null; try { root.localStorage.removeItem('cz.invite'); } catch (e) { /* 不管 */ } }
       } : null;
+      askSaved();
       started = true; root.__czGate = false; unmount();
       if (verNew) showVersion();
       if (CZ.lost) say('断网时在这台设备上玩的几步没存上，现在接着最新的进度', 9000);
@@ -291,11 +310,21 @@
     });
   };
 
-  /* 游戏建好、界面还没建时调用：新号先起个名字（进镇以后在衣柜里还能改） */
+  /* 存档里的名字趁游戏在加载的时候先问好，进镇不用多等 */
+  var asked = null;
+  function askSaved() { try { var n = JSON.parse(CZ.storage.getItem('town.save.v1')).name; if (typeof n === 'string' && n) asked = { name: n, p: allowed(n) }; } catch (e) { asked = null; } }
+
+  /* 游戏建好、界面还没建时调用：新号先起个名字（进镇以后在衣柜里还能改）；名字不能用的，换好了才往下走。
+     没问到（断网、库里还没装词表）就照常进：别人看到的名字由数据库把关 */
   CZ.afterBoot = function (game) {
     try {
-      var s = game && game.state, name = A && A.name ? Array.from(String(A.name)).slice(0, 12).join('') : '';
-      if (s && name && s.name === '新来的' && !(s.xp > 0)) return nameCard(name).then(function (v) { return game.act({ type: 'set_name', name: v, quiet: true }); }).then(function (r) { if (r && r.ok === false && name) return game.act({ type: 'set_name', name: name, quiet: true }); }).then(function () {}, function () {}).then(unmount);
+      var s = game && game.state, login = A && A.name ? Array.from(String(A.name)).slice(0, 12).join('') : '';
+      if (!s) return Promise.resolve();
+      var fresh = !!login && s.name === '新来的' && !(s.xp > 0);
+      return (fresh ? allowed(login) : asked && asked.name === s.name ? asked.p : allowed(s.name)).then(function (v) {
+        if (fresh) return nameCard(game, v === false ? '' : login, false).then(unmount);
+        if (v === false) return nameCard(game, '', true).then(unmount);
+      }).then(function () {}, function () {});
     } catch (e) { /* 名字改不了不耽误玩 */ }
     return Promise.resolve();
   };

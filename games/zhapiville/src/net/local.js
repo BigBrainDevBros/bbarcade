@@ -9,6 +9,7 @@ import { createSolo, MARKET_KEY } from './town-solo.js';
 import { createLive } from './town-live.js';
 import { createXmas } from './xmas.js';
 import { createChat } from './chat.js';
+import { BAD_NAME } from './names.js';
 import { createOps, OPS_KEY } from './ops.js';
 
 export const SAVE_KEY = 'town.save.v1';
@@ -122,7 +123,12 @@ export function createLocal(opts = {}) {
 
   // ---- 动作排队：一个跑完再跑下一个（本地虽然是同步的，也照联网的样子排，行为一致）
   let chain = Promise.resolve();
-  function act(action) {
+  /** 改名字先问一声库里的词表（names.js），问不到就放行；别的动作直接排队 */
+  async function act(action) {
+    if (action && action.type === 'set_name' && P.nameOk && (await P.nameOk(rules.cleanName(action.name))) === false) { bus.emit('error', BAD_NAME); return { ok: false, error: { ...BAD_NAME } }; }
+    return run(action);
+  }
+  function run(action) {
     const p = chain.then(async () => {
       const now = clock();
       const before = state;

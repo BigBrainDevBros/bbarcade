@@ -48,11 +48,17 @@
   const LOOK_OK = (r) => isObj(r.look) && bytes(r.look) <= 300;
   /* 名字以玩家档案为准（cz_real_name 触发器） */
   const realName = (uidCol, nameCol) => (r, c) => { const p = c.rows('cz_players').find((x) => x.uid === r[uidCol]); if (p) r[nameCol] = p.name; };
+  /* 名字屏蔽词（zhapiville-names.sql）：真的词表不放在这里，用 badword 当替身。S.noNames：库里还没跑那份脚本 */
+  const nameOk = (t) => !/badword/i.test(String(t || '').replace(/[\s._-]/g, ''));
+  const nameCheck = (r, old, c) => {
+    if (c.noNames || (old && old.name === r.name)) return;
+    if (!nameOk(r.name)) { r.name = '新邻居'; r.must_rename = true; } else if (r.name !== '新邻居') r.must_rename = false;
+  };
   const SCHEMA = {
     cz_players: {
-      cols: { uid: 'uuid', name: 'text', look: 'jsonb', town: 'text', slot: 'int2', plot: 'jsonb', home: 'jsonb', week: 'int4', score: 'int4', last_week: 'int4', last_score: 'int4', invited_by: 'uuid', scene: 'text', x: 'int4', y: 'int4', dir: 'text', seen_at: 'tstz', created_at: 'tstz' },
+      cols: { uid: 'uuid', name: 'text', look: 'jsonb', town: 'text', slot: 'int2', plot: 'jsonb', home: 'jsonb', week: 'int4', score: 'int4', last_week: 'int4', last_score: 'int4', invited_by: 'uuid', scene: 'text', x: 'int4', y: 'int4', dir: 'text', seen_at: 'tstz', created_at: 'tstz', must_rename: 'bool' },
       nullable: ['invited_by'],
-      defaults: (now) => ({ name: '新来的', look: {}, plot: { cells: {} }, home: [], week: 0, score: 0, last_week: 0, last_score: 0, invited_by: null, scene: '', x: 0, y: 0, dir: 'down', seen_at: iso(now), created_at: iso(now) }),
+      defaults: (now) => ({ name: '新来的', look: {}, plot: { cells: {} }, home: [], week: 0, score: 0, last_week: 0, last_score: 0, invited_by: null, scene: '', x: 0, y: 0, dir: 'down', seen_at: iso(now), created_at: iso(now), must_rename: false }),
       uniques: [['cz_players_pkey', ['uid']], ['cz_players_spot', ['town', 'slot']]],
       checks: [
         ['cz_players_name_len', (r) => between(len(r.name), 1, 16)],
@@ -67,7 +73,7 @@
       ],
       fks: [['uid', 'auth.users']],
       grants: { select: true, insert: ['uid', 'name', 'look', 'town', 'slot', 'plot', 'home', 'week', 'score', 'last_week', 'last_score', 'invited_by', 'scene', 'x', 'y', 'dir'], update: ['name', 'look', 'town', 'slot', 'plot', 'home', 'week', 'score', 'last_week', 'last_score', 'scene', 'x', 'y', 'dir'] },
-      before: { insert: (r, c) => { r.seen_at = iso(c.now); }, update: (r, c) => { r.seen_at = iso(c.now); } },
+      before: { insert: (r, c) => { r.seen_at = iso(c.now); nameCheck(r, null, c); }, update: (r, c, old) => { r.seen_at = iso(c.now); nameCheck(r, old, c); } },
       policy: { select: () => true, insert: (r, c) => r.uid === c.me, updUsing: (r, c) => r.uid === c.me, updCheck: (r, c) => r.uid === c.me },
     },
     cz_helps: {
@@ -216,7 +222,7 @@
     }
     function ctxOf(me) {
       const now = nowOf(S);
-      return { me, now, day: Math.floor((now - DAY0) / 86400000), rows: (t) => S.tables[t], myTown: () => { const p = S.tables.cz_players.find((r) => r.uid === me); return p ? p.town : null; } };
+      return { me, now, noNames: !!S.noNames, day: Math.floor((now - DAY0) / 86400000), rows: (t) => S.tables[t], myTown: () => { const p = S.tables.cz_players.find((r) => r.uid === me); return p ? p.town : null; } };
     }
     const tableOf = (name) => { if (!has(SCHEMA, name)) throw pg('42P01', 'relation "public.' + name + '" does not exist'); return SCHEMA[name]; };
     const colOf = (def, table, c) => { if (!has(def.cols, c)) throw pg('42703', 'column ' + table + '.' + c + ' does not exist'); return def.cols[c]; };
@@ -311,7 +317,7 @@
           if (old) {
             if (!P.updUsing || !P.updUsing(old, c)) throw rls(table);
             const n = Object.assign({}, old, b);
-            if (def.before && def.before.update) def.before.update(n, c);
+            if (def.before && def.before.update) def.before.update(n, c, old);
             if (!P.updCheck(n, c)) throw rls(table);
             constraints(def, table, n, work, old);
             work[work.indexOf(old)] = n; made.push(n);
@@ -331,7 +337,7 @@
         const work = rows.slice(), made = [];
         for (const old of hit) {
           const n = Object.assign({}, old, clone(b));
-          if (def.before && def.before.update) def.before.update(n, c);
+          if (def.before && def.before.update) def.before.update(n, c, old);
           if (!P.updCheck(n, c)) throw rls(table);
           constraints(def, table, n, work, old);
           work[work.indexOf(old)] = n; made.push(n);
@@ -486,6 +492,11 @@
         }
         // 聊天（zhapiville-chat.sql）。S.noChat：库里还没跑那份脚本；S.mustRename：{ uid: true } 名字不合规、还没换的人；屏蔽词用 badword 当替身
         if ((name === 'cz_chat_send' || name === 'cz_chat_list') && !S.noChat) return ok(chat(name, args, me, fnDenied));
+        // 名字屏蔽词（zhapiville-names.sql）：cz_name_ok 没登录也能问（注册页），cz_text_ok 要登录
+        if ((name === 'cz_name_ok' || name === 'cz_text_ok') && !S.noNames) {
+          if (name === 'cz_text_ok') need(['p_text']); else if (!has(args, 'p_name')) throw pg('PGRST202', 'Could not find the function public.cz_name_ok in the schema cache');
+          return ok(nameOk(name === 'cz_name_ok' ? args.p_name : args.p_text));
+        }
         throw pg('PGRST202', 'Could not find the function public.' + name + ' in the schema cache');
       });
     }
@@ -499,7 +510,7 @@
         const pick = (room, as) => box.rows.filter((r) => r.room === room && r.id > (a.p_after || 0) && r.at > t - 86400000).slice(-50).map((r) => { const p = P.find((x) => x.uid === r.uid); return p && { id: r.id, room: as, uid: r.uid, name: p.name, look: clone(p.look), town: p.town, text: r.text, at: r.at }; });
         return { ok: true, town: who.town, rows: pick('all', 'all').concat(pick(who.town, 'town')).filter(Boolean).sort((x, y) => x.id - y.id) };
       }
-      if ((S.mustRename || {})[me]) return no('rename');
+      if (who.must_rename || (S.mustRename || {})[me]) return no('rename');
       const room = a.p_room === 'all' ? 'all' : a.p_room === 'town' ? who.town : null;
       if (!room) return no('room');
       const text = String(a.p_text || '').slice(0, 400).replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u00ad\u0300-\u036f]/g, '').replace(/[\u0000-\u001f\u007f-\u00a0\u3000]/g, ' ').replace(/(https?:\/\/|www\.)\S+/gi, '…').replace(/ {2,}/g, ' ').trim();
