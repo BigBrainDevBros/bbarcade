@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* 《扎啤小镇》（原名《小城》）“城里只有真人”的测试：把游戏的后端（src/net）接到一个放在内存里的假 Supabase 上，好几个“登录好的玩家”一起跑。
-   假数据库在 tests/fake-cz-db.js，规矩照 supabase/cozyville-town.sql 写（列、能写哪些列、触发器、行级策略、cz_buy、cz_towns、Realtime 频道）。
+   假数据库在 tests/fake-cz-db.js，规矩照 supabase/cozyville-town.sql 写（列、能写哪些列、触发器、行级策略、cz_buy、cz_towns、带操作号的几个函数、Realtime 频道）。
    这里不连真的 Supabase；真表的权限另外在数据库里测过。
 
    用法：node tests/cozyville-town.mjs <游戏文件夹>
@@ -502,7 +502,7 @@ section('交易行：全服真人共用');
   ok(rThrow.every((x) => code(x) === 'offline') && snap([A, B]) === s0, '网络库直接抛错（而不是回一个错）：也一样');
   /* 先查过了（读得到），真正写的那一下断了 */
   await run(2100);
-  S.onCall = (c) => (c.kind === 'from' && c.table === 'cz_listings' && c.op !== 'select' ? 'offline' : c.kind === 'rpc' && c.table === 'cz_buy' ? 'offline' : undefined);
+  S.onCall = (c) => (c.kind === 'rpc' && ['cz_list2', 'cz_buy2', 'cz_cancel2'].includes(c.table) ? 'offline' : undefined);
   const rMid = [await A.b.market.list('turnip', 2, 5), await B.b.market.buy(lid, 1), await A.b.market.cancel(lid)];
   S.onCall = null;
   ok(rMid.every((x) => code(x) === 'offline') && snap([A, B]) === s0 && rowsOf('cz_listings').length === 1 && rowsOf('cz_listings')[0].qty === 3 && rowsOf('cz_sales').length === 0, '查的时候还通、写的那一下断了：背包和钱不变，库里也没多没少');
@@ -550,7 +550,7 @@ section('小城工程：全城一本账');
   }
   S.offline = true; const s0 = snap([A]); const rOff = await A.b.town.donate('stone', 10); S.offline = false;
   ok(code(rOff) === 'offline' && snap([A]) === s0, '断网：捐不了，东西不扣');
-  S.onCall = (c) => (c.table === 'cz_gifts' && c.op === 'upsert' ? 'offline' : undefined);
+  S.onCall = (c) => (c.table === 'cz_give2' ? 'offline' : undefined);
   const rMid = await A.b.town.donate('stone', 10); S.onCall = null;
   ok(code(rMid) === 'offline' && snap([A]) === s0 && rowsOf('cz_gifts', (g) => g.item === 'stone').length === 0, '写的那一下断了：东西不扣，账上没有');
   await A.b.town.donate('stone', 100); await A.b.town.donate('stone', 50);
@@ -636,6 +636,7 @@ const watch = (p) => { const w = { map: new Map(), n: 0 }; w.off = p.b.presence.
   await run(300);
   const a1 = wb.map.get(A.uid);
   ok(a1 && a1.x === 55 && a1.y === 66 && a1.dir === 'left' && a1.anim === 'use' && a1.emote === 'emote_wave' && a1.name === '阿明', 'A 走动：B 那边跟着动');
+  await run(1200);       // 刚见面那一会儿各自会补报一次位置，等它过去再数
   const sends = () => S.calls.filter((c) => c.op === 'send').length;
   let n0 = sends();
   for (let i = 0; i < 20; i++) { A.b.presence.update({ x: 100 + i }); await run(20); }
@@ -930,6 +931,180 @@ section('假浏览器用的假 supabase（tests/fake-supabase.js）也认得这�
   ok(!old.error && backend.tables.cz_saves[u1.uid], '原来的云存档表（cz_saves）照旧走原来那一套');
   p1.b.destroy(); p2.b.destroy();
   ok(clock.timers.size === 0, '收摊以后不留定时器');
+}
+
+/* ================================================================== 回信丢了、两台设备、连点 */
+/* 这一段把真的 cloud-save.js 也接上：一台设备一份 localStorage，云端一张 cz_saves。回信可以故意弄丢（库里做成了，浏览器没收到） */
+for (const t of Object.keys(S.tables)) if (Array.isArray(S.tables[t])) S.tables[t].length = 0;
+const CLOUD_SRC = fs.readFileSync([path.join(GAME, 'cloud-save.js'), path.join(HERE, '..', 'site-kit', 'cozyville', 'cloud-save.js')].find((f) => fs.existsSync(f)), 'utf8');
+const saves = {}; let saveMode = null;       // saveMode：'offline' 存档那张表连不上；'lost' 写进去了但回信丢了
+function withSaves(client, me) {
+  return { rpc: (...a) => client.rpc(...a), channel: (...a) => client.channel(...a), removeChannel: (...a) => client.removeChannel(...a), auth: { getSession: async () => ({ data: { session: { access_token: 'tok' } } }) },
+    from(t) {
+      if (t !== 'cz_saves') return client.from(t);
+      const f = {}, cp = (x) => JSON.parse(JSON.stringify(x)); let op = 'select', body = null;
+      const q = { select() { return q; }, eq(c, v) { f[c] = v; return q; }, maybeSingle() { return q; }, insert(b) { op = 'insert'; body = b; return q; }, update(b) { op = 'update'; body = b; return q; },
+        then(a, b) { S.inflight++; return turn().then(() => { S.inflight--;
+          if (saveMode === 'offline' || S.offline) throw new TypeError('fetch failed');
+          const r = saves[me]; let out;
+          if (op === 'select') return { data: r ? cp(r) : null, error: null };
+          if (op === 'insert') { if (r) return { data: null, error: { code: '23505' } }; saves[me] = cp(body); out = { data: [{ saved_at: body.saved_at }], error: null }; }
+          else if (!r || (f.saved_at !== undefined && r.saved_at !== f.saved_at)) return { data: [], error: null };
+          else { Object.assign(r, cp(body)); out = { data: [{ saved_at: r.saved_at }], error: null }; }
+          if (saveMode === 'lost') { saveMode = null; throw new TypeError('fetch failed'); }
+          return out;
+        }).then(a, b); } };
+      return q;
+    } };
+}
+/** 在一台设备上开一页：取存档、进镇。返回的 crash() 是浏览器直接没了（最后几秒没存上） */
+async function openPage(uid, dev, more = {}) {
+  S.users[uid] = true;
+  const client = withSaves(FakeCz.client(S, () => uid), uid);
+  const auth = { status: 'in', user: { id: uid }, on: () => () => {}, client };
+  const root = { BB: { auth, BACKEND: { url: 'https://x.invalid', key: 'k' } }, localStorage: dev, setTimeout, clearTimeout, console: { warn() {}, error() {} }, Promise, JSON, Date, Math, Object, Number, String, encodeURIComponent, fetch: more.fetch };
+  root.window = root;
+  vm.runInNewContext(CLOUD_SRC, root);
+  const CZ = root.CZ, opening = CZ.open(); await drain(); const r = await opening;
+  const log = { events: [], inviteUsed: 0 };
+  const made = net.createBackend({ mode: 'local', storage: CZ.storage, auth: null, tickMs: 60000, commit: () => CZ.flush(), live: { client, uid, invite: more.invite || null, base: 'https://bbarcade.invalid/zhapiville/', onInviteUsed: () => { log.inviteUsed++; } } });
+  await run(1); const b = await made;
+  b.on('events', (ev) => log.events.push(...ev)); await run(1);
+  const p = { CZ, b, uid, dev, log, opened: r, get st() { return b.state; }, row: () => S.tables.cz_players.find((x) => x.uid === uid), crash() { b.destroy(); CZ.state = 'closed'; }, async quit() { await CZ.flush(); b.destroy(); CZ.close(); } };
+  all.push(p); return p;
+}
+const seed = (name, patch) => { const uid = newUid(), s = mkSave(name, patch); s.uid = uid; saves[uid] = { user_id: uid, save: { 'town.save.v1': JSON.stringify(s) }, saved_at: clock.now - 1000, device: 'seed' }; return uid; };
+const cloudOf = (uid) => JSON.parse(saves[uid].save['town.save.v1']);
+/** 接下来头一个对得上的请求坏一次：lost 做成了但回信丢了 / offline 没发出去。返回的函数收掉开关，并说有没有真的坏过 */
+const breakOnce = (pred, how) => { let hit = false; S.onCall = (i) => { if (!hit && pred(i)) { hit = true; return how; } }; return () => { S.onCall = null; return hit; }; };
+const rpcIs = (name) => (i) => i.table === name || i.fn === name || i.rpc === name;
+const later = async (pr, ms = 20000) => { let out = { error: { code: 'pending' } }; Promise.resolve(pr).then((x) => { out = x; }, (e) => { out = { error: { code: 'threw ' + e.message } }; }); await run(ms); return out; };
+const mine = (t, uid, col = 'uid') => rowsOf(t, (r) => r[col] === uid);
+
+section('回信丢了：库里做成了，背包一定跟着算一次，不多不少');
+{
+  const a = await openPage(seed('丢信甲', RICH), device()), b = await openPage(seed('丢信乙', RICH), device());
+  let off = breakOnce(rpcIs('cz_list2'), 'lost'), r = await later(a.b.market.list('turnip', 20, 10));
+  ok(off() && code(r) === 'ok' && inv(a, 'turnip') === 40 && mine('cz_listings', a.uid, 'seller').length === 1, '挂单的回信丢了：查一次就知道挂上了，背包照扣 20 个');
+  const id = String(mine('cz_listings', a.uid, 'seller')[0].id);
+  off = breakOnce(rpcIs('cz_buy2'), 'lost'); r = await later(b.b.market.buy(id, 5));
+  ok(off() && code(r) === 'ok' && inv(b, 'turnip') === 65 && b.st.coins < 30000, '买东西的回信丢了：货到了，钱付了一次');
+  await run(70000);
+  ok(a.st.coins > 30000 && mine('cz_sales', a.uid, 'seller').length === 0, '卖家照样收到货款');
+  off = breakOnce(rpcIs('cz_cancel2'), 'lost'); r = await later(a.b.market.cancel(id));
+  ok(off() && code(r) === 'ok' && inv(a, 'turnip') === 55 && mine('cz_listings', a.uid, 'seller').length === 0, '撤单的回信丢了：剩下的 15 个回到背包');
+  off = breakOnce(rpcIs('cz_give2'), 'lost'); r = await later(a.b.town.donate('wood', 50));
+  ok(off() && code(r) === 'ok' && inv(a, 'wood') === 350 && mine('cz_gifts', a.uid).reduce((n, g) => n + g.n, 0) === 50, '捐木头的回信丢了：捐了 50，扣了 50');
+  const c0 = a.st.coins;
+  off = breakOnce(rpcIs('cz_rent2'), 'lost'); r = await later(a.b.stalls.rent(3));
+  ok(off() && code(r) === 'ok' && a.st.coins < c0 && mine('cz_stalls', a.uid).length === 1, '租摊的回信丢了：摊位是我的，租金付了一次');
+  await run(130000);
+  ok(rowsOf('cz_ops', (o) => !o.acked).length === 0, '过一阵子账都销干净了');
+  await a.quit(); await b.quit();
+}
+section('连问都问不到：先当没成，连上以后自己补算');
+{
+  const dev = device(), a = await openPage(seed('断线甲', RICH), dev);
+  let n = 0; S.onCall = (i) => (rpcIs('cz_list2')(i) ? 'lost' : n++ < 99 && i.table === 'cz_ops' ? 'offline' : undefined);
+  const r = await later(a.b.market.list('turnip', 20, 10)); S.onCall = null;
+  ok(code(r) === 'offline' && inv(a, 'turnip') === 60, '当时说没连上，背包先不动');
+  await run(130000);
+  ok(inv(a, 'turnip') === 40 && mine('cz_listings', a.uid, 'seller').length === 1, '连上以后对账：挂上去的 20 个从背包里扣掉');
+  S.onCall = (i) => (rpcIs('cz_list2')(i) ? 'lost' : i.table === 'cz_ops' ? 'offline' : undefined);
+  await later(a.b.market.list('wood', 100, 2)); a.crash(); S.onCall = null;
+  const again = await openPage(a.uid, dev); await run(5000);
+  ok(inv(again, 'wood') === 300 && mine('cz_listings', a.uid, 'seller').length === 2, '没对上账就关了页面：下次进来补算');
+  const done = JSON.stringify([again.st.coins, again.st.inv]);
+  await again.quit(); const third = await openPage(a.uid, device()); await run(130000);
+  ok(JSON.stringify([third.st.coins, third.st.inv]) === done, '换台设备再进来：不会算第二遍');
+  await third.quit();
+}
+section('库里动了、还没存档，浏览器就没了');
+{
+  const a = await openPage(seed('崩掉甲', RICH), device()), s = await openPage(seed('崩掉乙', RICH), device());
+  await later(s.b.market.list('stone', 10, 100)); const id = String(mine('cz_listings', s.uid, 'seller')[0].id);
+  saveMode = 'offline'; await later(a.b.market.buy(id, 10), 3000); a.crash(); saveMode = null;
+  ok(cloudOf(a.uid).inv.stone === 400, '（云端的存档还是买之前的）');
+  const other = await openPage(a.uid, device()); await run(5000);
+  ok(inv(other, 'stone') === 410 && other.st.coins < 30000, '换一台设备进来：货补到，钱也补扣');
+  await other.quit(); await s.quit();
+}
+section('货款和帮忙浇的水：进了存档才从库里删');
+{
+  const plot = { cells: { '0,0': { tilled: true, wetUntil: 0, crop: { id: 'turnip', plantedAt: clock.now, at: clock.now, grown: 0, harvests: 0 } } } };
+  const a = await openPage(seed('收钱甲', { ...RICH, plot }), device()), b = await openPage(seed('收钱乙', RICH), device());
+  await later(a.b.market.list('turnip', 20, 100)); await a.CZ.flush(); await run(3000);
+  const id = String(mine('cz_listings', a.uid, 'seller')[0].id);
+  saveMode = 'offline'; await later(b.b.market.buy(id, 20));
+  S.tables.cz_helps.push({ id: 9001, to_uid: a.uid, from_uid: b.uid, by_name: '收钱乙', x: 0, y: 0, at: clock.now });
+  await run(70000);
+  const had = a.st.coins;
+  ok(had > 30000 && mine('cz_sales', a.uid, 'seller').length === 1 && mine('cz_helps', a.uid, 'to_uid').length === 1, '存档存不上去的时候：钱先到手，库里那一笔留着');
+  a.crash(); saveMode = null;
+  const other = await openPage(a.uid, device()); await run(130000);
+  ok(other.st.coins === had && other.st.plot.cells['0,0'].wetUntil > 0, '浏览器没了换设备：货款、浇的水都还在');
+  ok(mine('cz_sales', a.uid, 'seller').length === 0 && mine('cz_helps', a.uid, 'to_uid').length === 0, '这回存上了，库里才删掉');
+  await other.quit(); await b.quit();
+}
+section('两台设备同时开着：东西不会变多，也不会没了');
+{
+  const uid = seed('双机', RICH), pc = await openPage(uid, device()); await pc.CZ.flush(); const ph = await openPage(uid, device());
+  await later(ph.b.act({ type: 'set_name', name: '双机二', quiet: true })); await ph.CZ.flush();
+  await later(pc.b.market.list('turnip', 60, 1));
+  const again = await openPage(uid, device()); await run(5000);
+  ok(pc.CZ.state === 'taken' && inv(again, 'turnip') + mine('cz_listings', uid, 'seller').reduce((n, l) => n + l.qty, 0) === 60, '旧的那台挂单以后存档被顶掉：背包里的加挂着的还是 60 个');
+  pc.crash(); ph.crash(); await again.quit();
+  const u2 = seed('双机捐', RICH), x = await openPage(u2, device()), y = await openPage(u2, device());
+  await Promise.all([later(x.b.town.donate('wood', 30)), later(y.b.town.donate('wood', 20))]);
+  x.crash(); y.crash(); const z = await openPage(u2, device()); await run(5000);
+  ok(mine('cz_gifts', u2).reduce((n, g) => n + g.n, 0) === 50 && inv(z, 'wood') === 350, '两台各捐一次：账上 50，背包也只少 50');
+  await z.quit();
+}
+section('连点');
+{
+  const s = await openPage(seed('连点卖', RICH), device()), b = await openPage(seed('连点买', { ...RICH, coins: 1000 }), device());
+  await later(s.b.market.list('turnip', 10, 100)); await later(s.b.market.list('stone', 10, 100));
+  const [l1, l2] = mine('cz_listings', s.uid, 'seller').map((l) => String(l.id));
+  const both = await Promise.all([later(b.b.market.buy(l1, 10)), later(b.b.market.buy(l2, 10))]);
+  ok(both.filter((r) => code(r) === 'ok').length === 1 && b.st.coins >= 0 && mine('cz_listings', s.uid, 'seller').length === 1, '只够买一单，两单一起点：成一单，另一单还在，钱不会变成负的');
+  const w = inv(b, 'wood'), g0 = mine('cz_gifts', b.uid).reduce((n, g) => n + g.n, 0);
+  const two = await Promise.all([later(b.b.town.donate('wood', 50)), later(b.b.town.donate('wood', 50))]);
+  const given = mine('cz_gifts', b.uid).reduce((n, g) => n + g.n, 0) - g0;
+  ok(two.some((r) => code(r) === 'ok') && w - inv(b, 'wood') === given, '捐献连点两下：账上多多少，背包就少多少（' + given + '）');
+  await s.quit(); await b.quit();
+}
+section('两个人同时把一样东西捐满：多出来的退回背包');
+{
+  const a = await openPage(seed('捐满甲', RICH), device()), b = await openPage(seed('捐满乙', RICH), device());
+  const pr = await later(a.b.town.project());
+  const k = Object.keys(pr.need).find((x) => inv(a, x) >= pr.need[x] - (pr.have[x] || 0) && inv(b, x) >= pr.need[x] - (pr.have[x] || 0) && pr.need[x] > (pr.have[x] || 0));
+  if (k && a.st.town === b.st.town) {
+    const left = pr.need[k] - (pr.have[k] || 0), ia = inv(a, k), ib = inv(b, k);
+    await Promise.all([later(a.b.town.donate(k, left)), later(b.b.town.donate(k, left))]);
+    ok(ia - inv(a, k) + ib - inv(b, k) === left, '还差 ' + left + ' 个，两个人一起捐：加起来正好扣 ' + left);
+  } else ok(false, '（没摆出“两个人都够捐满”的样子：' + k + '）');
+  await a.quit(); await b.quit();
+}
+section('邀请：查朋友在哪个镇的时候断网，邀请留着，下次还算');
+{
+  const host = await openPage(seed('主人', RICH), device()); host.row().town = 'T77';
+  const g = newUid(), dev = device(), inviteTo = { invite: { u: host.uid, from: '主人' } };
+  S.onCall = (i) => (i.table === 'cz_players' && i.op === 'select' ? 'offline' : undefined);
+  const g1 = await openPage(g, dev, inviteTo); S.onCall = null;
+  ok(g1.log.inviteUsed === 0 && !(g1.row() && g1.row().town && g1.row().town !== 'T77'), '断网那次：没把邀请用掉，也没被塞进别的镇');
+  g1.crash();
+  const g2 = await openPage(g, dev, inviteTo); await run(3000);
+  ok(g2.row() && g2.row().town === 'T77' && g2.log.inviteUsed > 0, '再进来：住进朋友的镇');
+  await g2.quit(); await host.quit();
+}
+section('清档重来：以前没销的账不会算到新档上');
+{
+  const dev = device(), a = await openPage(seed('重来', RICH), dev);
+  S.onCall = (i) => (i.table === 'cz_ack' || i.fn === 'cz_ack' ? 'offline' : undefined);
+  await later(a.b.market.list('turnip', 20, 10)); S.onCall = null;
+  if (typeof a.b.reset === 'function') { await later(a.b.reset()); await run(130000); ok(inv(a, 'turnip') >= 0 && Object.values(a.st.inv).every((n) => n >= 0), '清档以后背包没有负数'); }
+  else ok(true, '（这一版没有清档）');
+  await a.quit();
 }
 
 /* ================================================================== 真的钟 */
