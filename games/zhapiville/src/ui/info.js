@@ -113,7 +113,7 @@ export function itemUse(id, C) {
     fluff: '三级野外雪绒球身上掉的，锻造金剑要用。',
   };
   if (fixed[id]) return fixed[id];
-  if (WEAPONS[id]) return '背包里有剑就自动拿最好的一把打怪，一刀 ' + WEAPONS[id].dmg + ' 点' + (WEAPONS[id].dmg > HUNT.unskilled ? '（没精通打怪只算 ' + HUNT.unskilled + ' 点）' : '') + '。';
+  if (WEAPONS[id]) return '放在背包里就行，出了镇门会自动把最好的一把拿在手上，按 E 挥。一刀 ' + WEAPONS[id].dmg + ' 点' + (WEAPONS[id].dmg > HUNT.unskilled ? '（没精通打怪只算 ' + HUNT.unskilled + ' 点）' : '') + '。';
   if (it.cat === 'cloth') return it.slot === 'hat' ? '“穿上”以后解锁这顶帽子，在衣柜里随时换。' : '“穿上”以后解锁这个颜色，在衣柜里随时换。';
   if (it.cat === 'furniture') return '回家以后在快捷栏里选它，对着地板按 E 摆。';
   if (it.cat === 'forage' && it.rare) return (it.rare === 3 ? '三级' : '二级') + '野外才有的好东西，做高级工具、衣服、新菜要用。';

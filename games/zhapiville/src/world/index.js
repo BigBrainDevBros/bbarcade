@@ -13,6 +13,7 @@ import { Scene } from './scene.js';
 import { createDeco } from './deco.js';
 import { createCharFactory, Actor } from './chars.js';
 import { createCombat } from './combat.js';
+import { createHeld, tierNo, tierOf, SWING_SHOW } from './held.js';
 import { createXmasWorld } from './xmas.js';
 import { createMusic } from '../engine/music.js';
 
@@ -36,9 +37,9 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   const gfx = createGfx(canvas);
   const input = createInput(canvas);
   const base = new URL('../../assets/', import.meta.url).href;
-  const [terrain, props, crops, items, fx, chars, combatArt, xmasArt, charsXmas] = await Promise.all(['terrain', 'props', 'crops', 'items', 'fx', 'chars', 'combat', 'xmas', 'chars_xmas'].map((n) => loadAtlas(base, n)));
+  const [terrain, props, crops, items, fx, chars, combatArt, xmasArt, charsXmas, heldArt] = await Promise.all(['terrain', 'props', 'crops', 'items', 'fx', 'chars', 'combat', 'xmas', 'chars_xmas', 'held'].map((n) => loadAtlas(base, n)));
   /* combat：矿、怪、剑光（打怪用）。没加载出来时是空的，矿用石头顶着、野外不放怪 */
-  const art = createArt([terrain, props, crops, items, fx, combatArt, xmasArt]);
+  const art = createArt([terrain, props, crops, items, fx, combatArt, xmasArt, heldArt]);
   /* 牌子和节日装饰：运行时画的图集要在搭场景之前准备好 */
   const deco = createDeco(gfx, art, { xmas: !!window.TOWN_XMAS });
   /* 背景音乐（town-config.js 里 TOWN_MUSIC = false 可以只关音乐；静音按钮会把音乐和音效一起关） */
@@ -75,6 +76,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   const xm = createXmasWorld({ game, art, gfx, effects });   /* 圣诞树、圣诞帽、水晶球、小火车 */
   /* 打怪：怪、挥剑、心。出错只关掉它自己 */
   const combat = createCombat({ game, art, player, effects, scene: () => cur, move: (dx, dy) => tryMove(dx, dy), faint: faintBack });
+  const held = createHeld(art);         /* 野外拿在手上的剑：自己的、别的玩家的 */
   let lastUsed = null, saveT = 0, fishAt = null, ripe = [], ripeT = 0, stepT = 0, tintT = 0, time = 0, running = false, farmDirty = true, farmTick = 0, nodeSig = '', presenceT = 0, membersT = 0, pollT = 0, switching = false, refreshT = null, waveT = -99, emoteN = 0, emoteAt = 0;
 
   const myUid = () => game.state && game.state.uid;
@@ -591,8 +593,8 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     if (!target) { const t = probeTarget(); if (t) target = t; }
     const cellKey = (t) => (t.type === 'cell' || t.type === 'helpcell' ? t.type + t.x + ',' + t.y : null);
     if (input.pressed('KeyE') || input.pressed('Space') || input.pressed('Enter')) {
-      /* 野外：对着怪、或者面前什么都没有，就挥一下（谁都能拿木棍挥） */
-      if (combat.active() && (!target || target.type === 'mob')) combat.swing();
+      /* 野外：对着怪、面前什么都没有、或者面前的东西还没长出来，就挥一下（谁都能拿木棍挥） */
+      if (combat.active() && (!target || target.type === 'mob' || (target.type === 'node' && target.node.ready === false))) combat.swing();
       else if (target) { use(target); lastUsed = cellKey(target); }
     }
     /* 按住交互键对着怪：一刀接一刀 */
@@ -614,12 +616,13 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   function camera() { const k = combat.shake(); gfx.lookAt(player.x + k.x, player.y - 12 + k.y, { w: cur.pxW, h: cur.pxH }); }
   /* 戴着特别高的帽子：头顶的表情、名字往上让 */
   const tall = (f) => (f ? Math.max(0, f.h - 32) : 0);
-  function drawActor(a) {
-    const f = a.frame();
+  function drawActor(a, tier, swing) {
+    const h = held.pose(a, tier, swing), f = h ? h.frame : a.frame();
     const sh = art.has('shadow') ? art.frame('shadow') : null;
     if (sh) soft.add(sh, a.x, a.y, Z.shadow, { alpha: 1 });
     if (f) dyn.add(f, a.x, a.y, zOf(a.y), { flipX: a.dir === 'left' });
     else dyn.add(art.frame('ph'), a.x, a.y, zOf(a.y));
+    if (h) held.draw(dyn, a, h);
     if (a.emote && art.has(a.emote)) dyn.add(art.frame(a.emote), a.x, a.y - 30 - tall(f) + Math.round(Math.sin(time * 6) * 1), Z.fx);
   }
   function draw() {
@@ -632,8 +635,8 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       dyn.add(f, p.x, p.y, Z.ground);
     }
     /* 画出来的人只有两种：别的真人玩家，和自己 */
-    for (const p of peers.values()) if (p.actor) drawActor(p.actor);
-    if (!combat.hidePlayer()) drawActor(player);   /* 挨打以后闪一秒 */
+    for (const p of peers.values()) if (p.actor) drawActor(p.actor, WILD_LEVEL[cur.map.id] ? p.tier : null, p.swing);
+    if (!combat.hidePlayer()) drawActor(player, combat.weapon(), combat.swinging());   /* 挨打以后闪一秒 */
     xm.draw(dyn, cur, furn);
     mobLayer.begin(); combat.draw(dyn, mobLayer); mobLayer.end();
     /* 光标：对着的那一格 / 那个东西 */
@@ -741,11 +744,11 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     await switchScene('town', gate, 'down');
     game.ui.toast('你被打晕了，醒来已经在镇门口' + (lost ? '，体力少了 ' + lost + ' 点' : '') + '。东西一样没丢', 'info');
   }
-  /* 报给别人的：我站在哪儿、朝哪边、在干什么、头顶冒着什么表情（emoteAt = 这个表情是什么时候冒出来的） */
+  /* 报给别人的：我站在哪儿、朝哪边、在干什么、头顶冒着什么表情（emoteAt = 这个表情是什么时候冒出来的）、手上拿着哪一档剑（w）、挥到第几下了（s） */
   function myPos() {
     if (player.emoteN !== emoteN) { emoteN = player.emoteN; emoteAt = game.now(); }
     const emote = player.emote && EMOTE_RE.test(player.emote) ? player.emote : '';
-    return { x: Math.round(player.x), y: Math.round(player.y), dir: player.dir, anim: player.anim, emote, emoteAt };
+    return { x: Math.round(player.x), y: Math.round(player.y), dir: player.dir, anim: player.anim, emote, emoteAt, w: tierNo(combat.weapon()), s: combat.swings() % 1000 };
   }
   /* 别的真人玩家：位置是隔一会儿才来一次的，这里平滑一下 */
   function peerUpdate(p, dt) {
@@ -753,6 +756,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     const dx = p.tx - a.x, dy = p.ty - a.y, d = Math.hypot(dx, dy);
     if (d > 120) { a.x = p.tx; a.y = p.ty; } else if (d > 0.5) { const s = Math.min(d, SPEED * 1.15 * dt); a.x += (dx / d) * s; a.y += (dy / d) * s; }
     a.moving = d > 1; a.update(dt);
+    if (p.swing && (p.swing.t += dt) > SWING_SHOW) p.swing = null;
   }
   /* presence 给的是“现在和我在同一个地方的真人”。别人发来的东西一律不信：坐标收进地图里，方向、表情只认认识的，名字只当文字用。 */
   function wirePresence() {
@@ -774,7 +778,12 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
             p.actor.x = x; p.actor.y = y; peers.set(uid, p);
           } else if (time - p.lookT > 5 && factory.lookKey(v.look) !== factory.lookKey(p.actor.look)) { p.actor.setLook(v.look); p.lookT = time; }   /* 换了衣服（隔几秒才认一次） */
           p.tx = x; p.ty = y; p.actor.dir = DIRS.includes(v.dir) ? v.dir : 'down'; p.actor.name = name;
-          if (v.anim === 'use' && p.actor.anim !== 'use') p.actor.play('use', 300);
+          /* 手上的剑；挥的次数变了 = 刚挥了一下（刚进来看到的第一个数不算） */
+          p.tier = tierOf(v.w);
+          const sn = Number.isInteger(v.s) ? v.s : 0;
+          if (p.tier && p.sn !== undefined && sn !== p.sn && sn) { p.swing = { t: 0, dir: p.actor.dir, tier: p.tier }; p.actor.play('use', 160); }
+          p.sn = sn;
+          if (v.anim === 'use' && !p.swing && p.actor.anim !== 'use') p.actor.play('use', 300);
           /* 对方头顶刚冒出一个新表情（打招呼、帮浇水…）：这边也冒一下。
              “刚刚”按两边的钟算（4 秒以内）；两台设备的钟对不上时，只要比上一次见到的新也算。旧的不重播。 */
           if (at && at !== p.emoteAt) {
