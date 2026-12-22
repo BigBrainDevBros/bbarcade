@@ -7,10 +7,11 @@ import { emitter, makeStore, err, NET_MSG, PRICE_MAX, MAX_LISTINGS, PAGE_SIZE } 
 import { createLocalV2 } from './local-v2.js';
 import { createSolo, MARKET_KEY } from './town-solo.js';
 import { createLive } from './town-live.js';
+import { createOps, OPS_KEY } from './ops.js';
 
 export const SAVE_KEY = 'town.save.v1';
 export const SALES_KEY = 'town.sales.v1';
-export { MARKET_KEY };
+export { MARKET_KEY, OPS_KEY };
 
 /**
  * opts:
@@ -18,6 +19,7 @@ export { MARKET_KEY };
  *   clock     () => 毫秒时间（测试用），默认 Date.now
  *   auth      BB.auth（可选），有的话 backend.account 就转给它
  *   tickMs    多久检查一次挂单有没有被买走、有没有人来帮忙，默认 60 秒；0 = 不自动检查
+ *   commit    () => 云存档存成功了吗（网站上是 CZ.flush）。库里的货款、别人帮的水、买卖的账，存成功了才销
  *   live      { client, uid, invite, base }：登录好的 Supabase 客户端。有它，城里就是别的真人玩家
  *   town      直接给一个“别的人从哪儿来”（测试用），形状见 town-solo.js
  */
@@ -62,6 +64,8 @@ export function createLocal(opts = {}) {
     }
   }
 
+  /** 现在这份进度已经安全存到云端了吗 */
+  const commit = async () => { try { return typeof opts.commit === 'function' ? !!(await opts.commit()) : true; } catch (e) { return false; } };
   const saveAll = () => { store.set(SAVE_KEY, state); store.set(SALES_KEY, sales); };
   const setState = (s, events) => {
     state = s;
@@ -72,7 +76,45 @@ export function createLocal(opts = {}) {
   };
 
   // ---- 完整版的那些（野外被抢、摊位、工程、比赛、家、帮浇水、好友、留言）
-  const v2 = createLocalV2({ store, clock, P, getState: () => state, setState, emit: (evt, d) => bus.emit(evt, d) });
+  const v2 = createLocalV2({ store, clock, P, getState: () => state, setState, commit, ops: () => ops, emit: (evt, d) => bus.emit(evt, d) });
+
+  /* 挂单、买、撤单、捐、租摊：每件带一个操作号，库里做成了没做成都对得上账，一件只算一次（见 ops.js）。
+     这里是“把库里的结果算进背包”。正常时先查过够不够才去做；补算的时候东西可能已经用掉了，就有多少扣多少 */
+  const known = (item) => Object.prototype.hasOwnProperty.call(rules.CONTENT.ITEMS, item);
+  function applyOp(kind, res, args) {
+    if (kind === 'give' || kind === 'rent') return v2.applyOp(kind, res, args);
+    const item = res.item !== undefined ? res.item : args && args.item;
+    if (!known(item)) return err('bad_item', rules.MSG.bad_item);   // 这一版还不认识的东西：留着，等刷新到新版再算
+    const qty = Math.floor(Number(res.qty !== undefined ? res.qty : args && args.qty)) || 0;
+    if (kind === 'list') {
+      const have = Math.max(0, Math.floor(Number(state.inv && state.inv[item]) || 0));
+      if (args && have < qty) return { ok: true, short: true };     // 等回信的当口货被用掉了：单子由 list() 撤下来
+      const n = Math.min(have, qty);
+      const r = n > 0 ? rules.marketDebit(state, item, n) : { ok: true, state, events: [] };
+      if (!r.ok) return r;
+      setState(r.state, r.events.concat([{ type: 'market_listed', item, n: qty, price: res.price !== undefined ? res.price : args && args.price }]));
+      return { ok: true };
+    }
+    if (kind === 'cancel') {
+      if (args && args.keep) return { ok: true };                   // 货没进过托管：撤下来就行，不退东西
+      const r = rules.marketCredit(state, item, qty);
+      if (!r.ok) return r;
+      setState(r.state, r.events.concat([{ type: 'market_cancelled', item, n: qty }]));
+      return { ok: true };
+    }
+    if (kind === 'buy') {
+      const got = rules.marketCredit(state, item, qty);
+      if (!got.ok) return got;
+      const cost = Math.max(0, Math.floor(Number(res.price) || 0)) * qty;
+      const pay = Math.min(cost, Math.max(0, state.coins | 0));
+      const paid = pay > 0 ? rules.payCoins(got.state, pay) : { ok: true, state: got.state, events: [] };
+      if (!paid.ok) return paid;
+      setState(paid.state, paid.events.concat(got.events, [{ type: 'market_bought', item, n: qty, coins: cost }]));
+      return { ok: true };
+    }
+    return { ok: false };
+  }
+  const ops = createOps({ store, P, commit, apply: applyOp });
 
   // ---- 动作排队：一个跑完再跑下一个（本地虽然是同步的，也照联网的样子排，行为一致）
   let chain = Promise.resolve();
@@ -121,10 +163,6 @@ export function createLocal(opts = {}) {
       }
       if (sales.done.length > 400) sales.done = sales.done.slice(-400);
       if (got.length) saveAll();
-      // 账记下了，再把库里那几笔删掉；删成了就不用再记着这些 id（删没删成，下次都不会重复到账）
-      if (ack.length && P.ackSales) {
-        try { await P.ackSales(ack); sales.done = sales.done.filter((id) => !ack.includes(id)); store.set(SALES_KEY, sales); } catch (e) { /* 下次再删 */ }
-      }
       if (claim && sales.pending.length) {
         let s = state;
         const events = [];
@@ -139,6 +177,10 @@ export function createLocal(opts = {}) {
         }
         sales.pending = left;
         if (events.length) setState(s, events);
+      }
+      // 先让云存档存成功，再删库里那几笔。没存成（断网、进度被别的设备顶掉）就留着，下次照样领得到
+      if (ack.length && P.ackSales && await commit()) {
+        try { await P.ackSales(ack); sales.done = sales.done.filter((id) => !ack.includes(id)); store.set(SALES_KEY, sales); } catch (e) { /* 下次再删 */ }
       }
     })().then(() => { settling = null; }, () => { settling = null; });
     return settling;
@@ -170,12 +212,9 @@ export function createLocal(opts = {}) {
       if (rows.filter(r => r.mine).length >= MAX_LISTINGS) return err('too_many_listings', NET_MSG.too_many_listings);
       const pre = rules.marketDebit(state, item, qty);
       if (!pre.ok) return pre;
-      let res;
-      try { res = await P.list({ item, qty, price, at: now, sellerName: state.name }); } catch (e) { return off(); }
-      if (!res || !res.ok) return res && res.code === 'too_many_listings' ? err('too_many_listings', NET_MSG.too_many_listings) : off();
-      const r = rules.marketDebit(state, item, qty);
-      if (!r.ok) { try { await P.cancel(res.id); } catch (e) { /* 货还在背包里，单子下次能撤 */ } return r; }
-      setState(r.state, r.events.concat([{ type: 'market_listed', item, n: qty, price }]));
+      const out = await ops.run('list', { item, qty, price, at: now, sellerName: state.name });
+      if (!out.ok) return out.error ? out : out.code === 'too_many_listings' ? err('too_many_listings', NET_MSG.too_many_listings) : off();
+      if (out.short) { await ops.run('cancel', { id: out.res.id, keep: true }); return err('not_enough', rules.MSG.not_enough); }
       return { ok: true };
     },
     async buy(id, qty) {
@@ -192,15 +231,8 @@ export function createLocal(opts = {}) {
       if (!pay0.ok) return pay0;
       const got0 = rules.marketCredit(pay0.state, row.item, qty);
       if (!got0.ok) return got0;
-      let res;
-      try { res = await P.buy(row.id, qty); } catch (e) { return off(); }
-      if (!res || !res.ok) return err((res && res.code) || 'no_listing', NET_MSG[(res && res.code) || 'no_listing'] || NET_MSG.no_listing);
-      const price = Number.isSafeInteger(res.price) ? res.price : row.price;
-      const paid = rules.payCoins(state, price * qty);
-      if (!paid.ok) return paid;
-      const got = rules.marketCredit(paid.state, row.item, qty);
-      if (!got.ok) return got;
-      setState(got.state, paid.events.concat(got.events, [{ type: 'market_bought', item: row.item, n: qty, coins: price * qty }]));
+      const out = await ops.run('buy', { id: row.id, qty });
+      if (!out.ok) return out.error ? out : out.code === 'offline' ? off() : err(out.code || 'no_listing', NET_MSG[out.code] || NET_MSG.no_listing);
       return { ok: true };
     },
     async cancel(id) {
@@ -211,14 +243,9 @@ export function createLocal(opts = {}) {
       if (!l) return err('no_listing', NET_MSG.no_listing);
       const pre = rules.marketCredit(state, l.item, l.qty);
       if (!pre.ok) return pre;
-      let res;
-      try { res = await P.cancel(l.id); } catch (e) { return off(); }
-      if (!res || !res.ok) return err('no_listing', NET_MSG.no_listing);
-      // 撤的那一刻可能刚被人买走一部分：退回来的是真正剩下的
-      const qty = Number.isSafeInteger(res.qty) && res.qty > 0 ? Math.min(res.qty, l.qty) : l.qty;
-      const back = rules.marketCredit(state, l.item, qty);
-      if (!back.ok) return back;
-      setState(back.state, back.events.concat([{ type: 'market_cancelled', item: l.item, n: qty }]));
+      // 撤的那一刻可能刚被人买走一部分：退回来的是库里真正剩下的
+      const out = await ops.run('cancel', { id: l.id, item: l.item, qty: l.qty });
+      if (!out.ok) return out.error ? out : out.code === 'offline' ? off() : err('no_listing', NET_MSG.no_listing);
       return { ok: true };
     },
     async mine() {
@@ -226,6 +253,15 @@ export function createLocal(opts = {}) {
       return (await allRows()).filter(r => r.mine);
     },
   };
+
+  // 花钱、动货的几件事一件做完再做下一件（连点两下不会用同一笔钱）
+  let line = Promise.resolve();
+  const queued = (fn) => (...a) => { const p = line.then(() => fn(...a)); line = p.catch(() => {}); return p; };
+  for (const k of ['list', 'buy', 'cancel']) marketApi[k] = queued(marketApi[k].bind(marketApi));
+  v2.town2.donate = queued(v2.town2.donate); v2.stalls.rent = queued(v2.stalls.rent);
+  const settleOps = queued(() => ops.settle());
+  /** 对账：货款、买卖、别人帮的水 */
+  const settleAll = () => settleMine().then(settleOps).then(() => v2.tick(clock()));
 
   // ---- 城里的人：自己 + 这座城里别的真人玩家
   const town = {
@@ -278,12 +314,13 @@ export function createLocal(opts = {}) {
     people: P.kind,
     persistent: store.persistent,
     /** 测试 / 调试用：立刻结算一次挂单 */
-    _settle: () => settleMine().then(() => v2.tick(clock())),
+    _settle: settleAll,
     /** 清档重来（界面“重新开始”可以用） */
     reset() {
       store.del(SAVE_KEY); store.del(MARKET_KEY); store.del(SALES_KEY); store.del('town.social.v1');
       sales = { pending: [] };
       if (P.reset) P.reset();
+      ops.reset();
       v2.resetSoc();
       const uid = P.uid || 'u_' + Math.floor(clock()).toString(36) + Math.floor(Math.random() * 1e9).toString(36);
       setState(rules.newState({ uid, name: '新来的', town: state.town, slot: state.slot, now: clock() }), []);
@@ -309,9 +346,9 @@ export function createLocal(opts = {}) {
   backend.ready = hello(false);
   /** createBackend 等够了、不等了：之后才认下门牌的话，按“晚到”处理（门牌变了就整页重来） */
   backend.started = () => { started = true; };
-  const tickAll = () => { if (!joined) hello(true); settleMine().then(() => v2.tick(clock())); };
+  const tickAll = () => { if (!joined) hello(true); settleAll(); };
   // （用 setTimeout 而不是微任务：createBackend 是 async 的，调用方 await 完才挂监听）
-  setTimeout(() => { backend.ready.then(() => { started = true; if (greet) { v2.welcome(greet); greet = null; } return settleMine(); }).then(() => v2.tick(clock())); }, 0);
+  setTimeout(() => { backend.ready.then(() => { started = true; if (greet) { v2.welcome(greet); greet = null; } return settleAll(); }).catch(() => {}); }, 0);
   if (tickMs > 0 && typeof setInterval === 'function') {
     timer = setInterval(tickAll, tickMs);
     // Node 里别让这个定时器拖住进程

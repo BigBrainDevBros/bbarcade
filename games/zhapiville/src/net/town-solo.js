@@ -13,6 +13,7 @@
      helpsFor(uid)                → 别人帮这家浇了、主人还没收到的 [{ x, y, by, at }]
      helpWater(...) / takeHelps() 帮浇水；主人收下别人帮的
      listings() / list / buy / cancel / takeSales   交易行
+     （list、buy、cancel、give、rent 都是 (参数, 操作号)，返回真正做成的结果；openOps / ackOps 见 ops.js，没联网时没有）
      stalls(now) / rent(...)      广场摊位
      gifts(town) / give(...)      小城工程的捐献
      wildTaken(...) / wildTake(...)   二三级野外：今天被采走的节点
@@ -53,7 +54,7 @@ export function createSolo({ store }) {
       return { ok: true, id };
     },
     async buy() { return { ok: false, code: 'no_listing' }; },
-    async cancel(id) {
+    async cancel({ id }) {
       const l = book.mine.find((x) => x.id === id);
       if (!l) return { ok: false, code: 'no_listing' };
       book.mine = book.mine.filter((x) => x !== l);

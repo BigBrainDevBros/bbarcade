@@ -8,6 +8,7 @@ import { dayIndex, dayStart, season, msToNextSeason, DAY_MS } from '../rules/tim
 import { err, NET_MSG } from './util.js';
 
 export const SOCIAL_KEY = 'town.social.v1';
+const CLAIM_MS = 3000;
 
 export const V2_MSG = rules.MSG; // 说法统一放在规则里（服务器也用）
 const EXTRA_MSG = { offline: NET_MSG.offline, no_user: '没找到叫这个名字的人', self: '这是你自己' };
@@ -15,7 +16,7 @@ const e = (code, msg) => err(code, msg || V2_MSG[code] || rules.MSG[code] || EXT
 const off = () => e('offline');
 
 /**
- * ctx: { store, clock, P（城里别的人从哪儿来）, getState(), setState(state, events), emit(evt, data) }
+ * ctx: { store, clock, P（城里别的人从哪儿来）, getState(), setState(state, events), commit() 云存档存成功了吗, ops() 操作号那一套（ops.js）, emit(evt, data) }
  * 返回 { wild, stalls, town2, home, help, rank, friends, notes, invite, claimNode(action, now), stallActive(now), tick(now), welcome(info) }
  */
 export function createLocalV2(ctx) {
@@ -68,8 +69,12 @@ export function createLocalV2(ctx) {
     const p = rules.parseNode(action.node);
     if (!p || p.level === 1) return null;
     const st = state();
-    try { return (await P.wildTake(st.town, dayIndex(now), action.node)) ? null : { code: 'taken', msg: V2_MSG.taken }; }
+    // 最多等 3 秒：网卡住时先让采，别让后面的动作都排着队等
+    let t = null;
+    const slow = new Promise((ok) => { t = setTimeout(() => ok(true), CLAIM_MS); });
+    try { return (await Promise.race([P.wildTake(st.town, dayIndex(now), action.node), slow])) ? null : { code: 'taken', msg: V2_MSG.taken }; }
     catch (x) { return null; }
+    finally { clearTimeout(t); }
   }
   const wild = { async taken(level) { return taken(level === 3 ? 3 : 2, clock()); } };
 
@@ -95,13 +100,9 @@ export function createLocalV2(ctx) {
       const pre = rules.payRent(state(), ECON.stallRent);
       if (!pre.ok) return pre;
       const until = dayStart(now) + DAY_MS;
-      let res;
-      try { res = await P.rent(slot, { name: state().name, look: state().look, until }, now); } catch (x) { return off(); }
-      if (!res || !res.ok) return e((res && res.code) || 'stall_taken');
-      const r = rules.payRent(state(), ECON.stallRent);
-      if (!r.ok) return r;
-      soc.stall = { slot, until };
-      return apply(r, [{ type: 'stall', slot, until }]);
+      const out = await ctx.ops().run('rent', { slot, name: state().name, look: state().look, until, now });
+      if (!out.ok) return out.error ? out : e(out.code || 'stall_taken');
+      return { ok: true };
     },
   };
 
@@ -189,19 +190,38 @@ export function createLocalV2(ctx) {
       const st = state();
       const pre = rules.donateDebit(st, item, k);
       if (!pre.ok) return pre;
-      const mine = L.rows.reduce((a, r) => a + (r.key === def.key && r.item === item && r.uid === st.uid ? r.n : 0), 0);
-      let res;
-      try { res = await P.give(st.town, def.key, item, mine + k, st.name); } catch (x) { return off(); }
-      if (!res || !res.ok) return off();
-      const r = rules.donateDebit(state(), item, k);
-      if (!r.ok) return r;
-      const g = soc.project.gifts[def.key] || (soc.project.gifts[def.key] = {});
-      g[item] = mine + k;
-      const out = apply(r);
+      // 传的是“这次加多少”和“一共要多少”：两个人抢着捐满时，库里只收差的那点，收多少扣多少
+      const out = await ctx.ops().run('give', { town: st.town, key: def.key, item, n: k, need: def.need[item], name: st.name });
+      if (!out.ok) return out.error ? out : out.code === 'enough' ? e('enough') : off();
       try { await projectNow(); } catch (x) { /* 下次再同步 */ }
-      return out;
+      return { ok: true };
     },
   };
+
+  /** 把库里的结果算进自己这边（ops.js 调）：捐出去的扣掉，租金付掉。补算时东西可能不够了，有多少扣多少 */
+  function applyOp(kind, res, args) {
+    if (kind === 'give') {
+      const item = res.item !== undefined ? res.item : args.item, key = res.key !== undefined ? res.key : args.key;
+      const n = Math.max(0, Math.floor(Number(res.n !== undefined ? res.n : args.n)) || 0);
+      const st = state(), have = item === 'coins' ? st.coins : (st.inv && st.inv[item]) || 0;
+      const k = Math.min(n, Math.max(0, have));
+      const r = k > 0 ? rules.donateDebit(st, item, k) : { ok: true, state: st, events: [] };
+      if (!r.ok) return r;
+      const g = soc.project.gifts[key] || (soc.project.gifts[key] = {});
+      g[item] = (g[item] || 0) + n;
+      return apply(r);
+    }
+    if (kind === 'rent') {
+      const slot = res.slot !== undefined ? res.slot : args.slot, until = Number(res.until !== undefined ? res.until : args.until);
+      if (!(until > clock()) || !Number.isInteger(slot)) return { ok: true };       // 补算得太晚，摊位已经到期：不收钱
+      const k = Math.min(ECON.stallRent, Math.max(0, state().coins));
+      const r = k > 0 ? rules.payRent(state(), k) : { ok: true, state: state(), events: [] };
+      if (!r.ok) return r;
+      soc.stall = { slot, until };
+      return apply(r, [{ type: 'stall', slot, until }]);
+    }
+    return { ok: false };
+  }
 
   // ------------------------------------------------------------------ 家、留言本
   const home = {
@@ -261,8 +281,21 @@ export function createLocalV2(ctx) {
     let helps = [];
     try { helps = (await P.takeHelps()) || []; } catch (x) { return; }
     if (!helps.length) return;
-    const r = rules.applyHelps(state(), helps, now);
-    if (r.ok && (r.events.length || helps.length)) ctx.setState(r.state, r.events);
+    // 收过、库里还没删掉的（上次存档没存成）：不再收第二遍，只等着删
+    if (!Array.isArray(soc.gotHelps)) soc.gotHelps = [];
+    const fresh = helps.filter((h) => !soc.gotHelps.includes(h.id));
+    if (fresh.length) {
+      const r = rules.applyHelps(state(), fresh, now);
+      if (!r.ok) return;
+      soc.gotHelps = soc.gotHelps.concat(fresh.map((h) => h.id)).slice(-400);
+      apply(r);
+    }
+    // 云存档存成功了才从库里删：没存成就留着，换台设备进来还收得到
+    if (!P.ackHelps || !(await ctx.commit())) return;
+    const ids = helps.map((h) => h.id);
+    try { await P.ackHelps(ids); } catch (x) { return; }
+    soc.gotHelps = soc.gotHelps.filter((id) => !ids.includes(id));
+    save();
   }
 
   // ------------------------------------------------------------------ 比赛
@@ -412,5 +445,5 @@ export function createLocalV2(ctx) {
     } finally { ticking = false; }
   }
 
-  return { wild, stalls, town2, home, help, rank, friends, notes, invite, claimNode, stallActive, tick, welcome, soc: () => soc, resetSoc() { soc = { stall: null, project: { gifts: {}, legacyDone: [], seen: null }, friends: [], notes: [], lastNoteAt: 0, signed: {}, invited: [], seq: 0 }; } };
+  return { wild, stalls, town2, home, help, rank, friends, notes, invite, claimNode, stallActive, applyOp, tick, welcome, soc: () => soc, resetSoc() { soc = { stall: null, project: { gifts: {}, legacyDone: [], seen: null }, friends: [], notes: [], lastNoteAt: 0, signed: {}, invited: [], seq: 0 }; } };
 }
