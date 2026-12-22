@@ -5,5 +5,6 @@
    第二批：crafts（选专精 crafts + 工作台 craft）travel（电车站 tram + 摊位 stall）project rank social（好友 friends + 留言本 guestbook）。
    第三批：invite（邀请朋友 invite；城里只有真人玩家，靠它把朋友请来）。
    xmas：圣诞树下拆礼物。
+   chat：左下角的聊天框（按 Y），不是面板，开着也能走路。
    不是面板的共用文件（info.js、fishcard.js、sheet2d.js）不登记，谁用谁 import。 */
-export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite', 'xmas'];
+export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite', 'xmas', 'chat'];

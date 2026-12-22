@@ -17,6 +17,8 @@
 import { CROPS, FURNITURE, ITEMS, LOOK, PLOT, ECON } from '../data/content.js';
 import { cleanText } from '../rules/text.js';
 import { liveXmas } from './xmas.js';
+import { liveChat } from './chat.js';
+import { askName, peerNames } from './names.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOWN_RE = /^T[1-9][0-9]{0,3}$/;
@@ -346,10 +348,12 @@ export function createLive(opts) {
     out.delete(uid);
     for (const fn of peerSubs) { try { fn(out); } catch (e) { /* 不管 */ } }
   }
+  /* 名字以库里的为准，presence 里报的只用来看“是不是改过名” */
+  const names = peerNames(people, () => { for (const [key, p] of rt) rt.set(key, { ...p, name: names.get(key) }); if (live) firePeers(); });
   function syncPresence(ch) {
     if (channel !== ch) return;
     const st = (ch.presenceState && ch.presenceState()) || {};
-    const here = new Set();
+    const here = new Set(), said = [];
     let newcomer = false;
     for (const [key, metas] of Object.entries(st)) {
       if (key === uid || !UUID.test(key) || !Array.isArray(metas) || !metas.length) continue;
@@ -357,8 +361,10 @@ export function createLive(opts) {
       here.add(key);
       const old = rt.get(key);
       if (!old) newcomer = true;
-      rt.set(key, { ...(old || cleanPos(m)), name: cleanName(m.name), look: cleanLook(m.look) });
+      said.push([key, cleanName(m.name)]);
+      rt.set(key, { ...(old || cleanPos(m)), name: names.get(key), look: cleanLook(m.look) });
     }
+    names.sync(said);
     for (const key of [...rt.keys()]) if (!here.has(key)) rt.delete(key);
     // 刚进来的人还不知道我站哪儿：补报一次。错开一点，别一屋子人同一刻一起发
     if (newcomer && live && !helloTimer) helloTimer = setTimeout(() => { helloTimer = null; sendPos(true); }, 200 + Math.floor(Math.random() * 1000));
@@ -475,10 +481,13 @@ export function createLive(opts) {
     async helpsFor() { return []; }, helpWater, takeHelps, ackHelps,
     listings, list, buy, cancel, takeSales, ackSales, openOps, ackOps, stalls, rent, gifts, give, wildTaken, wildTake,
     notes, postNote, removeNote, inviteLink, presence,
+    nameOk: (name) => askName(db, name),
     xmas: liveXmas(q, db),
+    chat: liveChat(q, db, { cleanName, cleanLook }),
     reset() { card = ''; },
     destroy() {
       dead = true;
+      names.stop();
       presence.leave();
       for (const t of [pubTimer, beatTimer]) if (t) clearTimeout(t);
       for (const t of [pollTimer, keepTimer]) if (t) clearInterval(t);

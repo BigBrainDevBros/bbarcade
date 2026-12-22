@@ -66,6 +66,7 @@
 
   if (!cfg || !cfg.url || !cfg.key || !lib || typeof lib.createClient !== 'function') {
     A.status = 'off';
+    A.nameAllowed = function () { return Promise.resolve(null); };
     A.signIn = A.signUp = function () { return Promise.resolve(fail('账号服务没有加载出来，刷新页面再试。', 'off')); };
     A.signOut = function () { return Promise.resolve(); };
     readyDone();
@@ -101,8 +102,22 @@
   /* 保险：万一上面的首次通知没来，3 秒后自己问一次 */
   setTimeout(function () { if (A.status === 'wait') sb.auth.getSession().then(function (r) { if (A.status === 'wait') apply(r && r.data ? r.data.session : null); }, function () { if (A.status === 'wait') apply(null); }); }, 3000);
 
+  /* 名字里有没有种族歧视或者黄的词：词表在数据库里（supabase/zhapiville-names.sql），这里只问行不行，不登录也能问。
+     → true 能用 / false 不能用 / null 没问到（断网、库里还没有这个函数），没问到就不拦 */
+  A.nameAllowed = function (name) {
+    return new Promise(function (res) {
+      var t = setTimeout(function () { res(null); }, 4000);
+      var end = function (v) { clearTimeout(t); res(v); };
+      try { sb.rpc('cz_name_ok', { p_name: cleanName(name) }).then(function (r) { end(r && !r.error && typeof r.data === 'boolean' ? r.data : null); }, function () { end(null); }); } catch (e) { end(null); }
+    });
+  };
+
   A.signUp = function (name, pass, k) {
-    name = cleanName(name); k = k || 0;
+    name = cleanName(name);
+    if (k === undefined && !nameError(name) && String(pass == null ? '' : pass).length >= 6) {
+      return A.nameAllowed(name).then(function (v) { return v === false ? fail('这个名字不能用，换一个吧', 'name') : A.signUp(name, pass, 0); });
+    }
+    k = k || 0;
     var bad = nameError(name); if (bad) return Promise.resolve(fail(bad, 'name'));
     if (String(pass == null ? '' : pass).length < 6) return Promise.resolve(fail('密码太短，至少 6 位', 'weak_password'));
     return sb.auth.signUp({ email: emailFor(name, k), password: String(pass), options: { data: { username: name } } }).then(function (r) {
