@@ -484,8 +484,38 @@
           box[me] = { gift: ['hat_santa', 'f_snowglobe', 'f_train'][Math.floor((S.random ? S.random() : Math.random()) * 3)], got: false };
           return ok({ ok: true, gift: box[me].gift, got: false });
         }
+        // 聊天（zhapiville-chat.sql）。S.noChat：库里还没跑那份脚本；S.mustRename：{ uid: true } 名字不合规、还没换的人；屏蔽词用 badword 当替身
+        if ((name === 'cz_chat_send' || name === 'cz_chat_list') && !S.noChat) return ok(chat(name, args, me, fnDenied));
         throw pg('PGRST202', 'Could not find the function public.' + name + ' in the schema cache');
       });
+    }
+
+    function chat(name, a, me, fnDenied) {
+      if (!me) throw fnDenied();
+      const no = (code, more) => Object.assign({ ok: false, code }, more);
+      const box = S.chat || (S.chat = { seq: 0, rows: [] }), t = nowOf(S), P = S.tables.cz_players, who = P.find((p) => p.uid === me);
+      if (!who) return no('no_player');
+      if (name === 'cz_chat_list') {
+        const pick = (room, as) => box.rows.filter((r) => r.room === room && r.id > (a.p_after || 0) && r.at > t - 86400000).slice(-50).map((r) => { const p = P.find((x) => x.uid === r.uid); return p && { id: r.id, room: as, uid: r.uid, name: p.name, look: clone(p.look), town: p.town, text: r.text, at: r.at }; });
+        return { ok: true, town: who.town, rows: pick('all', 'all').concat(pick(who.town, 'town')).filter(Boolean).sort((x, y) => x.id - y.id) };
+      }
+      if ((S.mustRename || {})[me]) return no('rename');
+      const room = a.p_room === 'all' ? 'all' : a.p_room === 'town' ? who.town : null;
+      if (!room) return no('room');
+      const text = String(a.p_text || '').slice(0, 400).replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u00ad\u0300-\u036f]/g, '').replace(/[\u0000-\u001f\u007f-\u00a0\u3000]/g, ' ').replace(/(https?:\/\/|www\.)\S+/gi, '…').replace(/ {2,}/g, ' ').trim();
+      if (!text) return no('empty');
+      if (len(text) > 60) return no('too_long');
+      if (/badword/i.test(text)) return no('bad_words');
+      const mine = box.rows.filter((r) => r.uid === me), last = mine[mine.length - 1], sixth = mine[mine.length - 6];
+      if (last && t - last.at < 1500) return no('too_fast', { wait: 1500 - (t - last.at) });
+      if (sixth && t - sixth.at < 20000) return no('too_fast', { wait: 20000 - (t - sixth.at) });
+      if (mine.some((r) => r.room === room && r.text === text && r.at > t - 30000)) return no('same');
+      const row = { id: ++box.seq, uid: me, room, text, at: t };
+      box.rows.push(row);
+      box.rows = box.rows.filter((r) => r.at >= t - 86400000);
+      const here = box.rows.filter((r) => r.room === room);
+      if (here.length > 200) { const cut = here[here.length - 201].id; box.rows = box.rows.filter((r) => r.room !== room || r.id > cut); }
+      return { ok: true, id: row.id, room: a.p_room, text, at: t };
     }
 
     /* ---- Realtime：每个名字一个房间。presence 报谁在，broadcast 互相发消息（不发给自己） ---- */

@@ -17,6 +17,7 @@
 import { CROPS, FURNITURE, ITEMS, LOOK, PLOT, ECON } from '../data/content.js';
 import { cleanText } from '../rules/text.js';
 import { liveXmas } from './xmas.js';
+import { liveChat } from './chat.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOWN_RE = /^T[1-9][0-9]{0,3}$/;
@@ -476,6 +477,7 @@ export function createLive(opts) {
     listings, list, buy, cancel, takeSales, ackSales, openOps, ackOps, stalls, rent, gifts, give, wildTaken, wildTake,
     notes, postNote, removeNote, inviteLink, presence,
     xmas: liveXmas(q, db),
+    chat: liveChat(q, db, { cleanName, cleanLook }),
     reset() { card = ''; },
     destroy() {
       dead = true;

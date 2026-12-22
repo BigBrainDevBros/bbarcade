@@ -1,0 +1,102 @@
+/* 左下角的聊天框（tn-ch-*）。尺寸规矩和 ui.css 一样：美术像素 × --u，框都用 9 宫格图。 */
+.tn-ch { --lift: 0px; position: absolute; left: calc(4 * var(--u)); bottom: calc(6 * var(--u) + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
+.tn-ch > * { pointer-events: auto; }
+.tn-ch [hidden] { display: none !important; }
+
+/* ================================================================ 收着 */
+.tn-btn.tn-ch-btn { position: relative; display: grid; place-items: center; width: calc(22 * var(--u)); height: calc(22 * var(--u)); min-height: 0; padding: 0; border-width: calc(2 * var(--u)); }
+.tn-ch-btn .tn-ico { --s: var(--px); }
+/* 按哪个键：和快捷栏格子上的数字一个样子 */
+.tn-ch-y { position: absolute; left: calc(1 * var(--u)); top: calc(1 * var(--u)); font-size: 15px; line-height: 1; color: var(--butter); text-shadow: var(--tn-numedge); pointer-events: none; }
+.tn-ch-dot { position: absolute; right: calc(-4 * var(--u)); top: calc(-5 * var(--u)); min-width: calc(16px * (var(--px) - 1)); justify-content: center; padding: 0; pointer-events: none; }
+.tn-ch-btn.has .tn-ch-dot { animation: tn-bump 160ms steps(4); }
+
+/* 有人说话：旁边弹一条 */
+#ui .tn-ch-peek { position: absolute; left: calc(27 * var(--u)); bottom: calc(2 * var(--u)); display: flex; align-items: center; gap: calc(2 * var(--u)); width: max-content; max-width: min(calc(104 * var(--u)), calc(50vw - 134 * var(--u))); height: calc(18 * var(--u));
+  border-style: solid; border-color: transparent; border-image: url(../../assets/ui/tooltip.png) 8 fill / calc(8 * var(--u)) stretch; border-width: calc(2 * var(--u)) calc(3 * var(--u)); padding: 0; background: none; image-rendering: pixelated; font-size: 14px; text-align: left; white-space: nowrap; cursor: pointer; animation: tn-ch-in 160ms steps(4) both; }
+.tn-ch-peek > b { flex: none; max-width: 7em; overflow: hidden; text-overflow: ellipsis; font-weight: 800; }
+.tn-ch-peek > span:not(.tn-ico) { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tn-ch-peek .tn-pix { --s: 1; opacity: .85; }
+.tn-ch-ava { --as: 2px; flex: none; image-rendering: pixelated; }
+@keyframes tn-ch-in { from { transform: translateX(calc(-4 * var(--u))); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ================================================================ 打开 */
+.tn-ch-box { position: absolute; left: 0; bottom: var(--lift); width: calc(108 * var(--u)); display: flex; flex-direction: column; animation: tn-pop 120ms steps(4) both; }
+.tn-ch-box.thin { opacity: .3; }
+.tn-ch-box.thin:hover, .tn-ch-box.thin:focus-within { opacity: .75; }
+.tn-ch-head { display: flex; align-items: flex-end; gap: calc(2 * var(--u)); padding: 0 calc(3 * var(--u)); position: relative; z-index: 1; }
+.tn-ch-tabs { display: flex; gap: calc(1 * var(--u)); margin-bottom: calc(-2 * var(--u)); }
+.tn-ch-tabs .tn-tab { position: relative; min-height: calc(18 * var(--u)); border-width: calc(3 * var(--u)); padding: 0 calc(1 * var(--u)) 0 0; gap: calc(1 * var(--u)); font-size: 14px; background: none; }
+.tn-ch-tabs .tn-tab:not(.on) { margin-top: calc(1 * var(--u)); min-height: calc(17 * var(--u)); }
+.tn-ch-tdot { position: absolute; right: calc(-4 * var(--u)); top: calc(-8 * var(--u)); min-width: calc(16px * (var(--px) - 1)); justify-content: center; padding: 0; z-index: 2; }
+.tn-btn.tn-ch-mini { position: relative; width: calc(14 * var(--u)); height: calc(14 * var(--u)); min-width: 0; min-height: 0; border-width: calc(1 * var(--u)); margin-bottom: calc(1 * var(--u)); }
+.tn-ch-mini > .tn-ico { --s: calc(var(--px) - 1); }
+
+.tn-inset.tn-ch-body { display: flex; flex-direction: column; align-items: stretch; gap: calc(2 * var(--u)); border-width: calc(3 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u)); padding: 0; }
+.tn-ch-view { position: relative; }
+.tn-ch-list { height: calc(82 * var(--u)); max-height: calc(100vh - 138 * var(--u)); min-height: calc(30 * var(--u)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: var(--wood) transparent; display: flex; flex-direction: column; padding: 0 calc(1 * var(--u)) 0 0; outline: none; }
+.tn-ch-list::-webkit-scrollbar { width: calc(2 * var(--u)); }
+.tn-ch-list::-webkit-scrollbar-thumb { background: var(--wood); }
+.tn-ch-list > :first-child { margin-top: auto; }   /* 话不多的时候贴着下面 */
+
+/* 一句话：左边头像，右边名字和字；同一个人接着说就不再画头像 */
+.tn-ch-row { position: relative; flex: none; padding: calc(2 * var(--u)) calc(1 * var(--u)) 0 calc(14 * var(--u)); min-height: calc(13 * var(--u)); }
+.tn-ch-row.join { padding-top: 0; min-height: 0; }
+.tn-ch-row:hover { background: #FBE9C8; }
+.tn-ch-row .tn-ch-ava { position: absolute; left: calc(1 * var(--u)); margin-top: 1px; }
+.tn-ch-who { display: flex; align-items: baseline; gap: calc(2 * var(--u)); font-size: 13px; line-height: 17px; min-width: 0; }
+.tn-ch-who b { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tn-ch-who span { flex: none; font-size: 12px; color: #A08058; white-space: nowrap; }
+.tn-ch-row.me .tn-ch-who b { color: var(--orange2); }
+.tn-ch-row p { margin: 0; font-size: 14px; line-height: 19px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.tn-ch-row.new { animation: tn-ch-up 140ms steps(4) both; }
+@keyframes tn-ch-up { from { transform: translateY(calc(3 * var(--u))); opacity: 0; } to { transform: none; opacity: 1; } }
+.tn-ch-time { display: flex; align-items: center; gap: calc(2 * var(--u)); margin: calc(1 * var(--u)) 0 calc(2 * var(--u)) calc(-13 * var(--u)); font-size: 12px; line-height: 1; color: #A08058; }
+.tn-ch-time::before, .tn-ch-time::after { content: ""; flex: 1; height: calc(1 * var(--u)); background: var(--paper2); }
+.tn-ch-row.fly { opacity: .5; }
+#ui .tn-ch-row.lost { display: block; width: 100%; border: 0; background: none; text-align: left; color: var(--bad); }
+.tn-ch-row.lost p { color: var(--bad); }
+.tn-ch-row.lost .tn-ico { --s: 1; position: absolute; left: calc(5 * var(--u)); top: calc(3 * var(--u)); }
+
+/* 不看这个人：指到那一行才出来 */
+#ui .tn-ch-hush { position: absolute; right: 0; top: calc(1 * var(--u)); width: calc(12 * var(--u)); height: calc(12 * var(--u)); padding: 0; border: 0; background: #FBE9C8; display: none; place-items: center; cursor: pointer; }
+.tn-ch-row:hover .tn-ch-hush, .tn-ch-hush:focus-visible { display: grid; }
+.tn-ch-hush .tn-ico { --s: calc(var(--px) - 1); }
+.tn-ch-hush:hover { filter: brightness(1.06); }
+.tn-ch-list > .tn-ch-hrow:first-child { margin-top: 0; }
+.tn-ch-hrow { flex: none; display: flex; align-items: center; gap: calc(3 * var(--u)); padding: calc(1 * var(--u)); }
+.tn-ch-hrow > .tn-ico { --s: calc(var(--px) - 1); }
+.tn-ch-hrow > b { flex: 1; min-width: 0; font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tn-btn.tn-ch-back { width: calc(16 * var(--u)); height: calc(14 * var(--u)); min-width: 0; min-height: 0; padding: 0; border-width: calc(1 * var(--u)); }
+
+.tn-ch-blank { margin: auto; display: grid; justify-items: center; gap: calc(3 * var(--u)); color: var(--muted); }
+.tn-ch-blank p { margin: 0; font-size: 14px; }
+.tn-ch-list > .tn-ch-blank:first-child { margin: auto; }
+
+.tn-btn.tn-ch-down { position: absolute; left: 50%; bottom: calc(1 * var(--u)); transform: translateX(-50%); min-height: 0; height: calc(13 * var(--u)); min-width: 0; padding: 0 calc(1 * var(--u)); gap: calc(1 * var(--u)); border-width: calc(1 * var(--u)) calc(3 * var(--u)) calc(2 * var(--u)); font-size: 13px; }
+.tn-ch-down .tn-ico { --s: calc(var(--px) - 1); }
+
+/* 底下：写字的地方 */
+.tn-ch-note { font-size: 13px; line-height: 16px; color: var(--bad); padding: 0 calc(1 * var(--u)); margin-bottom: calc(-1 * var(--u)); animation: tn-ch-nudge 160ms steps(4); }
+@keyframes tn-ch-nudge { 25% { transform: translateX(calc(1 * var(--u))); } 75% { transform: translateX(calc(-1 * var(--u))); } }
+.tn-ch-foot { display: flex; align-items: center; gap: calc(1 * var(--u)); }
+.tn-ch-inw { position: relative; flex: 1; min-width: 0; display: flex; }
+#ui .tn-ch-in { width: 100%; min-height: calc(16 * var(--u)); height: calc(16 * var(--u)); border-image-source: url(../../assets/ui/card.png); border-width: calc(2 * var(--u)) calc(3 * var(--u)); font-size: 14px; font-weight: 700; }
+#ui .tn-ch-in:focus, #ui .tn-ch-in:focus-visible { outline: none; border-image-source: url(../../assets/ui/tooltip.png); }
+.tn-ch-left { position: absolute; right: calc(3 * var(--u)); top: calc(-3 * var(--u)); padding: 0 calc(1 * var(--u)); font-size: 12px; line-height: calc(6 * var(--u)); color: var(--cream); background: var(--wood); }
+.tn-ch-left.over { background: var(--bad); }
+.tn-btn.tn-ch-go { width: calc(18 * var(--u)); height: calc(16 * var(--u)); min-height: 0; min-width: 0; flex: none; border-width: calc(1 * var(--u)); }
+.tn-ch-go .tn-ico { --s: calc(var(--px) - 1); }
+.tn-ch:not(.typed) .tn-ch-go .tn-ico, .tn-ch-go:disabled .tn-ico { opacity: .45; }
+.tn-ch-go b { font-size: 15px; }
+
+/* 窗口窄：快捷栏可能伸到左下角来，聊天框站到它上面去 */
+@media (max-width: 1319px) {
+  .tn-ch { --lift: calc(26 * var(--u)); }
+  #ui .tn-ch-peek { left: 0; bottom: calc(26 * var(--u)); max-width: calc(108 * var(--u)); }
+  .tn-ch-list { max-height: calc(100vh - 164 * var(--u)); }
+}
+/* 窗口矮：左上角的几张卡要留着 */
+@media (max-height: 619px) { .tn-ch-list { height: calc(46 * var(--u)); } }
+.tn-coarse ~ .tn-ch { display: none; }
+@media (prefers-reduced-motion: reduce) { .tn-ch-row.new, .tn-ch-peek, .tn-ch-note, .tn-ch-box { animation: none !important; } }
