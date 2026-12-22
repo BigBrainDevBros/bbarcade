@@ -4,7 +4,7 @@
    - 体验日里：选专精顶上说“今天都开着，现在选就提前结束体验日”；工作台顶上一行“体验日”。
    每张手艺卡画两排东西：精通后做得出什么、没精通也做得出什么；鼠标停上去有一句话（文字在 info.js 的 CRAFT_INFO）。 */
 import { h, openPanel, itemIcon, uiIcon, propIcon, button, stepper, badge, divider, itemName, tooltip, coins, num, sfx, currentPanel, avatar } from './core.js';
-import { cssV2, KINDS, craftInfo, BENCH, itemUse, trialOn, trialLine } from './info.js';
+import { cssV2, KINDS, craftInfo, BENCH, itemUse, runText, trialOn, trialLine } from './info.js';
 
 export default function register(ui, game) {
   cssV2();
@@ -130,8 +130,8 @@ function registerBench(ui, game) {
   function groups() {
     const C = game.content;
     const ids = Object.keys(C.CRAFTS).filter((id) => C.CRAFTS[id].by === by);
-    const of = (id) => { const it = C.ITEMS[C.CRAFTS[id].out.id] || {}; return it.weapon ? 'weapon' : it.cat === 'gear' ? 'gear' : it.cat === 'material' ? 'material' : it.cat === 'furniture' ? 'furniture' : it.slot === 'hat' ? 'hat' : 'cloth'; };
-    const order = [['weapon', '剑'], ['material', '先做材料'], ['gear', '工具'], ['cloth', '衣服'], ['hat', '帽子'], ['furniture', '家具']];
+    const of = (id) => { const it = C.ITEMS[C.CRAFTS[id].out.id] || {}; return it.weapon ? 'weapon' : it.shoe ? 'shoe' : it.cat === 'gear' ? 'gear' : it.cat === 'material' ? 'material' : it.cat === 'furniture' ? 'furniture' : it.slot === 'hat' ? 'hat' : 'cloth'; };
+    const order = [['weapon', '剑'], ['shoe', '跑鞋'], ['material', '先做材料'], ['gear', '工具'], ['cloth', '衣服'], ['hat', '帽子'], ['furniture', '家具']];
     return order.map(([g, label]) => [label, ids.filter((id) => of(id) === g)]).filter(([, l]) => l.length);
   }
 
@@ -143,7 +143,7 @@ function registerBench(ui, game) {
     const tl = trialLine(game, '今天不用精通' + kname + '也能做，做一件试试。');
     if (tl) body.appendChild(tl);
     body.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon(craftInfo(by).icon),
-      by === 'wood' ? '木剑只要木头；铜剑铁剑要野外挖的矿和怪身上掉的料。工具家具也在这里做，做好的都能挂交易行卖。'
+      by === 'wood' ? '木剑、木屐只要木头草茎；再往上要野外挖的矿和怪身上掉的料。工具家具也在这里做，做好的都能挂交易行卖。'
         : '先把棉花纺成布、草茎搓成线，再做衣服。做好的东西也能挂交易行卖。'));
     for (const [label, ids] of groups()) {
       body.appendChild(h('div', { class: 'tn-shop-sub' }, label, NOTE[label] ? h('span', { class: 'tn-v-subnote' }, NOTE[label]) : null, divider()));
@@ -154,7 +154,7 @@ function registerBench(ui, game) {
   }
 
   // 一类东西共用的那句话，只在小标题上说一次
-  const NOTE = { 剑: '背包里有就自动用最好的', 衣服: '穿上就解锁，衣柜里随时换', 帽子: '穿上就解锁，衣柜里随时换', 家具: '回家摆上' };
+  const NOTE = { 剑: '背包里有就自动用最好的', 跑鞋: '背包里有就穿着，按住 Shift 跑', 衣服: '穿上就解锁，衣柜里随时换', 帽子: '穿上就解锁，衣柜里随时换', 家具: '回家摆上' };
 
   // 没精通：整页锁着
   function renderLocked(body, kname) {
@@ -195,10 +195,11 @@ function registerBench(ui, game) {
       tooltip(chip, itemName(q.id) + ' · 要 ' + q.n + ' 个，有 ' + got + ' 个');
       ins.appendChild(chip);
     }
+    const unit = C.SHOES && C.SHOES[out] ? '双' : '个';
     function label(v) {
       btn.textContent = '';
       btn.disabled = busy;
-      btn.append(uiIcon(craftInfo(by).icon), h('span', { class: 'tn-btn-t' }, v > 1 ? '做 ' + v + ' 个' : '做一个'));
+      btn.append(uiIcon(craftInfo(by).icon), h('span', { class: 'tn-btn-t' }, v > 1 ? '做 ' + v + ' ' + unit : '做一' + unit));
     }
     label(n);
     btn.addEventListener('click', async () => {
@@ -210,7 +211,7 @@ function registerBench(ui, game) {
       if (res.ok) {
         qty.set(id, 1);
         const it = C.ITEMS[out] || {};
-        ui.toast('做好了：' + itemName(out) + (k > 1 ? ' ×' + k : '') + (it.cat === 'cloth' ? '，去背包里穿上' : it.cat === 'furniture' ? '，回家摆上' : it.weapon ? '，带着去野外打怪' : '，在背包里'), 'good');
+        ui.toast('做好了：' + itemName(out) + (k > 1 ? ' ×' + k : '') + (it.cat === 'cloth' ? '，去背包里穿上' : it.cat === 'furniture' ? '，回家摆上' : it.weapon ? '，带着去野外打怪' : it.shoe ? '，按住 Shift 跑起来' : '，在背包里'), 'good');
       }
       const p = currentPanel(); if (p && p.name === 'craft') p.rerender();
     });
@@ -231,13 +232,19 @@ function registerBench(ui, game) {
     const it = game.content.ITEMS[out] || {};
     return it.cat === 'cloth' ? avatar({ ...game.state.look, [it.slot]: it.idx }, { h: 24 }) : null;
   }
-  // 名字底下那一行：剑画一排力气格子，工具和材料说一句用处，衣服帽子家具不用说
+  // 名字底下那一行：剑画一排力气格子，鞋画一排速度格子，工具和材料说一句用处，衣服帽子家具不用说
   function shortUse(out) {
     const C = game.content, w = C.WEAPONS && C.WEAPONS[out], it = C.ITEMS[out] || {};
     if (w) {
       const top = Math.max(...Object.values(C.WEAPONS).map((x) => x.dmg));
       const el = h('span', { class: 'tn-v-power', role: 'img', 'aria-label': '一刀 ' + w.dmg + ' 点' }, uiIcon('craft_hunt'), Array.from({ length: top }, (_, i) => h('i', { class: i < w.dmg && 'on' })), h('b', { class: 'tn-num' }, String(w.dmg)));
       tooltip(el, '一刀 ' + w.dmg + ' 点' + (C.HUNT && w.dmg > C.HUNT.unskilled ? '（没精通打怪只算 ' + C.HUNT.unskilled + ' 点）' : ''));
+      return el;
+    }
+    const sh = C.SHOES && C.SHOES[out];
+    if (sh) {
+      const el = h('span', { class: 'tn-v-power tn-v-speed', role: 'img', 'aria-label': '按住 Shift，' + runText(sh.run) }, uiIcon('pix:dash'), Object.values(C.SHOES).map((x) => h('i', { class: x.tier <= sh.tier && 'on' })), h('b', { class: 'tn-num' }, '+' + Math.round((sh.run - 1) * 100) + '%'));
+      tooltip(el, '按住 Shift 跑，' + runText(sh.run));
       return el;
     }
     if (it.cat === 'cloth' || it.cat === 'furniture') return null;

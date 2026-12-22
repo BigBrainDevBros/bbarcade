@@ -22,6 +22,7 @@ import { cleanText } from './text.js';
 import { xmasOf, xmasPhase, xmasGiveMut, xmasMarkMut, goodXmas } from './xmas.js';
 import { fishKind, fishMarks, fishGrade } from './fishsize.js';
 import { hunt, faint, parseMob, allMobs, mobView, weaponOf, hitDamage, huntQuota } from './hunt.js';
+import { shoesOf, runOf } from './shoes.js';
 
 export { CONTENT };
 export { time, MSG };
@@ -31,6 +32,8 @@ export { staminaNow, staminaMax, levelOf, cellView, plantable, cropInfo, nodeVie
 export { masters, trialOn, hasGear, canPlant, canMakeRecipe, canCraft, wardrobeOf, wildQuota, wetMsFor, placeError, currentProject, marketFee, contestView, cleanText, weekOf };
 // 采矿、打怪
 export { parseMob, allMobs, mobView, weaponOf, hitDamage, huntQuota };
+// 跑鞋
+export { shoesOf, runOf };
 // 鱼的大小、圣诞礼物
 export { fishKind, fishMarks, fishGrade, xmasOf, xmasPhase };
 

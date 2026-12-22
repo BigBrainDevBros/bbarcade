@@ -28,7 +28,7 @@ const PAGES = [
   { id: 'craft', t: '手艺', s: [[['ui:craft_farm', 'ui:craft_fish', 'ui:craft_cook', 'ui:craft_smith', 'ui:craft_tailor', 'ui:craft_mine', 'ui:craft_hunt'], '七门里挑两门'], [['ui:star', '>', 'item:pumpkin_pie', 'item:sword_gold'], '精通了能做好东西'], [['ui:sprout'], '来的第一天每门都能试']] },
   { id: 'hunt', t: '打怪', s: [[['prop:gate_wild'], '出了镇门才有小怪'], [['item:sword_wood', '>', 'item:sword_gold'], '出镇门自动拿出最好的剑'], [['ui:heart', 'ui:heart_half', 'ui:heart_empty'], '心掉光会晕倒，体力少一半'], [['ui:bag', 'ui:check'], '东西一样不丢']] },
   { id: 'mine', t: '采矿', s: [[['mob:ore_copper'], '铜矿谁都能挖'], [['mob:ore_iron', 'mob:ore_gold', 'ui:craft_mine'], '铁和金要精通采矿'], [['mob:ore_empty', '>', 'mob:ore_copper'], '过几个钟头再长出来']] },
-  { id: 'smith', t: '锻造', s: [[['item:wood', '>', 'item:sword_wood'], '木头打木剑'], [['item:ore_copper', 'item:gel', '>', 'item:sword_copper'], '矿石加掉落，打更好的'], [['ui:craft_smith'], '要精通锻造，不会就去买']] },
+  { id: 'smith', t: '锻造', s: [[['item:wood', '>', 'item:sword_wood'], '木头打木剑'], [['item:ore_copper', 'item:gel', '>', 'item:sword_copper'], '矿石加掉落，打更好的'], [['item:shoe_wood', '>', 'item:shoe_gold', 'pix:dash'], '跑鞋也在这做，按住 Shift 跑'], [['ui:craft_smith'], '要精通锻造，不会就去买']] },
   { id: 'furnish', t: '摆家具', s: [[['ui:door'], '对着自家门进屋'], [['item:f_chair', '>', 'prop:f_chair'], '选好家具，对着地板摆'], [['ui:hand', '>', 'item:f_chair'], '空手对着它就收回来']] },
   { id: 'water', t: '帮浇水', s: [[['ui:friends'], '去别人的地里'], [['item:can', '>', 'ui:help_water'], '给干了的地浇水'], [['ui:help_water'], '一天能帮 10 次']] },
   { id: 'letter', t: '镇长的信', s: [[['prop:mailbox'], '自家门口的信箱'], [['pix:letter'], '左上角的小信封也行'], [['ui:help', '>', 'pix:letter'], '忘了做什么就看看']] },
@@ -79,6 +79,7 @@ export default function register(ui, game) {
     const item = (what, ...k) => h('span', { class: 'tn-v-kgroup' }, h('span', { class: 'tn-v-kkeys' }, k), h('b', null, what));
     return h('div', { class: 'tn-card tn-v-kstrip' },
       item('走路', h('span', { class: 'tn-b-cluster' }, h('span'), key('W'), h('span'), key('A'), key('S'), key('D')), h('span', { class: 'tn-b-cluster' }, h('span'), ikey('arrow_u'), h('span'), ikey('arrow_l'), ikey('arrow_d'), ikey('arrow_r'))),
+      item('跑', key('Shift', true)),
       item('做事', key('E'), key('空格', true)),
       item('换工具', key('1'), h('i', { class: 'tn-v-kto', 'aria-hidden': 'true' }), key('9')),
       item('背包', key('B')),
