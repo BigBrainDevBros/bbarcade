@@ -127,6 +127,9 @@ export default async function town({ GAME, modules, ok, section, mkSave, device,
   const card = [...doc.querySelectorAll('.tn-panel *, [role=dialog] *')].filter((n) => n.children.length === 0).map((n) => n.textContent).join('|');
   ok(Object.values(C.SHOES).every((s) => card.includes(s.name) && card.includes('+' + Math.round((s.run - 1) * 100) + '%')), '锻造台里四双鞋都在，写着快多少'); up(); game.ui.close(); await go(300);
 
+  w.goto('wild'); await go(500); wear('shoe_iron'); game.state.inv.sword_iron = 1; game.emit('state', game.state); await go(50); const wide = lane(200); put(wide.x, wide.y); key('ShiftLeft'); key('KeyD'); await go(300); const s1 = sent[sent.length - 1];
+  ok(s1.w === 4 && s1.shoe === 3 && s1.run === 1, '野外拿着铁剑、穿着铁掌靴一起跑：两样都报对'); key('KeyE'); await go(300); ok(sent[sent.length - 1].s > s1.s, '跑着按 E 照样挥剑'); up(); await go(400); w.goto('town'); await go(500);
+
   section('联机：别人跑起来顺不顺');
   const uid = 'c0ffee22-0000-4000-8000-000000000001';
   for (const [what, gaps, tier] of [['一秒报四次', [250], 4], ['人多，一秒一次', [1000], 4], ['网络忽快忽慢', [250, 600, 250, 900, 300, 250], 4], ['只是走路', [250], 0]]) {

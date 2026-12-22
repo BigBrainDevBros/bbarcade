@@ -181,7 +181,8 @@ section('联机：别人看得见我穿什么、在不在跑');
   A.b.presence.update({ x: 60, y: 20, dir: 'right', shoe: 4, run: 0 }); await run(600); v = seen.get(A.uid); ok(v.run === 0 && v.shoe === 4, '停下来：不跑了，鞋还穿着');
   for (const bad of [{ shoe: 99, run: 5 }, { shoe: '4', run: '1' }, { shoe: -1, run: true }, { shoe: 2.5, run: null }]) { A.b.presence.update({ x: 61, y: 20, dir: 'right', ...bad }); await run(600); v = seen.get(A.uid); if (v.shoe || v.run) break; }
   ok(v.shoe === 0 && v.run === 0, '乱报的（第 99 档、写成文字）一律当没有');
-  A.b.presence.update({ x: 62, y: 20, dir: 'right' }); await run(600); v = seen.get(A.uid); ok(v.x === 62 && v.shoe === 0 && v.run === 0, '老页面不报这两样：照常看见他走');
+  A.b.presence.update({ x: 61, y: 21, dir: 'right', shoe: 2, run: 1, w: 4, s: 7 }); await run(600); v = seen.get(A.uid); ok(v.shoe === 2 && v.run === 1 && v.w === 4 && v.s === 7, '手上的剑和脚上的鞋一起报，互不顶掉');
+  let back = new Map(); A.b.presence.onPeers((m) => { back = m; }); B.b.presence.update({ x: 62, y: 20, dir: 'right' }); await run(600); v = back.get(B.uid); ok(v && v.x === 62 && v.shoe === 0 && v.run === 0, '老页面不报这两样：照常看见他走');
   A.b.destroy(); B.b.destroy();
 }
 useClock(Real);

@@ -195,10 +195,11 @@ function registerBench(ui, game) {
       tooltip(chip, itemName(q.id) + ' · 要 ' + q.n + ' 个，有 ' + got + ' 个');
       ins.appendChild(chip);
     }
+    const unit = C.SHOES && C.SHOES[out] ? '双' : '个';
     function label(v) {
       btn.textContent = '';
       btn.disabled = busy;
-      btn.append(uiIcon(craftInfo(by).icon), h('span', { class: 'tn-btn-t' }, v > 1 ? '做 ' + v + ' 个' : '做一个'));
+      btn.append(uiIcon(craftInfo(by).icon), h('span', { class: 'tn-btn-t' }, v > 1 ? '做 ' + v + ' ' + unit : '做一' + unit));
     }
     label(n);
     btn.addEventListener('click', async () => {
