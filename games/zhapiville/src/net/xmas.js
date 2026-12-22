@@ -43,10 +43,8 @@ export function soloXmas(store, rnd = Math.random) {
   };
 }
 
-export function createXmas({ P, clock, getState, setState, flush }) {
+export function createXmas({ P, clock, getState, setState, commit }) {
   const src = P.xmas;
-  // 存上云了没有：网站上是 CZ.flush（存完才兑现 true）；没有云存档时本机写完就算
-  const saved = flush || (() => { const C = globalThis.CZ; return C && typeof C.flush === 'function' && C.uid ? C.flush() : true; });
 
   let acking = null;
   /** 东西在背包里、也存上了 → 告诉数据库收到了。没成就算了，下次再说（说几遍都一样） */
@@ -54,7 +52,7 @@ export function createXmas({ P, clock, getState, setState, flush }) {
     const x = rules.xmasOf(getState());
     if (!src || !x || x.ok || acking) return acking || Promise.resolve();
     acking = (async () => {
-      if (!(await saved())) return;
+      if (!(await commit())) return;   // 先存上云（local.js 里的 commit：存完才是 true；本机试玩总是 true）
       await src.got();
       const r = rules.xmasMark(getState(), x.id);
       if (r.ok) setState(r.state, []);

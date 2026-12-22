@@ -22,9 +22,11 @@ export async function createGame(opts = {}) {
       return res || { ok: false };
     },
   };
-  /* 调试用：网址带 ?debug 时可以用 window.__townSkip（毫秒）把游客模式的时钟往后拨，测作物成熟、换日 */
-  const dbg = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug');
-  game.backend = await createBackend(dbg ? { mode: 'local', storage: opts.storage, live: opts.live, clock: () => Date.now() + (window.__townSkip || 0) } : { mode: opts.mode || 'auto', storage: opts.storage, live: opts.live });
+  /* 调试用：在自己电脑上（localhost）开、网址带 ?debug 时，可以用 window.__townSkip（毫秒）把时钟往后拨，测作物成熟、换日。
+     线上不认这个参数：不然谁都能把自己的庄稼一下拨熟 */
+  const dbg = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|)$/.test(location.hostname || '') && new URLSearchParams(location.search).has('debug');
+  const wire = { storage: opts.storage, live: opts.live, commit: opts.commit };   // 存在哪、连哪个账号、怎样算“存档存好了”
+  game.backend = await createBackend(dbg ? { mode: 'local', ...wire, clock: () => Date.now() + (window.__townSkip || 0) } : { mode: opts.mode || 'auto', ...wire });
   game.backend.on('state', (s) => game.emit('state', s));
   /* 界面装好以前出来的消息（刚进城就到的货款、“谁请你来的”）先攒着，等界面好了再说，不然没人听见 */
   let early = [];

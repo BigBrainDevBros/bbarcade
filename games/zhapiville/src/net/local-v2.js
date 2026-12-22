@@ -262,7 +262,9 @@ export function createLocalV2(ctx) {
     try { helps = (await P.takeHelps()) || []; } catch (x) { return; }
     if (!helps.length) return;
     const r = rules.applyHelps(state(), helps, now);
-    if (r.ok && (r.events.length || helps.length)) ctx.setState(r.state, r.events);
+    if (!r.ok) return;
+    ctx.setState(r.state, r.events);
+    if (await ctx.commit()) { try { await P.ackHelps(helps.map((h) => h.id)); } catch (x) { /* 下次再删；同一格再浇一次没坏处 */ } }
   }
 
   // ------------------------------------------------------------------ 比赛

@@ -63,6 +63,8 @@ export function createLocal(opts = {}) {
     }
   }
 
+  /** 现在这份进度已经安全存到云端了吗 */
+  const commit = async () => { try { return typeof opts.commit === 'function' ? !!(await opts.commit()) : true; } catch (e) { return false; } };
   const saveAll = () => { store.set(SAVE_KEY, state); store.set(SALES_KEY, sales); };
   const setState = (s, events) => {
     state = s;
@@ -73,8 +75,8 @@ export function createLocal(opts = {}) {
   };
 
   // ---- 完整版的那些（野外被抢、摊位、工程、比赛、家、帮浇水、好友、留言）
-  const v2 = createLocalV2({ store, clock, P, getState: () => state, setState, emit: (evt, d) => bus.emit(evt, d) });
-  const xmas = createXmas({ P, clock, getState: () => state, setState, flush: opts.flush });
+  const v2 = createLocalV2({ store, clock, P, getState: () => state, setState, commit, emit: (evt, d) => bus.emit(evt, d) });
+  const xmas = createXmas({ P, clock, getState: () => state, setState, commit });
 
   // ---- 动作排队：一个跑完再跑下一个（本地虽然是同步的，也照联网的样子排，行为一致）
   let chain = Promise.resolve();
@@ -123,10 +125,6 @@ export function createLocal(opts = {}) {
       }
       if (sales.done.length > 400) sales.done = sales.done.slice(-400);
       if (got.length) saveAll();
-      // 账记下了，再把库里那几笔删掉；删成了就不用再记着这些 id（删没删成，下次都不会重复到账）
-      if (ack.length && P.ackSales) {
-        try { await P.ackSales(ack); sales.done = sales.done.filter((id) => !ack.includes(id)); store.set(SALES_KEY, sales); } catch (e) { /* 下次再删 */ }
-      }
       if (claim && sales.pending.length) {
         let s = state;
         const events = [];
@@ -141,6 +139,10 @@ export function createLocal(opts = {}) {
         }
         sales.pending = left;
         if (events.length) setState(s, events);
+      }
+      // 先让云存档存成功，再删库里那几笔。没存成（断网、进度被别的设备顶掉）就留着，下次照样领得到
+      if (ack.length && P.ackSales && await commit()) {
+        try { await P.ackSales(ack); sales.done = sales.done.filter((id) => !ack.includes(id)); store.set(SALES_KEY, sales); } catch (e) { /* 下次再删 */ }
       }
     })().then(() => { settling = null; }, () => { settling = null; });
     return settling;
@@ -228,6 +230,12 @@ export function createLocal(opts = {}) {
       return (await allRows()).filter(r => r.mine);
     },
   };
+
+  // 花钱、动货的几件事一件做完再做下一件（连点两下不会用同一笔钱）
+  let line = Promise.resolve();
+  const queued = (fn) => (...a) => { const p = line.then(() => fn(...a)); line = p.catch(() => {}); return p; };
+  for (const k of ['list', 'buy', 'cancel']) marketApi[k] = queued(marketApi[k].bind(marketApi));
+  v2.town2.donate = queued(v2.town2.donate); v2.stalls.rent = queued(v2.stalls.rent.bind(v2.stalls));
 
   // ---- 城里的人：自己 + 这座城里别的真人玩家
   const town = {
