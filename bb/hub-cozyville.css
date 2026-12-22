@@ -1,5 +1,5 @@
-/* 首页游戏厅里《小城》那台机器的样子。画在 bb/cz/ 里，是用游戏自己的像素图拼的。 */
-.th-cozyville .m-title { font-family: var(--f-display); font-size: 2rem; font-size: 12cqw; letter-spacing: .34em; text-indent: .34em; color: #2f4a1c; text-shadow: 0 0 .3em rgba(255, 250, 220, .95); }
+/* 首页游戏厅里《扎啤小镇》那台机器的样子。画在 bb/cz/ 里，是用游戏自己的像素图拼的。 */
+.th-cozyville .m-title { width: 100%; height: 100%; margin: 0; font-size: 0; color: transparent; text-shadow: none; background: url(cz/logo-word.png) 50% 50% / auto 86% no-repeat; image-rendering: pixelated; image-rendering: crisp-edges; }
 .machine.lit.th-cozyville .cab-art { filter: drop-shadow(0 0 2.2rem rgba(150, 230, 120, .2)); }
 .th-cozyville .screen { background-color: #7CC576; }
 .cz-scene { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: url(cz/screen.png) 50% 50% / cover no-repeat; image-rendering: pixelated; image-rendering: crisp-edges; }
@@ -23,6 +23,6 @@
 
 /* 进游戏：屏幕里的草地漫出来 */
 .warp.w-cozyville { background-color: #7CC576; background-image: radial-gradient(circle at var(--wx, 50%) var(--wy, 50%), #f4ffd9 0, #c9f0a0 16%, #7CC576 40%, #3e8948 72%, #1e4a2b 100%); }
-.warp.w-cozyville .warp-title { color: #1e4a2b; text-shadow: 0 0 .3em rgba(255, 252, 225, .9); letter-spacing: .3em; text-indent: .3em; }
+.warp.w-cozyville .warp-title { width: min(92vw, 896px); aspect-ratio: 112 / 35; font-size: 0; color: transparent; text-shadow: none; background: url(cz/logo-word.png) 50% 50% / contain no-repeat; image-rendering: pixelated; image-rendering: crisp-edges; }
 .warp.w-cozyville .warp-go { color: #FFF4DF; }
 @media (prefers-reduced-motion: reduce) { .cz-walk { animation: none; left: 8%; } }
