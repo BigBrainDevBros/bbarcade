@@ -19,7 +19,7 @@
   var BB = root.BB || {}, A = BB.auth || null, cfg = BB.BACKEND || {};
   var TABLE = 'cz_saves';
   var SIDE = ['town.letter.v1', 'town.guide.v1', 'town.crafts.nag.v1']; /* 游戏直接写在 localStorage 里、也该跟着账号走的几项 */
-  var LOCAL_ONLY = ['town.pos.v1'];                                     /* 只属于这台设备，换账号时清掉 */
+  var OLD = ['town.pos.v1', 'cz.owner'];                                /* 以前记“上次站在哪儿”用的，现在每次都从家门口开始：顺手清掉 */
   var MAX_BYTES = 700000;
 
   var ls = null;
@@ -100,8 +100,7 @@
     return Promise.all([fetchRow(), rememberToken()]).then(function (res) {
       var row = res[0];
       if (!A.user || A.user.id !== uid) return { ok: false, error: '账号换了，再试一次' };
-      var owner = lsGet('cz.owner');
-      if (owner !== uid) { LOCAL_ONLY.forEach(lsDel); lsSet('cz.owner', uid); }
+      OLD.forEach(lsDel);
       var base = row ? Number(row.saved_at) || 0 : 0, save = row && row.save && typeof row.save === 'object' ? row.save : {};
       var cache = readCache();
       CZ.base = base; CZ.dirty = false; CZ.lost = false;
