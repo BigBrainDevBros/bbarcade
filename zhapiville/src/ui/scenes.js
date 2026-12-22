@@ -7,7 +7,7 @@
 import { h } from './core.js';
 import { ASSET_V } from '../engine/gfx.js';
 
-const FILES = { terrain: 'terrain', props: 'props', crops: 'crops', combat: 'combat', fx: 'fx', items: 'items', icons: 'ui_icons' };
+const FILES = { terrain: 'terrain', props: 'props', crops: 'crops', combat: 'combat', fx: 'fx', items: 'items', icons: 'ui_icons', shoes: 'shoes' };
 const BASE = new URL('../../assets/', import.meta.url);
 export const SCENE_W = 64, SCENE_H = 44, DAY_W = 284, DAY_H = 66;
 const INK = '#2B2228', CREAM = '#FFF4DF', PAPER = '#F1DDB9', SHADE = '#E8D7B0', ORANGE = '#F0A04B', GOLD = '#F0C04B', WOOD = '#B07A4F', WOOD_L = '#D29A68', WOOD_D = '#7E5131', GREEN = '#7CC576';
@@ -47,7 +47,7 @@ class Brush {
   }
   /** 场景里的东西：给底边中点 */
   prop(name, cx, foot, o) { const f = this.s.props && this.s.props.f[name]; if (f) this.put('props', name, cx - f.w / 2, foot - f.h, o); }
-  item(id, x, y, o) { this.put('items', 'item_' + id, x, y, o); }
+  item(id, x, y, o) { this.put(id.startsWith('shoe_') ? 'shoes' : 'items', 'item_' + id, x, y, o); }
   icon(id, x, y, o) { this.put('icons', 'icon_' + id, x, y, o); }
   crop(id, stage, x, y) { this.put('crops', 'crop_' + id + '_' + stage, x, y - 16); }
   fx(name, x, y, o) { this.put('fx', name, x, y, o); }
@@ -214,18 +214,18 @@ const SCENES = {
     if (!broke) { if (hitT < 0.3) pick(d, 24, 10, 0); else { pick(d, 26, 21, 1); d.put('combat', 'hit_' + Math.min(2, beat(hitT - 0.3, 9)), 33, 24); } }
     else { const p = (c - 1.8) / 0.5; d.item('ore_copper', 35, 22 + hop(p, 12)); if (p > 1) d.fx('sparkle_' + (beat(t, 6) % 3), 39, 18); }
   } },
-  // 木头、矿石、小凝胶 → 剑
+  // 木头、矿石、小凝胶 → 剑、跑鞋
   smith: { still: 2.6, draw(d, t, me) {
     d.grass(); d.floor(['dirt_15_a', 'dirt_15_b', 'dirt_15_d'], 0, 28);
     d.prop('house_d', 56, 25); d.prop('crate', 9, 22); d.prop('crate', 12, 25);
     d.prop('workbench', 42, 41);
-    const c = seq(t, 4), n = Math.floor(t / 4) % 3, made = c >= 2;
+    const c = seq(t, 4), n = Math.floor(t / 4) % 4, made = c >= 2;
     d.who(me, 'use', 'right', made ? 2 : beat(t, 4) % 2, 17, 41);
     if (!made) {
-      const ing = [['wood', 'wood'], ['ore_copper', 'gel'], ['ore_iron', 'spore']][n];
+      const ing = [['wood', 'wood'], ['ore_copper', 'fiber'], ['ore_iron', 'spore'], ['ore_gold', 'fluff']][n];
       ing.forEach((id, i) => { const p = (c - i * 0.5) / 0.9; if (p > 0 && p < 1) d.item(id, lerp(14, 36, p), 6 + i * 3 + hop(p, 6)); });
       if (beat(t, 4) % 2) d.put('combat', 'hit_1', 34, 10);
-    } else { d.bubble(42, 21 + hop((c - 2) / 0.35, 3), (x, y) => d.item(['sword_wood', 'sword_copper', 'sword_iron'][n], x, y), 20, 18); d.fx('sparkle_' + (beat(t, 5) % 3), 50, 3); }
+    } else { d.bubble(42, 21 + hop((c - 2) / 0.35, 3), (x, y) => d.item(['sword_wood', 'shoe_copper', 'sword_iron', 'shoe_gold'][n], x, y), 20, 18); d.fx('sparkle_' + (beat(t, 5) % 3), 50, 3); }
   } },
   // 屋里：手里的椅子落到地板上
   furnish: { still: 2, draw(d, t, me) {

@@ -6,7 +6,7 @@ import { cssV2, trialLine } from './info.js';
 
 function useCss() {
   if (document.getElementById('tn-b-css')) return;
-  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=9017eaeae8c2', import.meta.url).href }));
+  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=2f7379d6971b', import.meta.url).href }));
 }
 
 export default function register(ui, game) {

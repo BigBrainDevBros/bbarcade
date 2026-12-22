@@ -373,6 +373,11 @@ export const CRAFTS = {
   sword_copper: { by: 'wood', in: [{ id: 'ore_copper', n: 6 }, { id: 'wood', n: 4 }, { id: 'gel', n: 2 }], out: { id: 'sword_copper', n: 1 } },
   sword_iron:   { by: 'wood', in: [{ id: 'ore_iron', n: 8 }, { id: 'ore_copper', n: 2 }, { id: 'wood', n: 4 }, { id: 'spore', n: 3 }], out: { id: 'sword_iron', n: 1 } },
   sword_gold:   { by: 'wood', in: [{ id: 'ore_gold', n: 4 }, { id: 'ore_iron', n: 4 }, { id: 'hardwood', n: 2 }, { id: 'fluff', n: 2 }], out: { id: 'sword_gold', n: 1 } },
+  // ---- 锻造：跑鞋。和剑一样一档比一档要的料深，多一份软的（草茎、孢子、蚕丝、雪绒）垫脚
+  shoe_wood:    { by: 'wood', in: [{ id: 'wood', n: 6 }, { id: 'fiber', n: 4 }], out: { id: 'shoe_wood', n: 1 } },
+  shoe_copper:  { by: 'wood', in: [{ id: 'ore_copper', n: 5 }, { id: 'fiber', n: 8 }, { id: 'gel', n: 2 }], out: { id: 'shoe_copper', n: 1 } },
+  shoe_iron:    { by: 'wood', in: [{ id: 'ore_iron', n: 6 }, { id: 'ore_copper', n: 2 }, { id: 'fiber', n: 12 }, { id: 'spore', n: 3 }], out: { id: 'shoe_iron', n: 1 } },
+  shoe_gold:    { by: 'wood', in: [{ id: 'ore_gold', n: 3 }, { id: 'ore_iron', n: 3 }, { id: 'silk', n: 2 }, { id: 'fluff', n: 3 }], out: { id: 'shoe_gold', n: 1 } },
   // ---- 裁缝
   cloth:      { by: 'tailor', in: [{ id: 'cotton', n: 2 }], out: { id: 'cloth', n: 1 } },
   thread:     { by: 'tailor', in: [{ id: 'fiber', n: 3 }], out: { id: 'thread', n: 1 } },
@@ -429,6 +434,15 @@ export const WEAPONS = {
   sword_iron:   { name: '铁剑', tier: 3, dmg: 5 },
   sword_gold:   { name: '金剑', tier: 4, dmg: 7 },
 };
+/* 走路和跑。walk 平时走多快（像素 / 秒，一格 16）；按住 Shift 跑：没鞋只能小跑（× jog），有鞋按鞋算。跑不费体力。 */
+export const MOVE = { walk: 90, jog: 1.15 };
+/* 跑鞋：背包里有就穿着，自动穿最好的那双（tier 越大越好）。run = 按住 Shift 时是走路的几倍。 */
+export const SHOES = {
+  shoe_wood:   { name: '木屐',   tier: 1, run: 1.3 },
+  shoe_copper: { name: '铜扣靴', tier: 2, run: 1.5 },
+  shoe_iron:   { name: '铁掌靴', tier: 3, run: 1.75 },
+  shoe_gold:   { name: '金翅靴', tier: 4, run: 2 },
+};
 /* 打怪。规则只认“打倒了哪只怪”（hunt 动作），一刀一刀的打斗在浏览器里演；
    规则这边管：这只怪刷新了没有（每人自己的冷却，跟一级野外的节点一样）、体力、每天的次数、打得是不是快得离谱。 */
 export const HUNT = {
@@ -443,14 +457,14 @@ export const HUNT = {
   regenMs: 5000,      // 一阵没挨打以后，每隔这么久回半颗心
   invulnMs: 1000,     // 挨一下以后这么久不再挨打
 };
-/* 怪的种类：hp 血；atk 碰一下掉几点（半颗心 = 1）；speed 追人多快（像素 / 秒，人走路 74）；
+/* 怪的种类：hp 血；atk 碰一下掉几点（半颗心 = 1）；speed 追人多快（像素 / 秒，人走路见 MOVE.walk，怪都比人走得慢）；
    cdMs 打倒以后多久刷新；stamina 打倒一只耗的体力；drop 必掉的料 [少, 多]（精通了 pro）；coins 掉的铜板；
    rare 精通打怪才有的稀有掉落（概率 p）。 */
 export const MOB_KINDS = {
-  slime:  { name: '史莱姆',   hp: 4,  atk: 1, speed: 30, cdMs: 4 * MIN,  stamina: 2, xp: 1, drop: { id: 'gel', n: [1, 1], pro: [1, 2] },   coins: [2, 4], coinsPro: [4, 8], rare: { id: 'ore_copper', p: 0.15 } },
-  shroom: { name: '蘑菇怪',   hp: 7,  atk: 1, speed: 26, cdMs: 6 * MIN,  stamina: 2, xp: 2, drop: { id: 'spore', n: [1, 1], pro: [1, 2] }, coins: [3, 5], coinsPro: [6, 11], rare: { id: 'ore_iron', p: 0.12 } },
-  slimep: { name: '紫史莱姆', hp: 12, atk: 2, speed: 36, cdMs: 8 * MIN,  stamina: 3, xp: 3, drop: { id: 'gel', n: [2, 2], pro: [2, 3] },   coins: [5, 9], coinsPro: [10, 18], rare: { id: 'ore_iron', p: 0.2 } },
-  puff:   { name: '雪绒球',   hp: 16, atk: 2, speed: 40, cdMs: 10 * MIN, stamina: 4, xp: 4, drop: { id: 'fluff', n: [1, 1], pro: [1, 2] }, coins: [8, 14], coinsPro: [16, 28], rare: { id: 'ore_gold', p: 0.12 } },
+  slime:  { name: '史莱姆',   hp: 4,  atk: 1, speed: 36, cdMs: 4 * MIN,  stamina: 2, xp: 1, drop: { id: 'gel', n: [1, 1], pro: [1, 2] },   coins: [2, 4], coinsPro: [4, 8], rare: { id: 'ore_copper', p: 0.15 } },
+  shroom: { name: '蘑菇怪',   hp: 7,  atk: 1, speed: 32, cdMs: 6 * MIN,  stamina: 2, xp: 2, drop: { id: 'spore', n: [1, 1], pro: [1, 2] }, coins: [3, 5], coinsPro: [6, 11], rare: { id: 'ore_iron', p: 0.12 } },
+  slimep: { name: '紫史莱姆', hp: 12, atk: 2, speed: 44, cdMs: 8 * MIN,  stamina: 3, xp: 3, drop: { id: 'gel', n: [2, 2], pro: [2, 3] },   coins: [5, 9], coinsPro: [10, 18], rare: { id: 'ore_iron', p: 0.2 } },
+  puff:   { name: '雪绒球',   hp: 16, atk: 2, speed: 48, cdMs: 10 * MIN, stamina: 4, xp: 4, drop: { id: 'fluff', n: [1, 1], pro: [1, 2] }, coins: [8, 14], coinsPro: [16, 28], rare: { id: 'ore_gold', p: 0.12 } },
 };
 /* 每一级野外放几只什么怪（怪的 id：'m<级>:<种类>:<序号>'，比如 'm1:slime:3'）。小城、广场、家里没有怪。 */
 export const MOBS = {
@@ -524,6 +538,8 @@ for (const [id, o] of Object.entries(ORES)) ITEMS[id] = { name: o.name, cat: 'fo
 for (const [id, o] of Object.entries(LOOT)) ITEMS[id] = { name: o.name, cat: 'forage', value: o.value, sell: half(o.value), buy: null, src: 'hunt' };
 // 剑：算工具（gear），合理价由下面的配方算
 for (const [id, w] of Object.entries(WEAPONS)) ITEMS[id] = { name: w.name, cat: 'gear', value: 0, sell: 0, buy: null, weapon: w.tier };
+// 跑鞋：也算工具，合理价由配方算
+for (const [id, w] of Object.entries(SHOES)) ITEMS[id] = { name: w.name, cat: 'gear', value: 0, sell: 0, buy: null, shoe: w.tier };
 for (const [id, c] of Object.entries(CLOTHES)) ITEMS[id] = { name: c.name, cat: 'cloth', value: 0, sell: 0, buy: null, slot: c.slot, idx: c.idx };
 for (const [id, f] of Object.entries(FURNITURE)) ITEMS[id] = { name: f.name, cat: 'furniture', value: f.value || 0, sell: f.value ? half(f.value) : 0, buy: null };
 // 做出来的东西：合理价 = 原料合理价 × 1.3（按依赖顺序算：布、线先算，衣服后算）
@@ -561,7 +577,7 @@ export const CONTENT = {
   STARTER, LEVELS, STAMINA_PER_LEVEL, LIMITS, LOOK, SEASON_NAMES, ITEMS,
   CRAFT_KINDS, MASTERY, TRIAL, WILD_LEVELS, NODES2, NODES3, FORAGE2, GEAR, CLOTHES, WARDROBE_FREE, HOME, FURNITURE, HOME_START,
   CRAFTS, MATERIALS, ECON, HELP, PROJECTS, PERKS, CONTESTS, PRIZES, SOCIAL, TOWN_NAMES, townName,
-  ORES, LOOT, WEAPONS, HUNT, MOB_KINDS, MOBS, craftSkill,
+  ORES, LOOT, WEAPONS, MOVE, SHOES, HUNT, MOB_KINDS, MOBS, craftSkill,
   FISH_SIZE, FISH_KIND, XMAS,
   // 小写别名，给界面写起来顺手
   items: ITEMS, crops: CROPS, fish: FISH, nodes: NODES, recipes: RECIPES, spots: SPOTS, crafts: CRAFTS, furniture: FURNITURE,

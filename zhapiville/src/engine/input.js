@@ -7,13 +7,16 @@ export function createInput(canvas) {
   const pointer = { x: -1, y: -1, inside: false };
   const typing = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
 
+  /* 两个 Shift 一起按、只松一个时，有的系统不报另一个松开了：看 shiftKey，别让人一直跑停不下来 */
+  const shiftUp = (e) => { if (e.shiftKey === false) { down.delete('ShiftLeft'); down.delete('ShiftRight'); } };
   window.addEventListener('keydown', (e) => {
+    shiftUp(e);
     if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!down.has(e.code)) hit.add(e.code);
     down.add(e.code);
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   });
-  window.addEventListener('keyup', (e) => down.delete(e.code));
+  window.addEventListener('keyup', (e) => { down.delete(e.code); shiftUp(e); });
   window.addEventListener('blur', () => down.clear());
   document.addEventListener('visibilitychange', () => { if (document.hidden) down.clear(); });
 
@@ -40,6 +43,7 @@ export function createInput(canvas) {
       return { x, y };
     },
     held(code) { return down.has(code); },
+    shift() { return down.has('ShiftLeft') || down.has('ShiftRight'); },
     pressed(code) { return hit.has(code); },
     takeTaps() { return taps.splice(0); },
     endFrame() { hit.clear(); },
