@@ -347,7 +347,10 @@ export function createLive(opts) {
   const peerSubs = new Set();
   const rt = new Map();      // Realtime 来的：uid → { name, look, x, y, dir, anim, emote, emoteAt }
   let slow = new Map();      // 读库来的（Realtime 不通时）
-  const cleanPos = (p) => ({ x: Math.round(num(p && p.x)), y: Math.round(num(p && p.y)), dir: ['up', 'down', 'left', 'right'].includes(p && p.dir) ? p.dir : 'down', anim: p && p.anim === 'use' ? 'use' : 'idle', emote: p && typeof p.emote === 'string' && /^emote_[a-z]{1,12}$/.test(p.emote) ? p.emote : '', emoteAt: num(p && p.emoteAt) });
+  const small = (v, hi) => (Number.isInteger(v) && v > 0 && v <= hi ? v : 0);
+  const cleanPos = (p) => ({ x: Math.round(num(p && p.x)), y: Math.round(num(p && p.y)), dir: ['up', 'down', 'left', 'right'].includes(p && p.dir) ? p.dir : 'down', anim: p && p.anim === 'use' ? 'use' : 'idle', emote: p && typeof p.emote === 'string' && /^emote_[a-z]{1,12}$/.test(p.emote) ? p.emote : '', emoteAt: num(p && p.emoteAt), w: small(p && p.w, 5), s: small(p && p.s, 999), shoe: small(p && p.shoe, 4), run: small(p && p.run, 1) });
+  /* w = 在野外手上拿着哪一档（0 没拿，1 木棍 … 5 金剑），s = 挥到第几下了：只认不大的整数，别的当 0。
+     shoe = 跑鞋是第几档（0 没穿），run = 是不是在跑。老页面不认这几样，会自己丢掉 */
   function firePeers() {
     const out = new Map(live ? rt : slow);
     out.delete(uid);

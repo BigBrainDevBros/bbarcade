@@ -3,12 +3,13 @@
    邀请朋友的小按钮放在状态卡下面、手艺入口旁边：手机上右上角那一排已经满了，这里正好空着一格。
    快捷栏跟着场景变：自己家里列背包里的家具；广场、别人城里、别人家里只留四件工具。 */
 import { h, uiRoot, uiIcon, itemIcon, anyIcon, iconButton, tooltip, itemName, num, sfx, bindKey, isOpen, onPanelChange, currentPanel, SEASON_ZH, openByName, closePanel, toast } from './core.js';
-import { cssV2, craftInfo, THEME_ICON, trialOn } from './info.js';
+import { cssV2, craftInfo, THEME_ICON, trialOn, runText } from './info.js';
 import { inviteIcon, canInvite } from './invite.js';
 
 const TOOLS = ['hand', 'hoe', 'can', 'rod'];
 const TOOL_NAME = { hand: '空手 · 收菜、开门', hoe: '锄头 · 锄地', can: '水壶 · 浇水', rod: '鱼竿 · 钓鱼' };
 const NAG_KEY = 'town.crafts.nag.v1';
+const DASH_KEY = 'town.dash.hint.v1';
 
 export function initHud(ui, game) {
   cssV2();
@@ -67,6 +68,33 @@ export function initHud(ui, game) {
   tooltip(inviteB, () => (inviteB.classList.contains('need') ? '镇上还没别人，邀请朋友来做邻居' : '邀请朋友'));
   inviteB.hidden = true;
   hud.appendChild(h('div', { class: 'tn-leftcol' }, status, h('div', { class: 'tn-v-leftrow' }, craftsB, inviteB)));
+  // 跑鞋：脚上这双 + 一枚 Shift 键帽，跑起来就亮（没鞋时画两个小箭头）。触屏没有 Shift，不放
+  const dashB = h('button', { type: 'button', class: 'tn-v-dashb' });
+  dashB.addEventListener('click', () => { sfx('click'); const c = currentPanel(); if (c && c.name === 'help') closePanel(); else ui.open('help', { page: 'smith' }); });
+  let wearing;
+  const shoeName = () => { const id = R.shoesOf && R.shoesOf(game.state); return id || null; };
+  tooltip(dashB, () => { const id = shoeName(); return id ? itemName(id) + ' · 按住 Shift 跑，' + runText(game.content.SHOES[id].run) : '按住 Shift 小跑。去锻造台做双跑鞋，跑得更快'; });
+  function drawShoes() {
+    const id = shoeName();
+    if (id === wearing) return;
+    const fresh = wearing !== undefined && id;
+    wearing = id;
+    dashB.textContent = '';
+    dashB.append(id ? itemIcon(id) : uiIcon('pix:dash'), h('kbd', { class: 'tn-b-kc wide', 'aria-hidden': 'true' }, 'Shift'));
+    dashB.setAttribute('aria-label', id ? '脚上穿着' + itemName(id) + '，按住 Shift 跑' : '按住 Shift 小跑');
+    if (fresh) { dashB.classList.remove('fresh'); void dashB.offsetWidth; dashB.classList.add('fresh'); }
+  }
+  if (!coarse) {
+    inviteB.parentNode.appendChild(dashB);
+    game.on('dash', (d) => {
+      dashB.classList.toggle('on', !!d.on);
+      if (!d.on || d.shoe) return;
+      // 第一次没穿鞋就按 Shift：说一声鞋从哪儿来，只说一次
+      let seen = true;
+      try { seen = !!localStorage.getItem(DASH_KEY); localStorage.setItem(DASH_KEY, '1'); } catch (e) { /* 隐私模式：不说了 */ }
+      if (!seen) toast('没有跑鞋只能小跑。去锻造台做一双，按住 Shift 就跑得快了', 'info');
+    });
+  }
   let aloneAt = 0;
   async function drawInvite() {
     const can = canInvite(game);
@@ -114,6 +142,7 @@ export function initHud(ui, game) {
     }
     lastDay = day; lastSeason = season;
     drawCrafts();
+    drawShoes();
   }
 
   function drawCrafts() {

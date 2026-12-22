@@ -1,7 +1,7 @@
 /* 完整版界面共用的小资料：七门手艺怎么介绍、新物品有什么用、比赛主题用什么图标。
    不是面板模块（不登记进 parts.js），谁要用谁 import。样式表 panels-v2.css 也从这里挂上。 */
 import { h, useCss, uiIcon } from './core.js';
-import { CRAFT_KINDS, craftSkill, WEAPONS, HUNT } from '../data/content.js';
+import { CRAFT_KINDS, craftSkill, WEAPONS, SHOES, HUNT } from '../data/content.js';
 
 /** 第二批面板的样式（类名一律 .tn-v-*）；B 的 panels-b.css 也顺手挂上，好复用卡片里的原料小条 */
 export function cssV2() {
@@ -22,8 +22,8 @@ export const CRAFT_INFO = {
   cook:   { icon: 'craft_cook',   verb: '做', show: ['fish_soup', 'pumpkin_pie', 'honey_bread', 'lingzhi_soup'], basic: ['roast_potato', 'grilled_fish', 'berry_jam'],
     yes: '所有菜都会做，好菜补的体力多', no: '只会烤土豆、烤鱼、莓果酱' },
   // 手艺 id 还是 'wood'（老存档里选过木工的照样算），名字改成锻造师
-  wood:   { icon: 'craft_smith',  verb: '做', show: ['sword_copper', 'sword_iron', 'kit2', 'f_table'], basic: [],
-    yes: '能打木剑铜剑铁剑金剑，做野外工具包、好工具、家具', no: '锻造台用不了，剑和工具可以找人买' },
+  wood:   { icon: 'craft_smith',  verb: '做', show: ['sword_iron', 'shoe_gold', 'kit2', 'f_table'], basic: [],
+    yes: '能打剑、做跑鞋，还有野外工具包、好工具、家具', no: '锻造台用不了，剑、跑鞋和工具可以找人买' },
   tailor: { icon: 'craft_tailor', verb: '做', show: ['shirt_4', 'pants_3', 'hat_straw', 'f_rug'], basic: [],
     yes: '能做布和线、新衣服、帽子、地毯窗帘', no: '裁缝台用不了，要的东西可以找人买' },
   mine:   { icon: 'craft_mine',   verb: '挖', show: ['ore_iron', 'ore_gold'], basic: ['ore_copper', 'stone'],
@@ -89,6 +89,8 @@ export const BENCH = {
   tailor: { title: '裁缝台', prop: 'loom' },
 };
 
+/** 跑多快：1.3 → “比走路快 30%”（1.75 → 75%，2 → “比走路快一倍”） */
+export const runText = (k) => (k >= 2 ? '比走路快一倍' : '比走路快 ' + Math.round((k - 1) * 100) + '%');
 /** 新物品一句话用处（背包、工作台都用） */
 export function itemUse(id, C) {
   const it = C.ITEMS[id];
@@ -105,15 +107,16 @@ export function itemUse(id, C) {
     hat_santa: '戴上它，走到哪儿雪花飘到哪儿。戴过就归你，不能再卖；没戴过的能拿去交易行。',
     f_snowglobe: '摆在家里，整间屋子都下雪。也能拿去交易行，和别人换铜板。',
     f_train: '摆在家里，小火车一圈圈地跑。也能拿去交易行，和别人换铜板。',
-    ore_copper: '锻造铜剑铁剑的料。野外带橙色矿纹的石头里挖，打史莱姆有时也掉。',
-    ore_iron: '锻造铁剑金剑的料。精通采矿才挖得动，打蘑菇怪、紫史莱姆有时也掉。',
-    ore_gold: '锻造金剑的料。二级野外的金矿，精通采矿才挖得动。',
-    gel: '史莱姆身上掉的，锻造铜剑要用，也能卖。',
-    spore: '蘑菇怪身上掉的，锻造铁剑要用，也能卖。',
-    fluff: '三级野外雪绒球身上掉的，锻造金剑要用。',
+    ore_copper: '锻造剑和跑鞋的料。野外带橙色矿纹的石头里挖，打史莱姆有时也掉。',
+    ore_iron: '锻造好剑好跑鞋的料。精通采矿才挖得动，打蘑菇怪、紫史莱姆有时也掉。',
+    ore_gold: '锻造金剑、金翅靴的料。二级野外的金矿，精通采矿才挖得动。',
+    gel: '史莱姆身上掉的，锻造铜剑、铜扣靴要用，也能卖。',
+    spore: '蘑菇怪身上掉的，锻造铁剑、铁掌靴要用，也能卖。',
+    fluff: '三级野外雪绒球身上掉的，锻造金剑、金翅靴要用。',
   };
   if (fixed[id]) return fixed[id];
-  if (WEAPONS[id]) return '背包里有剑就自动拿最好的一把打怪，一刀 ' + WEAPONS[id].dmg + ' 点' + (WEAPONS[id].dmg > HUNT.unskilled ? '（没精通打怪只算 ' + HUNT.unskilled + ' 点）' : '') + '。';
+  if (WEAPONS[id]) return '放在背包里就行，出了镇门会自动把最好的一把拿在手上，按 E 挥。一刀 ' + WEAPONS[id].dmg + ' 点' + (WEAPONS[id].dmg > HUNT.unskilled ? '（没精通打怪只算 ' + HUNT.unskilled + ' 点）' : '') + '。';
+  if (SHOES[id]) return '背包里有就穿着，自动穿最好的一双。按住 Shift 跑，' + runText(SHOES[id].run) + '。';
   if (it.cat === 'cloth') return it.slot === 'hat' ? '“穿上”以后解锁这顶帽子，在衣柜里随时换。' : '“穿上”以后解锁这个颜色，在衣柜里随时换。';
   if (it.cat === 'furniture') return '回家以后在快捷栏里选它，对着地板按 E 摆。';
   if (it.cat === 'forage' && it.rare) return (it.rare === 3 ? '三级' : '二级') + '野外才有的好东西，做高级工具、衣服、新菜要用。';

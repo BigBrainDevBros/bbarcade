@@ -10,6 +10,10 @@
      palettes { skin: [[每个色号换成什么] × 可选数], hair: [...], shirt: [...], pants: [...] } */
 import { THREE } from '../engine/gfx.js';
 
+/* 脚上的鞋：底图里两只脚只用这两个颜色（别处没有），穿了跑鞋就按档换掉 [亮, 暗]。0 = 平常的棕鞋 */
+const SHOE_FROM = ['#7E5131', '#4A3020'];
+const SHOE_TO = [null, ['#FFD9A0', '#C48E3C'], ['#FFB877', '#C46F2A'], ['#DCE6F0', '#8D97A8'], ['#FFF4C2', '#F0B431']];
+
 const hex = (s) => { const n = parseInt(s.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const clampIdx = (v, n) => { v = v | 0; return n > 0 ? ((v % n) + n) % n : 0; };
 
@@ -20,7 +24,7 @@ export function createCharFactory(atlas, extra = []) {
   const raw = meta && meta.image ? meta.raw || {} : {};
   const own = new Map(extra.filter((a) => a && !a.missing && a.image && Number.isInteger((a.raw || {}).hat)).map((a) => [a.raw.hat, a]));
   const hatOf = (look) => { const h = look && look.hat; return Number.isInteger(h) && h >= 0 && (h < (raw.hats || 0) || own.has(h)) ? h : -1; };
-  function lookKey(look) { look = look || {}; return [look.skin | 0, look.hair | 0, look.hairStyle | 0, look.shirt | 0, look.pants | 0, hatOf(look)].join('.'); }
+  function lookKey(look) { look = look || {}; return [look.skin | 0, look.hair | 0, look.hairStyle | 0, look.shirt | 0, look.pants | 0, hatOf(look), look.shoe | 0].join('.'); }
 
   function build(look) {
     const key = lookKey(look);
@@ -39,6 +43,8 @@ export function createCharFactory(atlas, extra = []) {
         const to = sets[clampIdx(look && look[part], sets.length)];
         from.forEach((c, i) => { const a = hex(c), b = hex(to[i] || c); map.set((a[0] << 16) | (a[1] << 8) | a[2], b); });
       }
+      const shoe = SHOE_TO[look && look.shoe | 0];
+      if (shoe) SHOE_FROM.forEach((c, i) => { const a = hex(c); map.set((a[0] << 16) | (a[1] << 8) | a[2], hex(shoe[i])); });
       const im = g.getImageData(0, 0, W, H), d = im.data;
       for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) continue; const b = map.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]); if (b) { d[i] = b[0]; d[i + 1] = b[1]; d[i + 2] = b[2]; } }
       g.putImageData(im, 0, 0);
@@ -49,7 +55,7 @@ export function createCharFactory(atlas, extra = []) {
     const hk = hatOf(look);
     const prefix = 'h' + clampIdx(look && look.hairStyle, raw.styles || 1) + 't' + (hk < 0 ? 'n' : hk) + '/';
     const mine = { name: 'chars#' + key, texture: t, image: cv, frames: {}, anims: meta.anims };
-    for (const name in src.frames) if (name.startsWith(prefix)) mine.frames[name.slice(prefix.length)] = Object.assign({}, src.frames[name], { atlas: mine });
+    for (const name in src.frames) if (name.startsWith(prefix)) mine.frames[name.slice(prefix.length)] = Object.assign({}, src.frames[name], { atlas: mine, key: name.slice(prefix.length) });
     cache.set(key, mine);
     return mine;
   }
@@ -64,6 +70,7 @@ export class Actor {
     this.factory = factory; this.setLook(look);
     this.name = name || ''; this.x = 0; this.y = 0; this.dir = 'down';
     this.anim = 'idle'; this.t = Math.random() * 10; this.lock = 0; this.emote = null; this.emoteT = 0; this.emoteN = 0; this.moving = false;
+    this.rate = 1; this.stepT = 0; this.stepN = 0;      /* 腿迈多快（跑起来大于 1）；离下一步还有多久、迈了几步（脚后跟的尘土用） */
   }
   setLook(look) { this.look = look || {}; this.sheet = this.factory.build(this.look); }
   /* 播一次动作（锄地、浇水、采东西），期间不能走 */
@@ -71,7 +78,7 @@ export class Actor {
   /* 头顶冒一个小图标。emoteN 每冒一次加一（世界靠它知道“又冒了一次”，好报给别的玩家） */
   say(emote, sec = 1.6) { this.emote = emote; this.emoteT = sec; this.emoteN++; }
   update(dt) {
-    this.t += dt;
+    this.t += this.moving && this.lock <= 0 && this.anim !== 'hold' ? dt * this.rate : dt;
     if (this.lock > 0) { this.lock -= dt; if (this.lock <= 0 && this.anim !== 'hold') this.anim = 'idle'; }
     else if (this.anim !== 'hold') this.anim = this.moving ? 'walk' : 'idle';
     if (this.emoteT > 0) { this.emoteT -= dt; if (this.emoteT <= 0) this.emote = null; }

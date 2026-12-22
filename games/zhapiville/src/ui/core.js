@@ -64,7 +64,7 @@ export function uiRoot() {
 // ---------------------------------------------------------------------------
 // 图集
 // ---------------------------------------------------------------------------
-const SHEETS = { items: 'items', icons: 'ui_icons', props: 'props', terrain: 'terrain', xmas: 'xmas' };
+const SHEETS = { items: 'items', icons: 'ui_icons', props: 'props', terrain: 'terrain', xmas: 'xmas', shoes: 'shoes' };
 const sheetData = {};        // key → { url, w, h, frames }
 let sheetsPromise = null;
 
@@ -120,7 +120,8 @@ function handImage() {
 function paintFrame(el, key, frame, scale) {
   let sh = sheetData[key], f = sh && sh.frames[frame];
   // 圣诞礼物、大鱼和巨型鱼的图标在另一张图里（xmas.png）
-  if (!f && key === 'items' && sheetData.xmas && sheetData.xmas.frames[frame]) { sh = sheetData.xmas; f = sh.frames[frame]; }
+  // 跑鞋在 shoes.png 里
+  if (!f && key === 'items') for (const k of ['xmas', 'shoes']) if (sheetData[k] && sheetData[k].frames[frame]) { sh = sheetData[k]; f = sh.frames[frame]; break; }
   el.classList.remove('tn-missing');
   if ((!f || !sh.url) && frame === 'icon_hand') {
     // 图集里没有手：用就地画的那只
