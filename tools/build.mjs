@@ -7,6 +7,7 @@
    网站的样子：
      /                首页（bbarcade）
      /bb/             首页和所有游戏共用的账号文件
+     /favicon.ico、/apple-touch-icon.png、/site.webmanifest、/icon/   网站图标
      /changming/      《长明》
      /faceoff/        不带 --faceoff：一页转到 FaceOff 现在的地址；带了：FaceOff 的文件原样放进来
 
@@ -64,6 +65,7 @@ const PATCHES = {
     { name: '对台戏大厅里“要登录 Claude”的提示可以换', done: 'UI.raceNote ?', find: /<div class="note">对方也要能打开这一页并且登录 Claude：[^`\n]*?<claude-share><\/claude-share><\/span><\/div>/, to: m => '${UI.raceNote ? UI.raceNote() : `' + m + '`}' },
   ],
   'changming/index.html': [
+    { name: '网站图标', done: 'rel="icon"', find: '<meta name="viewport" content="width=device-width, initial-scale=1">\n', to: '<meta name="viewport" content="width=device-width, initial-scale=1">\n<link rel="icon" href="../favicon.ico" sizes="16x16 32x32 48x48">\n<link rel="icon" href="../icon/icon-192.png" sizes="192x192" type="image/png">\n<link rel="apple-touch-icon" href="../apple-touch-icon.png">\n' },
     { name: '加载账号和云端文件', done: 'cloud-bb.js', find: '<script src="net.js"></script>\n', to: '<script src="../bb/vendor/supabase.js"></script>\n<script src="../bb/bb-config.js"></script>\n<script src="../bb/bb-auth.js"></script>\n<script src="cloud-bb.js"></script>\n<script src="net.js"></script>\n<script src="net-bb.js"></script>\n' },
     { name: '加载登录界面', done: 'account-ui.js', find: '<script src="ui.js"></script>\n', to: '<script src="ui.js"></script>\n<script src="account-ui.js"></script>\n' },
   ],
@@ -71,6 +73,7 @@ const PATCHES = {
   /* hub.js 不用改：12-16 起首页自己认域名，放在 bbarcade.fun（或 github.io）下时，
      「开始」按钮直接在当前页面打开旁边的 changming/；只有没开脚本时的那个链接要改（下面 index.html 第一条）。 */
   'index.html': [
+    { name: '网站图标', done: 'rel="icon"', find: '<meta name="viewport" content="width=device-width, initial-scale=1">\n', to: '<meta name="viewport" content="width=device-width, initial-scale=1">\n<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">\n<link rel="icon" href="icon/icon-192.png" sizes="192x192" type="image/png">\n<link rel="apple-touch-icon" href="apple-touch-icon.png">\n<link rel="manifest" href="site.webmanifest">\n' },
     { name: '没开脚本时的入口也改成 /changming/', done: 'href="changming/"', find: new RegExp('href="' + GAME_URL.source + '" target="_blank" rel="noopener"'), to: 'href="changming/"' },
     { name: '加载账号按钮的样式', done: 'bb/bb-account.css', find: '<link rel="stylesheet" href="style.css">\n', to: '<link rel="stylesheet" href="style.css">\n<link rel="stylesheet" href="bb/bb-account.css">\n' },
     { name: '加载账号按钮', done: 'bb/bb-account.js', find: '<script src="hub.js"></script>\n', to: '<script src="hub.js"></script>\n<script src="bb/vendor/supabase.js"></script>\n<script src="bb/bb-config.js"></script>\n<script src="bb/bb-auth.js"></script>\n<script src="bb/bb-account.js"></script>\n' },
@@ -85,6 +88,9 @@ for (const f of ['bb-config.js', 'bb-auth.js']) copy(path.join(KIT, f), path.joi
 for (const f of ['bb-account.js', 'bb-account.css']) copy(path.join(KIT, 'hub', f), path.join(OUT, 'bb', f));
 for (const f of ['cloud-bb.js', 'net-bb.js', 'account-ui.js']) copy(path.join(KIT, 'changming', f), path.join(OUT, 'changming', f));
 copy(path.join(KIT, '404.html'), path.join(OUT, '404.html'));
+/* 网站图标：标签页、苹果主屏幕和清单文件放在根目录，大图放 icon/（用 tools/icon.mjs 画的） */
+for (const f of ['favicon.ico', 'apple-touch-icon.png', 'site.webmanifest']) copy(path.join(KIT, 'icon', f), path.join(OUT, f));
+for (const f of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) copy(path.join(KIT, 'icon', f), path.join(OUT, 'icon', f));
 if (args.faceoff) {
   const src = path.resolve(args.faceoff);
   if (!fs.existsSync(path.join(src, 'index.html'))) { console.error('--faceoff 的文件夹里没有 index.html：' + src); process.exit(2); }
