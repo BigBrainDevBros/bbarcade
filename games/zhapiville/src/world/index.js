@@ -789,7 +789,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     try { localStorage.setItem(POS_KEY, JSON.stringify({ uid: myUid(), scene, x, y, dir: player.dir })); } catch (e) { /* 存不了就算了 */ }
   }
   let saved = null; try { saved = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); } catch (e) { saved = null; }
-  const explicit = new URLSearchParams(location.search).has('scene');
+  const explicit = startScene !== 'town';
   if (!explicit && saved && saved.uid === myUid() && (WILD_LEVEL[saved.scene] !== undefined || saved.scene === 'town') && Number.isFinite(saved.x) && Number.isFinite(saved.y) && !sceneOf(saved.scene).blocked(saved.x - HALF, saved.y - FEET, saved.x + HALF, saved.y)) {
     enter(saved.scene, { x: saved.x, y: saved.y }, saved.dir in DIRV ? saved.dir : 'down');
   } else {
