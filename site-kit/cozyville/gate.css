@@ -57,6 +57,7 @@
 .cz-input:focus { outline: calc(1 * var(--u)) solid var(--orange, #F0A04B); outline-offset: 0; }
 .cz-err { margin: 0; min-height: 1.4em; text-align: center; font-size: 13px; line-height: 1.4; color: var(--bad, #D9483B); }
 .cz-note { margin: 0; text-align: center; font-size: 14px; line-height: 1.6; color: var(--text, #4A3020); }
+.cz-sub { margin: calc(-1 * var(--u)) 0 0; text-align: center; font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--muted, #93714F); }
 .cz-btns { display: grid; grid-template-columns: 1fr 1fr; gap: calc(2 * var(--u)); }
 .cz-btns.one { grid-template-columns: 1fr; }
 .cz-btn { display: inline-flex; align-items: center; justify-content: center; gap: calc(2 * var(--u)); box-sizing: border-box; min-height: calc(17 * var(--u)); margin: 0;
@@ -84,9 +85,26 @@
   border-style: solid; border-color: transparent; border-width: calc(3 * var(--u)) calc(4 * var(--u)); border-image: url(assets/ui/tooltip.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated;
   font-family: var(--ui-font, system-ui, sans-serif); font-size: 13px; font-weight: 800; color: var(--cream, #FFF4DF); white-space: nowrap; }
 .cz-chip[hidden] { display: none; }
+/* 有新版本：顶上正中一张纸色小卡（布告牌 + 一句话 + 两个按钮）。左边状态栏和右边图标之间放得下；窄了就挪到它们下面 */
+.cz-ver { position: fixed; left: 50%; top: calc(3 * var(--u)); transform: translateX(-50%); z-index: 58; display: flex; align-items: center; gap: calc(3 * var(--u)); box-sizing: border-box; max-width: calc(100vw - 8 * var(--u));
+  border-style: solid; border-color: transparent; border-width: calc(4 * var(--u)) calc(5 * var(--u)); border-image: url(assets/ui/panel.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated;
+  font-family: var(--ui-font, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif); font-weight: 700; color: var(--text, #4A3020); touch-action: manipulation; animation: cz-drop 200ms steps(5) both; }
+.cz-ver[hidden] { display: none; }
+@keyframes cz-drop { from { transform: translate(-50%, calc(-12 * var(--u))); opacity: 0; } }
+.cz-ver-art { flex: none; line-height: 0; animation: cz-hop 1400ms steps(2) 4; }
+.cz-board { display: block; width: calc(16 * var(--u)); height: calc(14 * var(--u)); }
+.cz-ver-col { display: grid; gap: calc(1 * var(--u)); min-width: 0; }
+.cz-ver-t { margin: 0; font-size: 15px; font-weight: 900; line-height: 1.25; }
+.cz-ver-s { margin: 0; font-size: 12px; font-weight: 700; line-height: 1.35; color: var(--muted, #93714F); }
+.cz-ver-btns { display: flex; gap: calc(1 * var(--u)); flex: none; }
+.cz-btn.cz-mini { min-height: calc(13 * var(--u)); padding: 0 calc(1 * var(--u)); font-size: 14px; }
+.cz-ver .cz-btn:disabled { cursor: progress; }
+.cz-ver:not([hidden]) ~ .cz-chip { top: calc(29 * var(--u)); }
+@media (max-width: 1180px) { .cz-ver:not([hidden]) ~ .cz-chip { top: calc(53 * var(--u)); } .cz-ver { top: calc(27 * var(--u)); } }
+@media (max-width: 560px) { .cz-ver { flex-wrap: wrap; justify-content: center; width: min(calc(100vw - 8 * var(--u)), 320px); } .cz-ver-col { flex: 1; } .cz-ver-btns { width: 100%; } .cz-ver-btns .cz-btn { flex: 1; } }
 /* 竖屏时两块地在画面外，小人走最下面，不从面板后头钻过去 */
 @media (max-aspect-ratio: 1/1) { .cz-walker { bottom: 7%; } }
 @media (max-width: 719px) { .cz-invite-t { font-size: 13px; } }
 @media (max-height: 760px) { .cz-card.has-logo { --l: 2px; } }
 @media (max-height: 520px) { .cz-logo { display: none; } .cz-card, .cz-card.has-logo { padding-top: calc(4 * var(--u)); margin-top: 0; } .cz-title { position: static; width: auto; height: auto; overflow: visible; clip-path: none; } .cz-invite-s { display: none; } }
-@media (prefers-reduced-motion: reduce) { .cz-walker { display: none; } .cz-card, .cz-invite-art { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cz-walker { display: none; } .cz-card, .cz-invite-art, .cz-ver, .cz-ver-art { animation: none; } }

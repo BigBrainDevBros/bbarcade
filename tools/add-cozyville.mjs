@@ -14,9 +14,12 @@
    - 账号面板里的说明和“退出登录”跟着改
    - 城里只有真人：登录页把账号的连接交给游戏（CZ.live），别的玩家、交易行、摊位、留言板都走 Supabase 的 cz_ 表
      （supabase/cozyville-town.sql）；邀请链接 ?from=名字&u=账号 由登录页接住；页面头里加上发链接时的预览
-   首页的改动：加载 bb/hub-cozyville.js 和 .css，机器名单里摆上《扎啤小镇》，空机位少一个。页面最底下加一行作者署名（bb/bb-credit.css）。 */
+      - 版本号：按装好的文件内容算一个（内容没变就不变），写进 version.json 和页面头里，页面据此提醒“更新了”；
+     自己的脚本、样式都带上 ?v=版本号，模块之间的引用用一张 import map 带上，刷新一次就全是新的，不会新旧混着跑
+首页的改动：加载 bb/hub-cozyville.js 和 .css，机器名单里摆上《扎啤小镇》，空机位少一个。页面最底下加一行作者署名（bb/bb-credit.css）。 */
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'site-kit');
@@ -99,12 +102,33 @@ const HUB_PATCHES = {
   ],
 };
 
+/* 版本号：见文件开头 */
+function stamp() {
+  const files = []; (function walk(d, rel) { for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) { const r = rel ? rel + '/' + e.name : e.name; if (e.isDirectory()) walk(path.join(d, e.name), r); else files.push(r); } })(OUT, '');
+  const h = crypto.createHash('sha256');
+  for (const f of files) h.update(f + '\0').update(fs.readFileSync(path.join(OUT, f))).update('\0');
+  const v = h.digest('hex').slice(0, 12), q = '?v=' + v;
+  /* 模块自己挂的样式表：new URL('./panels-b.css', import.meta.url) */
+  for (const f of files) if (/^src\/.*\.js$/.test(f)) { const p = path.join(OUT, f), s = fs.readFileSync(p, 'utf8'), t = s.replace(/new URL\('(\.\/[\w./-]+\.css)', import\.meta\.url\)/g, (_, u) => `new URL('${u}${q}', import.meta.url)`); if (t !== s) fs.writeFileSync(p, t); }
+  const map = JSON.stringify({ imports: Object.fromEntries(files.filter((f) => /^(src|vendor)\/.*\.js$/.test(f)).map((f) => ['./' + f, './' + f + q])) });
+  const html = path.join(OUT, 'index.html'); let s = fs.readFileSync(html, 'utf8');
+  const own = (u) => !/^(https?:|\/|\.\.|data:|#)/.test(u);
+  s = s.replace(/(<script[^>]* src=")([^"]+)(")/g, (m, a, u, b) => (own(u) ? a + u + q + b : m)).replace(/(<link rel="stylesheet" href=")([^"]+)(")/g, (m, a, u, b) => (own(u) ? a + u + q + b : m));
+  const at = '<meta charset="utf-8">\n';
+  if (s.split(at).length !== 2) throw new Error('zhapiville/index.html：找不到 <meta charset="utf-8">，版本号没处放。');
+  s = s.replace(at, () => at + `<meta name="cz-version" content="${v}">\n<script type="importmap">${map}</script>\n`);
+  fs.writeFileSync(html, s);
+  fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ v, assets: files.filter((f) => /^assets\//.test(f)) }) + '\n');
+  console.log('  版本号：' + v);
+}
+
 fs.rmSync(OUT, { recursive: true, force: true });
 copyDir(GAME, OUT);
 for (const f of ['cloud-save.js', 'gate.js', 'gate.css']) copy(path.join(KIT, 'cozyville', f), path.join(OUT, f));
 copy(path.join(KIT, 'cozyville', 'moved.html'), path.join(OLD, 'index.html'));
 copyDir(path.join(KIT, 'cozyville', 'art'), path.join(SITE, 'bb', 'cz'));
 for (const [rel, list] of Object.entries(GAME_PATCHES)) { console.log('zhapiville/' + rel); patch(path.join(OUT, rel), list); }
+stamp();
 if (args.noHub) console.log('首页：没动（--no-hub）');
 else {
   for (const f of ['hub-cozyville.js', 'hub-cozyville.css', 'bb-credit.css']) copy(path.join(KIT, 'hub', f), path.join(SITE, 'bb', f));

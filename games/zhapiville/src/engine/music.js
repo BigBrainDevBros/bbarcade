@@ -202,7 +202,7 @@ function make(sfx, opts) {
   function pump() {
     if (broken || !cur) return;
     const ctx = A.ctx, now = ctx.currentTime, ahead = now + 0.6;
-    if (sfx.muted || (typeof document !== 'undefined' && document.hidden) || ctx.state !== 'running') { cur.t0 = now + 0.5; cur.i = 0; return; } /* 静音、切走时不排音；回来从头开始 */
+    if (sfx.muted || (sfx.volume && !sfx.volume('music')) || (typeof document !== 'undefined' && document.hidden) || ctx.state !== 'running') { cur.t0 = now + 0.5; cur.i = 0; return; } /* 静音、切走时不排音；回来从头开始 */
     const { song } = cur;
     for (let guard = 0; guard < 200; guard++) {
       if (cur.i >= song.events.length) {

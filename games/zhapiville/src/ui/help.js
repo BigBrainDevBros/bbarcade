@@ -1,84 +1,127 @@
-/* 怎么玩：尽量用图。键位图（WASD / 方向键走、E / 空格交互、数字键换工具、B 背包、Esc 关）、手机怎么点、一天的流程五步、
-   小城生活（专精、野外打怪、采矿、锻造、电车、摆家具、帮浇水、工程、比赛）。 */
-import { h, openPanel, itemIcon, uiIcon, divider } from './core.js';
-import { pix } from './invite.js';
+/* 怎么玩：几乎全是画。
+   上面一条长画是“一天”：主角从左走到右，锄地、播种、浇水、收菜、卖钱，走到哪块做哪件；下面只写五个词。
+   中间是键位（电脑）或者手指怎么点（触屏），只给用得上的那一种。
+   底下十六张会动的小画，每张一个词；点开是大图 + 两三步，每步几个图标加几个字，左右翻着看。
+   画在 scenes.js 里，用的都是游戏自己的图；主角就是玩家现在的样子。 */
+import { h, openPanel, itemIcon, uiIcon, propIcon, button, divider, sfx } from './core.js';
+import { pix } from './pix.js';
 import { cssV2 } from './info.js';
+import { createScenes, DAY_STOPS, DAY_W } from './scenes.js';
 
-function useCss() {
-  if (document.getElementById('tn-b-css')) return;
-  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css', import.meta.url).href }));
-}
+const coarse = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const key = (t, wide) => h('kbd', { class: ['tn-b-kc', wide && 'wide'] }, t);
 const ikey = (name) => h('kbd', { class: 'tn-b-kc' }, uiIcon(name));
 
-export default function register(ui) {
-  useCss(); cssV2();
-  ui.registerPanel('help', () => openPanel({ name: 'help', title: '怎么玩', icon: 'help', width: 300, coins: false, cls: 'tn-b-help', render }));
+// 大件场景图用 1 倍，别把一行撑高
+const BIG = { gate_wild: 1, tram_stop: 1, clock_tower_site: 1, fountain_0: 1 };
 
-  function render(body) {
-    const coarse = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
+const DAY = ['锄地', '播种', '浇水', '收菜', '卖钱'];
 
-    // ---------------- 一天的流程
-    const steps = [
-      ['item:hoe', '锄地'], ['item:seed_turnip', '播种'], ['item:can', '浇水'], ['item:turnip', '熟了收'], ['ui:coin', '卖钱'],
-    ];
-    const flow = h('div', { class: 'tn-b-flow' });
-    steps.forEach(([ic, t], i) => {
-      if (i) flow.appendChild(h('span', { class: 'tn-b-arrow', 'aria-hidden': 'true' }, uiIcon('arrow_r')));
-      flow.appendChild(h('div', { class: 'tn-b-step' },
-        h('div', { class: 'tn-inset' }, ic.startsWith('item:') ? itemIcon(ic.slice(5)) : uiIcon(ic.slice(3)), h('b', { class: 'tn-b-stepn' }, String(i + 1))),
-        h('span', null, t)));
+// 每张小画：id（scenes.js 里的名字）、一个词、点开以后的两三步 [图标…, 几个字]
+// 图标：item: 物品，ui: 图标，pix: 就地画的小图，prop: 场景里的东西，key: 键帽，> 是小箭头
+const PAGES = [
+  { id: 'stamina', t: '体力', s: [[['item:hoe', 'item:can', 'item:rod'], '干活会累'], [['item:grilled_fish', '>', 'ui:stamina'], '吃饱了接着干'], [['ui:clock', '>', 'ui:stamina'], '每天凌晨 4 点回满']] },
+  { id: 'cook', t: '做饭', s: [[['prop:stove'], '家门口就有灶台'], [['item:potato', '>', 'item:roast_potato'], '放进菜，做成饭'], [['item:roast_potato', '>', 'ui:stamina'], '吃了补体力，也能卖']] },
+  { id: 'trade', t: '买卖', s: [[['ui:coin'], '收购站：马上拿钱，便宜点'], [['ui:market'], '交易行：卖给别的玩家'], [['item:turnip', '>', 'ui:coin'], '价钱自己定，有人买才算']] },
+  { id: 'season', t: '季节', s: [[['ui:spring', 'ui:summer', 'ui:autumn', 'ui:winter'], '一周换一季'], [['item:seed_turnip', 'item:seed_tomato', 'item:seed_pumpkin'], '每季能种的不一样']] },
+  { id: 'fish', t: '钓鱼', s: [[['item:rod'], '拿鱼竿，站到水边'], [['fx:bobber', '>', 'fx:bite'], '鱼漂沉下去就收竿'], [['gauge'], '停在绿色里最好']] },
+  { id: 'craft', t: '手艺', s: [[['ui:craft_farm', 'ui:craft_fish', 'ui:craft_cook', 'ui:craft_smith', 'ui:craft_tailor', 'ui:craft_mine', 'ui:craft_hunt'], '七门里挑两门'], [['ui:star', '>', 'item:pumpkin_pie', 'item:sword_gold'], '精通了能做好东西'], [['ui:sprout'], '来的第一天每门都能试']] },
+  { id: 'hunt', t: '打怪', s: [[['prop:gate_wild'], '出了镇门才有小怪'], [['item:sword_wood', '>', 'item:sword_gold'], '自动拿最好的剑，没剑用木棍'], [['ui:heart', 'ui:heart_half', 'ui:heart_empty'], '心掉光会晕倒，体力少一半'], [['ui:bag', 'ui:check'], '东西一样不丢']] },
+  { id: 'mine', t: '采矿', s: [[['mob:ore_copper'], '铜矿谁都能挖'], [['mob:ore_iron', 'mob:ore_gold', 'ui:craft_mine'], '铁和金要精通采矿'], [['mob:ore_empty', '>', 'mob:ore_copper'], '过几个钟头再长出来']] },
+  { id: 'smith', t: '锻造', s: [[['item:wood', '>', 'item:sword_wood'], '木头打木剑'], [['item:ore_copper', 'item:gel', '>', 'item:sword_copper'], '矿石加掉落，打更好的'], [['ui:craft_smith'], '要精通锻造，不会就去买']] },
+  { id: 'furnish', t: '摆家具', s: [[['ui:door'], '对着自家门进屋'], [['item:f_chair', '>', 'prop:f_chair'], '选好家具，对着地板摆'], [['ui:hand', '>', 'item:f_chair'], '空手对着它就收回来']] },
+  { id: 'water', t: '帮浇水', s: [[['ui:friends'], '去别人的地里'], [['item:can', '>', 'ui:help_water'], '给干了的地浇水'], [['ui:help_water'], '一天能帮 10 次']] },
+  { id: 'letter', t: '镇长的信', s: [[['prop:mailbox'], '自家门口的信箱'], [['pix:letter'], '左上角的小信封也行'], [['ui:help', '>', 'pix:letter'], '忘了做什么就看看']] },
+  { id: 'tram', t: '电车', s: [[['prop:tram_stop'], '去电车站'], [['ui:coin', '>', 'ui:tram'], '车票 2 铜板'], [['ui:stall'], '去广场逛摊位'], [['ui:home', 'ui:friends'], '去别的镇串门']] },
+  { id: 'invite', t: '邀请朋友', s: [[['pix:link'], '复制你的邀请链接'], [['pix:plane', '>', 'ui:friends'], '发给朋友'], [['ui:home', 'ui:heart'], '搬来做邻居，自动成好友']] },
+  { id: 'project', t: '小镇工程', s: [[['item:wood', 'item:stone', 'ui:coin'], '同镇的人一起捐'], [['prop:clock_tower_site', '>', 'prop:fountain_0'], '捐够了就盖起来'], [['ui:star'], '盖好了全镇都有好处']] },
+  { id: 'contest', t: '节日比赛', s: [[['ui:spring', 'ui:summer', 'ui:autumn', 'ui:winter'], '每季一场，比谁做得多'], [['ui:coin'], '镇上前三名有铜板'], [['ui:trophy'], '第一名还有奖杯']] },
+];
+
+export default function register(ui, game) {
+  cssV2();
+  let open = -1;       // 点开的是第几张；-1 是总览
+  let stage = null, back = 0;
+
+  ui.registerPanel('help', (params = {}) => {
+    open = params && params.page ? PAGES.findIndex((p) => p.id === params.page) : -1;
+    back = 0;
+    return openPanel({ name: 'help', title: '怎么玩', icon: 'help', width: 306, coins: false, cls: 'tn-b-help tn-v-help', render, onClose: () => { if (stage) stage.stop(); stage = null; } });
+  });
+
+  function render(body, panel) {
+    if (stage) stage.stop();
+    stage = createScenes(game);
+    if (open >= 0) detail(body, panel); else overview(body, panel);
+  }
+  function go(panel, i) {
+    const el = document.querySelector('.tn-v-help .tn-pbody');
+    if (open < 0 && el) back = el.scrollTop;
+    sfx('tab'); open = i; panel.rerender();
+    const el2 = document.querySelector('.tn-v-help .tn-pbody');
+    if (el2) el2.scrollTop = i < 0 ? back : 0;
+  }
+
+  // ================================================================ 总览
+  function overview(body, panel) {
+    body.appendChild(h('figure', { class: 'tn-v-day' }, stage.canvas('day'),
+      h('figcaption', { class: 'tn-v-daycap' }, DAY.map((t, i) => h('span', { style: { left: (DAY_STOPS[i] / DAY_W * 100).toFixed(2) + '%' } }, h('b', { class: 'tn-num' }, String(i + 1)), t)))));
+    body.appendChild(coarse() ? fingers() : keys());
+    const grid = h('div', { class: 'tn-v-pics' });
+    PAGES.forEach((p, i) => {
+      const b = h('button', { type: 'button', class: 'tn-v-pict', dataset: { key: 'help:' + p.id }, 'aria-label': p.t }, stage.canvas(p.id), h('b', null, p.t));
+      b.addEventListener('click', () => go(panel, i));
+      grid.appendChild(b);
     });
+    body.appendChild(grid);
+  }
+  function keys() {
+    const item = (what, ...k) => h('span', { class: 'tn-v-kgroup' }, h('span', { class: 'tn-v-kkeys' }, k), h('b', null, what));
+    return h('div', { class: 'tn-card tn-v-kstrip' },
+      item('走路', h('span', { class: 'tn-b-cluster' }, h('span'), key('W'), h('span'), key('A'), key('S'), key('D')), h('span', { class: 'tn-b-cluster' }, h('span'), ikey('arrow_u'), h('span'), ikey('arrow_l'), ikey('arrow_d'), ikey('arrow_r'))),
+      item('做事', key('E'), key('空格', true)),
+      item('换工具', key('1'), h('i', { class: 'tn-v-kto', 'aria-hidden': 'true' }), key('9')),
+      item('背包', key('B')),
+      item('关上', key('Esc', true)));
+  }
+  function fingers() {
+    const item = (what, ico) => h('span', { class: 'tn-v-kgroup' }, h('span', { class: 'tn-v-kkeys' }, ico), h('b', null, what));
+    return h('div', { class: 'tn-card tn-v-kstrip' },
+      item('点哪走哪', h('span', { class: 'tn-inset tn-b-tapico' }, uiIcon('hand'))),
+      item('点它就做', h('span', { class: 'tn-inset tn-b-tapico' }, itemIcon('turnip'))),
+      item('大按钮也行', h('span', { class: 'tn-btn tn-b-bigbtn', 'aria-hidden': 'true' }, itemIcon('hoe'))),
+      item('换工具', h('span', { class: 'tn-slot tn-b-miniSlot', 'aria-hidden': 'true' }, itemIcon('can'))));
+  }
 
-    // ---------------- 键盘
-    const item = (keys, what) => h('span', { class: 'tn-b-kitem' }, keys, h('b', { class: 'tn-b-kwhat' }, what));
-    const pc = h('div', { class: 'tn-card tn-b-keys' },
-      h('h3', { class: 'tn-b-h3' }, '键盘'),
-      h('div', { class: 'tn-b-krow' },
-        h('div', { class: 'tn-b-cluster' }, h('span'), key('W'), h('span'), key('A'), key('S'), key('D')),
-        h('span', { class: 'tn-muted tn-small' }, '或'),
-        h('div', { class: 'tn-b-cluster' }, h('span'), ikey('arrow_u'), h('span'), ikey('arrow_l'), ikey('arrow_d'), ikey('arrow_r')),
-        h('b', { class: 'tn-b-kwhat' }, '走路')),
-      h('div', { class: 'tn-b-krow' }, item([key('E'), key('空格', true)], '做事'), item(key('B'), '背包')),
-      h('div', { class: 'tn-b-krow' }, item([key('1'), h('span', { class: 'tn-muted' }, '~'), key('9')], '换工具'), item(key('Esc', true), '关上')),
-    );
-    // ---------------- 手机
-    const tapRow = (ico, what) => h('div', { class: 'tn-b-krow' }, ico, h('b', { class: 'tn-b-kwhat' }, what));
-    const phone = h('div', { class: 'tn-card tn-b-keys tn-b-phone' },
-      h('h3', { class: 'tn-b-h3' }, '手机'),
-      tapRow(h('span', { class: 'tn-inset tn-b-tapico' }, uiIcon('hand')), '点地面：走过去'),
-      tapRow(h('span', { class: 'tn-inset tn-b-tapico' }, itemIcon('turnip')), '点地里、点东西：走过去做'),
-      tapRow(h('span', { class: 'tn-btn tn-b-bigbtn', 'aria-hidden': 'true' }, itemIcon('hoe')), '右下角大按钮 = E'),
-      tapRow(h('span', { class: 'tn-slot tn-b-miniSlot', 'aria-hidden': 'true' }, itemIcon('can')), '底下的格子：换工具'),
-    );
-
-    body.appendChild(h('section', { class: 'tn-b-hsec' }, h('h3', { class: 'tn-shop-sub' }, '一天怎么过', divider()), flow));
-    body.appendChild(h('section', { class: 'tn-b-hsec' }, h('h3', { class: 'tn-shop-sub' }, '怎么操作', divider()), h('div', { class: 'tn-b-two' }, coarse ? [phone, pc] : [pc, phone])));
-    const tips = [
-      ['stamina', '锄地、浇水、钓鱼都费体力。每天凌晨 4 点回满，饿了做饭吃。'],
-      ['market', '收购站什么都收但价低；交易行是玩家之间买卖，价钱自己定，有人买才算卖掉。'],
-      ['fish', '拿鱼竿去水边，鱼漂沉下去再收竿，游标停在绿色里最好。'],
-      ['spring', '一周换一季，每季能种的东西不一样。'],
-    ];
-    body.appendChild(h('section', { class: 'tn-b-hsec' }, h('h3', { class: 'tn-shop-sub' }, '小窍门', divider()),
-      h('div', { class: 'tn-b-tips2' }, tips.map(([ic, t]) => h('div', { class: 'tn-b-tip' }, uiIcon(ic), h('span', null, t))))));
-
-    // ---------------- 小城生活：专精、电车、家、帮浇水、工程、比赛
-    const life = [
-      ['craft_cook', '专精', '每人精通两门手艺（左上角选）。精通了能做那一行的好东西，没精通的也能做点简单的。新来的第一天是体验日，每门都能试。'],
-      ['craft_hunt', '野外打怪', '镇外的野外到处有小怪，镇上一只都没有。对着怪按 E 挥一下，背包里有剑就用最好的那把，没剑也能拿木棍敲。被怪碰到会掉心，心掉光了会晕倒，醒来在镇门口，体力少一半，东西一样不丢。'],
-      ['craft_mine', '采矿', '野外的铜矿谁都能挖，铁矿和金矿要精通采矿才挖得动。挖过的矿过几个钟头会再长出来。'],
-      ['craft_smith', '锻造', '锻造台在镇上，木剑只要木头；铜剑、铁剑、金剑要矿石和怪身上掉的料。精通锻造才能打剑（体验日谁都能试一把木剑），没精通的可以找人买。'],
-      ['note', '镇长的信', '自家门口的信箱里有镇长的信，左上角的小信封也能打开，忘了做什么就看看。'],
-      ['tram', '电车', '镇上的电车站，车票 2 铜板：去全服广场逛摊位，去别的镇串门。'],
-      ['door', '摆家具', '对着自家门按 E 进屋。快捷栏里选一件家具，对着地板按 E 摆；空手对着家具按 E 收回来。'],
-      ['pix:invite', '邀请朋友', '扎啤小镇里住的都是真人玩家。登录以后把邀请链接发给朋友，朋友登录就搬来做邻居，你们自动成为好友。'],
-      ['help_water', '帮浇水', '去别的玩家地里，拿水壶对着干了的地按 E，就是帮这家浇水。一天能帮 10 次。'],
-      ['project', '小镇工程', '同镇的玩家一起捐东西盖钟楼、喷泉、渔船，盖好了全镇都有好处。'],
-      ['trophy', '节日比赛', '每季一场，比谁做得多。镇上前三名有铜板，第一名还有奖杯。'],
-    ];
-    body.appendChild(h('section', { class: 'tn-b-hsec' }, h('h3', { class: 'tn-shop-sub' }, '小镇生活', divider()),
-      h('div', { class: 'tn-v-life' }, life.map(([ic, t, d]) => h('div', { class: 'tn-card tn-v-lifecard' },
-        h('span', { class: 'tn-inset tn-v-lifeico' }, ic.startsWith('pix:') ? pix(ic.slice(4)) : uiIcon(ic)), h('div', { class: 'tn-col' }, h('b', null, t), h('span', { class: 'tn-small tn-v-lifet' }, d)))))));
+  // ================================================================ 点开一张
+  function detail(body, panel) {
+    const p = PAGES[open], n = PAGES.length;
+    const step = (d) => go(panel, (open + d + n) % n);
+    const steps = h('ol', { class: 'tn-v-psteps' });
+    p.s.forEach(([icons, t], i) => steps.appendChild(h('li', { class: 'tn-v-pstep' },
+      h('b', { class: 'tn-v-pno tn-num', 'aria-hidden': 'true' }, String(i + 1)),
+      h('span', { class: ['tn-v-picos', icons.length > 4 && 'many'], 'aria-hidden': 'true' }, icons.map(pic)),
+      h('span', { class: 'tn-v-pt' }, t))));
+    body.appendChild(h('div', { class: 'tn-v-page' },
+      h('div', { class: 'tn-v-pagepic' }, stage.canvas(p.id, 2)),
+      h('div', { class: 'tn-v-pagecol' }, h('h3', { class: 'tn-v-ptitle' }, p.t, divider()), steps)));
+    // 底下：回去、一排小点、左右翻
+    const dots = h('span', { class: 'tn-v-pdots', 'aria-hidden': 'true' }, PAGES.map((_, i) => h('i', { class: i === open && 'on' })));
+    body.appendChild(h('div', { class: 'tn-v-pfoot' },
+      button({ label: '都看看', icon: 'map', kind: 'plain', onClick: () => go(panel, -1) }),
+      dots,
+      h('span', { class: 'tn-row tn-v-pnav' },
+        h('button', { type: 'button', class: 'tn-step-b', 'aria-label': '上一张', dataset: { key: 'prev' }, onClick: () => step(-1) }, uiIcon('arrow_l')),
+        h('button', { type: 'button', class: 'tn-step-b', 'aria-label': '下一张', dataset: { key: 'next' }, onClick: () => step(1) }, uiIcon('arrow_r')))));
+  }
+  function pic(spec) {
+    if (spec === '>') return h('span', { class: 'tn-v-pgo' }, uiIcon('arrow_r'));
+    if (spec === 'gauge') return h('span', { class: 'tn-v-pgauge' }, h('i'), h('u'));
+    const [k, id] = spec.split(':');
+    if (k === 'item') return itemIcon(id);
+    if (k === 'pix') return pix(id);
+    if (k === 'prop') return h('span', { class: 'tn-v-pprop' }, propIcon(id, BIG[id] || 2));
+    if (k === 'fx' || k === 'mob') return stage.sprite(k === 'fx' ? 'fx' : 'combat', id === 'bobber' ? 'bobber_0' : id === 'bite' ? 'bobber_bite' : id, 1);
+    return uiIcon(id);
   }
 }
