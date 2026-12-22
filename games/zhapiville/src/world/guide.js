@@ -1,13 +1,13 @@
-/* 指路（画在世界里的那一半）：脚下一串流动的小光点往目的地走，目的地上头一个小牌子；
+/* 指路（画在世界里的那一半）：脚下一条往前流的光带（trail.js）通到目的地，目的地上头一个小牌子；
    目的地不在画面里，牌子就停在路快走出画面的地方，带一个箭头。
    该去哪儿由 src/guide/goals.js 算，界面（src/ui/way.js）挑一件，用 world.guide.set(step) 交过来；
    跨场景的（野外、家、广场）自己找下一个出口。到了跟前，牌子换成「拿哪样工具、按哪个键」。
    出错只关掉它自己，不影响走路。 */
 import { THREE, loadAtlas, TILE, Z } from '../engine/gfx.js';
+import { makeRoute, createTrail } from './trail.js';
 
 const NEAR = 40;             // 离目的地这么近：牌子换成按键
-const GAP = 9;               // 光点隔多远一颗
-const TRAIL = 122;           // 最多往前画这么长
+const OFF = 26;              // 离线这么远算走岔了，重新找路
 const CHAIN = ['town', 'wild', 'wild2', 'wild3'];
 const INK = '#2B2228', GOLD = '#E5B565', ORANGE = '#C46F2A', CREAM = '#FFF4DF', BUTTER = '#FFE2A8', WHITE = '#FFFFFF';
 /* 3×5 的小字：键帽上用 */
@@ -63,9 +63,6 @@ function paint() {
     q(0, 0, 6, 3, INK); q(0, 0, 3, 6, INK); q(1, 1, 4, 1, BUTTER); q(1, 1, 1, 4, BUTTER);
   }
   frame('g_cell', 1, 82, 20, 20, 10, 10);
-  /* 光点：大、中、小 */
-  px(0, 68, 5, 4, INK); px(1, 67, 3, 6, INK); px(1, 68, 3, 4, GOLD); px(1, 68, 3, 1, WHITE); px(0, 69, 5, 1, INK); px(1, 69, 3, 1, BUTTER); px(1, 71, 3, 1, ORANGE); frame('g_dot0', 0, 67, 5, 6, 2, 3);
-  px(8, 68, 4, 4, INK); px(9, 68, 2, 4, INK); px(9, 69, 2, 2, GOLD); px(9, 69, 2, 1, BUTTER); g.clearRect(8, 68, 1, 1); g.clearRect(11, 68, 1, 1); g.clearRect(8, 71, 1, 1); g.clearRect(11, 71, 1, 1); frame('g_dot1', 8, 68, 4, 4, 2, 2);
   const t = new THREE.Texture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.premultiplyAlpha = false; t.needsUpdate = true;
   const atlas = { name: 'guide', texture: t, image: c, size: [W, H], frames, anims: {} };
   for (const k in frames) frames[k].atlas = atlas;
@@ -77,7 +74,8 @@ export function createGuide({ gfx, art, game, w, base }) {
   const own = paint();
   let icons = null;
   loadAtlas(base, 'ui_icons').then((a) => { if (!a.missing) icons = a; });
-  let step = null, T = null, sig = '', path = null, pathAt = 0, seekAt = 0, time = 0, avoid = [], keyOf = () => 0, shown = 0;
+  const trail = createTrail(gfx, gfx.scene);
+  let step = null, T = null, sig = '', path = null, here = 0, pathAt = 0, seekAt = 0, time = 0, avoid = [], keyOf = () => 0, shown = 0;
 
   /* ---------------- 去哪儿 ---------------- */
   const spotTop = (scene, s) => {
@@ -157,9 +155,16 @@ export function createGuide({ gfx, art, game, w, base }) {
     if (!T) return;
     const p = w.player, d = Math.hypot(T.x - p.x, T.y - p.y);
     if (d < 14) return;
-    path = w.cur().findPath(p.x, p.y, T.x, T.y);
+    path = makeRoute(w.cur(), p, T); here = 0;
     /* 走不过去的岸边、被围住的点：换下一个近的 */
     if (!path && step && step.water) { const l = shoreOf(w.cur()), i = l.findIndex((s) => 'shore:' + s.id === T.id); if (i >= 0 && l.length > 1) { l.splice(i, 1); T = null; seekAt = 0; } }
+  }
+
+  /** 人走到线上的哪儿了；返回离线有多远 */
+  function follow() {
+    const p = w.player; let best = here, bd = 1e9;
+    for (let i = Math.max(0, here - 24), e = Math.min(path.n - 1, here + 72); i <= e; i++) { const d = Math.hypot(path.x[i] - p.x, path.y[i] - p.y); if (d < bd) { bd = d; best = i; } }
+    here = best; return bd;
   }
 
   function tick(dt) {
@@ -171,7 +176,10 @@ export function createGuide({ gfx, art, game, w, base }) {
       if ((T && T.id) !== before) { path = null; pathAt = -9; shown = time; }
     }
     if (T && T.live) { T.x = T.live.x; T.y = T.live.y; T.top = T.y - 20; }
-    if (T && !game.paused && time - pathAt > (path ? 0.45 : 0.9)) findPath();
+    if (!T || game.paused) return;
+    /* 照着走就一直用这条线，花样不会重来；走岔了、怪跑开了才重新找路 */
+    const lost = path ? follow() > OFF || Math.hypot(path.x[path.n - 1] - T.x, path.y[path.n - 1] - T.y) > (T.live ? 14 : 40) : true;
+    if (lost && time - pathAt > (path ? 0.3 : 0.9)) findPath();
   }
 
   /* ---------------- 到了没有、该拿什么 ---------------- */
@@ -192,21 +200,12 @@ export function createGuide({ gfx, art, game, w, base }) {
   function putIcon(dyn, name, cx, cy, z) { const f = iconFrame(name); if (f) dyn.add(f, Math.round(cx - f.w / 2), Math.round(cy - f.h / 2), z, { noAnchor: true }); return !!f; }
 
   function draw(dyn, soft) {
-    if (!own || !step || !T || game.paused || w.fishing()) return;
+    if (!own || !step || !T || game.paused || w.fishing()) { trail.hide(); return; }
     const v = gfx.view, p = w.player, z = Z.fx + 0.4;
     const pop = Math.min(1, (time - shown) / 0.25), rise = Math.round((1 - pop) * 5);
-    /* ---- 脚下的光点 ---- */
-    const line = [{ x: p.x, y: p.y - 1 }].concat(path && path.length ? path : []);
-    if (path && path.length && !near()) {
-      let len = 0; const seg = [];
-      for (let i = 1; i < line.length && len < TRAIL + 20; i++) { const d = Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y); seg.push([line[i - 1], line[i], len, d]); len += d; }
-      const end = Math.min(TRAIL, len - 8);
-      for (let d = 14 + ((time * 16) % GAP); d < end; d += GAP) {
-        const s = seg.find((q) => d <= q[2] + q[3]) || seg[seg.length - 1], k = s[3] ? (d - s[2]) / s[3] : 0;
-        const fade = Math.min(1, (d - 12) / 14, (end - d) / 40 + 0.12) * pop;
-        if (fade > 0.05) soft.add(own.frames[fade > 0.6 ? 'g_dot0' : 'g_dot1'], Math.round(s[0].x + (s[1].x - s[0].x) * k), Math.round(s[0].y + (s[1].y - s[0].y) * k), Z.shadow + 0.2, { alpha: Math.min(0.95, fade) });
-      }
-    }
+    /* ---- 脚下的光带 ---- */
+    const ring = T.py === undefined && !T.live && !T.gate;
+    if (path && path.n - here > (ring ? 14 : 20)) trail.draw(path, here, p, time, pop, ring); else trail.hide();
     /* ---- 牌子 ---- */
     const l = v.x, t = v.y, r = v.x + v.w, b = v.y + v.h;
     const hidden = (x, y) => avoid.some((q) => x > l + q[0] / v.css - 11 && x < l + q[2] / v.css + 11 && y > t + q[1] / v.css - 6 && y < t + q[3] / v.css + 16);
@@ -235,13 +234,10 @@ export function createGuide({ gfx, art, game, w, base }) {
     const box = { x0: l + 30, x1: r - 30, y0: t + 42, y1: b - 54 };
     const cx = p.x, cy = p.y - 12, inside = (x, y) => x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1 && !hidden(x, y);
     let ex = null, ey = null, ax = T.x - cx, ay = T.y - cy;
-    if (path && path.length > 1) {
-      for (let i = 1; i < line.length && ex === null; i++) {
-        const A = line[i - 1], B = line[i];
-        if (inside(B.x, B.y)) continue;
-        for (let k = 0; k <= 8; k++) { const x = A.x + (B.x - A.x) * k / 8, y = A.y + (B.y - A.y) * k / 8; if (!inside(x, y)) break; ex = x; ey = y; }
-        if (ex === null) { ex = A.x; ey = A.y; }
-        const F = line[Math.min(line.length - 1, i + 2)]; ax = F.x - ex; ay = F.y - ey;
+    if (path) {
+      for (let i = here; i < path.n; i++) {
+        if (inside(path.x[i], path.y[i])) continue;
+        const a = Math.max(here, i - 1), f = Math.min(path.n - 1, i + 30); ex = path.x[a]; ey = path.y[a]; ax = path.x[f] - ex; ay = path.y[f] - ey; break;
       }
     }
     if (ex === null || Math.hypot(ex - cx, ey - cy) < 34) {
@@ -257,7 +253,7 @@ export function createGuide({ gfx, art, game, w, base }) {
   }
 
   let broken = false;
-  const safe = (fn, dflt) => (...a) => { if (broken) return dflt; try { return fn(...a); } catch (e) { broken = true; step = null; T = null; console.warn('[guide] 出错，先关掉指路：' + (e && e.message)); return dflt; } };
+  const safe = (fn, dflt) => (...a) => { if (broken) return dflt; try { return fn(...a); } catch (e) { broken = true; step = null; T = null; trail.hide(); console.warn('[guide] 出错，先关掉指路：' + (e && e.message)); return dflt; } };
   return {
     /** 换一个要去的地方（goals.js 的 step；null = 不指了） */
     set(s) { const k = s ? JSON.stringify([s.scene, s.spot, s.own, s.nodes, s.mobs, s.water, s.tool, s.exit, s.cells && 'c', s.points && 'p']) : ''; step = s && (s.scene || s.exit) ? s : null; if (k !== sig) { sig = k; T = null; path = null; seekAt = 0; } else if (step) seekAt = Math.min(seekAt, time); },
