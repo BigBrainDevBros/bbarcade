@@ -15,6 +15,7 @@
    别人每 4 秒读一次 —— 慢一点，但还是看得见。 */
 import { CROPS, FURNITURE, ITEMS, LOOK, PLOT, ECON } from '../data/content.js';
 import { cleanText } from '../rules/text.js';
+import { liveXmas } from './xmas.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOWN_RE = /^T[1-9][0-9]{0,3}$/;
@@ -471,6 +472,7 @@ export function createLive(opts) {
     async helpsFor() { return []; }, helpWater, takeHelps,
     listings, list, buy, cancel, takeSales, ackSales, stalls, rent, gifts, give, wildTaken, wildTake,
     notes, postNote, removeNote, inviteLink, presence,
+    xmas: liveXmas(q, db),
     reset() { card = ''; },
     destroy() {
       dead = true;

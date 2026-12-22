@@ -386,6 +386,18 @@
           for (const p of S.tables.cz_players) { const t = by.get(p.town) || { town: p.town, pop: 0, score: 0 }; t.pop += 1; if (week !== null && p.week === week) t.score += p.score; by.set(p.town, t); }
           return ok([...by.values()]);
         }
+        // 圣诞礼物（zhapiville-xmas.sql）：每个账号一份，第一次问的时候抽
+        if (name === 'cz_xmas_claim' || name === 'cz_xmas_got') {
+          if (!me) throw fnDenied();
+          const box = S.xmas || (S.xmas = {}), row = box[me];
+          if (name === 'cz_xmas_got') { if (row) row.got = true; return ok(!!row); }
+          if (row) return ok({ ok: true, gift: row.gift, got: row.got });
+          const t = nowOf(S);
+          if (t < Date.UTC(2026, 10, 30, 16)) return ok({ ok: false, code: 'soon' });
+          if (t >= Date.UTC(2026, 11, 31, 16)) return ok({ ok: false, code: 'over' });
+          box[me] = { gift: ['hat_santa', 'f_snowglobe', 'f_train'][Math.floor((S.random ? S.random() : Math.random()) * 3)], got: false };
+          return ok({ ok: true, gift: box[me].gift, got: false });
+        }
         throw pg('PGRST202', 'Could not find the function public.' + name + ' in the schema cache');
       });
     }
