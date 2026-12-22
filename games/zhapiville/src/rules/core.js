@@ -1,9 +1,10 @@
 /* 规则内部共用的小工具：出错、克隆、校验、背包、体力、经验。
    这里的函数要么是只读的，要么只改“已经克隆出来的那份”状态（名字以 mut 结尾或在 apply 内部用）。 */
 import {
-  ITEMS, STAMINA, PLOT, LIMITS, LEVELS, STAMINA_PER_LEVEL, PERKS, CONTESTS, CRAFT_KINDS, TRIAL,
+  ITEMS, STAMINA, PLOT, LIMITS, LEVELS, STAMINA_PER_LEVEL, PERKS, CONTESTS, CRAFT_KINDS, TRIAL, CRAFT_UP,
 } from '../data/content.js';
 import { dayIndex, season, msToNextDay } from './time.js';
+import { next } from './rng.js';
 
 // ---------------------------------------------------------------------------
 // 出错：每个出错分支都给一个稳定的 code（程序看）和一句中文短句（玩家看）
@@ -48,6 +49,8 @@ export const MSG = {
   bad_name: '名字不行',
   // 完整版
   need_craft: '要精通这门手艺才行',
+  craft_max: '这门手艺已经升满了',
+  no_points: '还没有升级机会，再升几级就有了',
   bad_crafts: '手艺选得不对',
   same_crafts: '没有变化',
   crafts_today: '今天已经改过手艺了，明天再来',
@@ -153,6 +156,16 @@ export function give(st, id, n, events) {
   if (events) events.push({ type: 'item', id, n });
 }
 
+/** 做 n 份、每份有 p 的机会多一份：这次多几份。p 是 0 就不掷随机数（没升过级的人，随机数的用法和以前一样）。
+ *  一批只掷一次：整数部分一定给，零头掷。背包装不下就不多给，不能因为多出来的那份做不成。 */
+export function extraMut(st, n, p, id) {
+  if (!(p > 0)) return 0;
+  const want = n * p;
+  const base = Math.floor(want + 1e-9);
+  const more = base + (next(st) < want - base ? 1 : 0);
+  return Math.max(0, Math.min(more, LIMITS.stack - count(st, id) - n));
+}
+
 export function take(st, id, n, events) {
   const have = count(st, id);
   if (have < n) deny('not_enough');
@@ -178,6 +191,15 @@ export function levelOf(xp) {
   return lv;
 }
 
+/** 经验条要用的：{ level, xp, from, to, k }。to = 下一级要累计到多少（满级是 null），k = 这一级走了几成 */
+export function levelInfo(xp) {
+  xp = Number.isFinite(xp) && xp > 0 ? xp : 0;
+  const level = levelOf(xp);
+  const from = LEVELS[level - 1];
+  const to = level < LEVELS.length ? LEVELS[level] : null;
+  return { level, xp, from, to, k: to === null ? 1 : (xp - from) / (to - from) };
+}
+
 export function staminaMax(st) {
   const lv = levelOf(st && st.xp);
   return STAMINA.max + Math.min(40, (lv - 1) * STAMINA_PER_LEVEL) + perkSum(st, 'stamina');
@@ -192,6 +214,31 @@ export function masters(st, kind, now) {
   if (!st) return false;
   if (own(CRAFT_KINDS, kind) && trialOn(st, now)) return true;
   return Array.isArray(st.crafts) && st.crafts.includes(kind);
+}
+
+/** 这门手艺现在几颗星。只有精通着的才算（换掉的先放着不算，体验日也不送星）。 */
+export function craftStars(st, kind) {
+  if (!st || !Array.isArray(st.crafts) || !st.crafts.includes(kind)) return 0;
+  return keptStars(st, kind);
+}
+/** 升过几颗星，不管现在精不精通（换掉的手艺也记着） */
+export function keptStars(st, kind) {
+  const u = st && st.craftUp;
+  const n = u && typeof u === 'object' && own(u, kind) ? u[kind] : 0;
+  return Number.isInteger(n) && n > 0 ? Math.min(CRAFT_UP.max, n) : 0;
+}
+/** 职业升级的机会：{ earned 一共得过几次, used, left, nextAt 下一次在几级（没有了是 null） } */
+export function upPoints(st) {
+  const lv = levelOf(st && st.xp);
+  const earned = Math.floor(lv / CRAFT_UP.every);
+  const used = Object.keys(CRAFT_KINDS).reduce((s, k) => s + keptStars(st, k), 0);
+  const nextAt = (earned + 1) * CRAFT_UP.every;
+  return { earned, used, left: Math.max(0, earned - used), nextAt: nextAt <= LEVELS.length ? nextAt : null };
+}
+/** 现在真的能升的手艺（精通着、没满、有机会） */
+export function canUpgrade(st) {
+  if (!st || !Array.isArray(st.crafts) || !upPoints(st).left) return [];
+  return st.crafts.filter((k) => own(CRAFT_KINDS, k) && keptStars(st, k) < CRAFT_UP.max);
 }
 
 // ---------------------------------------------------------------------------

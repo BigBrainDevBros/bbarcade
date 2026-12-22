@@ -1,8 +1,8 @@
 /* 跨玩家的东西在规则里的那一半：电车票、帮浇水、捐工程、工程好处、比赛奖、交易行手续费。
    这些都只改“自己”的状态；别人那一半由后端走托管表（见 ARCHITECTURE.md / V2_SPEC.md）。 */
-import { ECON, HELP, PROJECTS, PERKS, PRIZES, CONTESTS, ITEMS, LIMITS } from '../data/content.js';
+import { ECON, HELP, PROJECTS, PERKS, PRIZES, CONTESTS, ITEMS, LIMITS, SMALL_XP } from '../data/content.js';
 import { dayIndex, season, msToNextSeason } from './time.js';
-import { deny, needQty, count, give, take, coinsMut, spend, has, weekOf, rollSeason } from './core.js';
+import { deny, needQty, count, give, take, coinsMut, spend, addXp, has, weekOf, rollSeason } from './core.js';
 import { applyHelpsMut } from './farm.js';
 
 /** tram {}：坐电车，收车票 */
@@ -19,6 +19,7 @@ export function helpCostMut(st, now, ev) {
   if (h.n >= HELP.daily) deny('help_full', '今天帮了 ' + HELP.daily + ' 次了，明天再来');
   spend(st, HELP.stamina, now, ev);
   st.helps = { day: d, n: h.n + 1 };
+  addXp(st, SMALL_XP.help, ev);
   ev.push({ type: 'help_given', left: HELP.daily - h.n - 1 });
 }
 export { applyHelpsMut };

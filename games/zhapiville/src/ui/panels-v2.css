@@ -278,6 +278,74 @@
   background: var(--bad); color: var(--cream); font-size: 14px; font-weight: 800; line-height: 1; outline: var(--u) solid var(--ink); outline-offset: calc(-1 * var(--u)); animation: tn-v-hop 900ms steps(2) infinite; }
 @keyframes tn-v-hop { 50% { transform: translateY(calc(-1 * var(--u))); } }
 @keyframes tn-v-nudge { 0%, 20%, 40% { transform: none; } 10%, 30% { transform: translateX(var(--u)); } }
+/* ================================================================ 等级：左上角的徽章和经验条、升级横幅、职业升级 */
+.tn-lv-badge { position: relative; display: inline-grid; place-items: center; line-height: 0; flex: none; }
+.tn-lv-badge > .tn-ico { --s: calc(var(--px) - 1); grid-area: 1 / 1; }
+.tn-lv-badge > b { grid-area: 1 / 1; font-size: 17px; font-weight: 900; line-height: 1; color: var(--cream); text-shadow: var(--tn-numedge); letter-spacing: -.5px; }
+/* 经验条：墨线缺角框，里面三层金色（高光、金、暗边），填多少就走了几成。只有进度，没有数字 */
+.tn-lv-bar { position: relative; display: block; height: calc(6 * var(--u)); min-width: 0; margin: var(--u); background: #6B4A34;
+  box-shadow: 0 calc(-1 * var(--u)) 0 var(--ink), 0 var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 0 var(--ink), var(--u) 0 0 var(--ink), inset 0 var(--u) 0 #4A3020; }
+.tn-lv-bar > i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; transition: width 360ms steps(9);
+  background: linear-gradient(#FFF0A8 0 calc(1 * var(--u)), #F7C948 0 calc(4 * var(--u)), #E09A2B 0); }
+.tn-lv-bar > i.some { min-width: var(--u); }
+.tn-lv-row { pointer-events: auto; display: flex; align-items: center; gap: 0; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; height: calc(10 * var(--u)); }
+.tn-lv-row > .tn-lv-badge { margin: calc(-3 * var(--u)) 0 calc(-3 * var(--u)) calc(-3 * var(--u)); z-index: 1; }
+.tn-lv-row > .tn-lv-bar { flex: 1; margin-left: calc(-1 * var(--u)); }
+.tn-lv-row:hover .tn-lv-bar { filter: brightness(1.06); }
+.tn-lv-row.gain .tn-lv-bar { animation: tn-flash 300ms steps(3); }
+.tn-lv-row.up .tn-lv-bar { animation: tn-flash 500ms steps(4) 3; }
+.tn-lv-row.up .tn-lv-badge { animation: tn-lv-bounce 700ms steps(9); }
+@keyframes tn-lv-bounce { 0%, 100% { transform: none; } 20% { transform: translateY(calc(-5 * var(--u))) scale(1.25); } 45% { transform: translateY(var(--u)); } 65% { transform: translateY(calc(-2 * var(--u))); } }
+/* 手艺小徽章：图标底下一排小金点是几颗星；有机会升级时换成黄油色，后面跟一枚跳动的箭头 */
+.tn-lv-cic { position: relative; display: inline-grid; line-height: 0; }
+.tn-lv-dots { position: absolute; left: 0; right: 0; bottom: calc(-1 * var(--u)); display: flex; justify-content: center; gap: var(--u); }
+.tn-lv-dots i { width: calc(2 * var(--u)); height: calc(2 * var(--u)); background: #F7C948; outline: calc(var(--u) - 1px) solid var(--ink); }
+.tn-v-craftsb.up { border-image-source: url(../../assets/ui/button.png); border-width: calc(3 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u)); gap: calc(2 * var(--u)); }
+.tn-v-craftsb.up:hover { border-image-source: url(../../assets/ui/button_hover.png); }
+.tn-lv-hop { position: relative; line-height: 0; animation: tn-lv-hop 800ms steps(4) infinite; }
+.tn-lv-hop b { position: absolute; right: calc(-1 * var(--u)); bottom: calc(-1 * var(--u)); font-size: 14px; line-height: 1; color: var(--cream); text-shadow: var(--tn-numedge); }
+@keyframes tn-lv-hop { 50% { transform: translateY(calc(-2 * var(--u))); } }
+/* 头顶飘的经验：小星 + 数字 */
+.tn-float-xp { color: #FFE27A; display: inline-flex; align-items: center; gap: calc(1 * var(--u)); }
+.tn-float-xp .tn-ico { --s: calc(var(--px) - 1); }
+/* 升级横幅：大徽章压在红缎带上，底下是得了什么。面板开着也看得见，不挡鼠标 */
+.tn-lv-ban { position: absolute; left: 50%; top: 15%; translate: -50% 0; z-index: 30; display: grid; justify-items: center; pointer-events: none; animation: tn-lv-in 320ms steps(6) both; }
+.tn-lv-ban.out { animation: tn-down 200ms steps(4) both; }
+.tn-lv-badge.big { z-index: 1; margin-bottom: calc(-6 * var(--u)); animation: tn-lv-bounce 800ms steps(10) 160ms; }
+.tn-lv-badge.big > .tn-ico { --s: calc(var(--px) + 1); }
+.tn-lv-badge.big > b { font-size: 34px; letter-spacing: -1px; text-shadow: 3px 0 0 var(--ink), -3px 0 0 var(--ink), 0 3px 0 var(--ink), 0 -3px 0 var(--ink), 3px 3px 0 var(--ink), -3px 3px 0 var(--ink), 3px -3px 0 var(--ink), -3px -3px 0 var(--ink); }
+.tn-lv-rib { position: relative; padding: calc(6 * var(--u)) calc(16 * var(--u)) calc(4 * var(--u)); margin: 0 calc(11 * var(--u)); font-size: 22px; font-weight: 900; line-height: 1; color: var(--cream); white-space: nowrap; text-shadow: var(--tn-numedge);
+  background: linear-gradient(#F58A6E 0 calc(1 * var(--u)), #D9483B 0 calc(100% - 2 * var(--u)), #A8332B 0); box-shadow: 0 0 0 var(--u) var(--ink); }
+.tn-lv-rib::before, .tn-lv-rib::after { content: ''; position: absolute; z-index: -1; top: calc(3 * var(--u)); width: calc(14 * var(--u)); height: 100%; background: linear-gradient(#C23E33 0 calc(100% - 2 * var(--u)), #8E2A24 0);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, calc(5 * var(--u)) 50%); filter: none; }
+.tn-lv-rib::before { left: calc(-11 * var(--u)); }
+.tn-lv-rib::after { right: calc(-11 * var(--u)); transform: scaleX(-1); }
+.tn-lv-gots { display: flex; justify-content: center; gap: calc(3 * var(--u)); margin-top: calc(5 * var(--u)); }
+.tn-lv-got { display: inline-flex; align-items: center; gap: calc(2 * var(--u)); font-size: 16px; font-weight: 800; line-height: 1; color: var(--text); white-space: nowrap;
+  border-style: solid; border-color: transparent; border-image: url(../../assets/ui/card.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; border-width: calc(3 * var(--u)) calc(4 * var(--u)); }
+.tn-lv-got .tn-ico { --s: calc(var(--px) - 1); }
+@keyframes tn-lv-in { 0% { transform: translateY(calc(10 * var(--u))) scale(.7); opacity: 0; } 60% { transform: translateY(calc(-2 * var(--u))) scale(1.04); opacity: 1; } 100% { transform: none; } }
+/* 选手艺面板顶上：经验条 + 两门手艺的星 */
+.tn-lv-strip { display: grid; gap: calc(3 * var(--u)); margin-bottom: calc(3 * var(--u)); }
+.tn-lv-head { display: flex; align-items: center; gap: calc(2 * var(--u)); }
+.tn-lv-head > .tn-lv-badge { margin: calc(-1 * var(--u)) 0; }
+.tn-lv-head > .tn-lv-bar { flex: 1; }
+.tn-lv-left { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); font-size: 14px; font-weight: 800; color: var(--muted); white-space: nowrap; margin-left: calc(2 * var(--u)); }
+.tn-lv-left .tn-ico { --s: calc(var(--px) - 1); filter: grayscale(1); opacity: .55; }
+.tn-lv-left.on { color: var(--orange2); font-size: 15px; }
+.tn-lv-left.on .tn-ico { filter: none; opacity: 1; animation: tn-lv-hop 800ms steps(4) infinite; }
+.tn-lv-ups { display: grid; grid-template-columns: 1fr 1fr; gap: calc(3 * var(--u)); }
+.tn-lv-ups > .tn-lv-up { display: flex; flex-direction: column; align-items: stretch; justify-items: stretch; gap: calc(2 * var(--u)); padding: calc(1 * var(--u)) calc(2 * var(--u)); min-width: 0; text-align: left; }
+.tn-lv-up > .tn-row > .tn-ico { --s: calc(var(--px) - 1); }
+.tn-lv-stars { display: inline-flex; gap: calc(1 * var(--u)); line-height: 0; }
+.tn-lv-stars .tn-ico { --s: calc(var(--px) - 1); }
+.tn-lv-now, .tn-lv-next { display: flex; align-items: center; gap: calc(2 * var(--u)); font-size: 13px; line-height: 1.25; }
+.tn-lv-now { color: var(--muted); }
+.tn-lv-next { color: var(--text); }
+.tn-lv-now .tn-ico, .tn-lv-next .tn-ico { --s: 1; width: 16px; flex: none; }
+.tn-lv-go { margin-top: auto; display: grid; }
+.tn-lv-go .tn-btn { justify-content: center; }
+.tn-lv-save .tn-ico { --s: 1; }
 /* 右上角：窄屏的“更多” */
 .tn-topright { position: absolute; z-index: 16; }
 .tn-v-moreb { position: relative; }

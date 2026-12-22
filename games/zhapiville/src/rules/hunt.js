@@ -7,10 +7,10 @@
      一刀扫倒两只、连着打几只都认，脚本一秒报一片就不行。全看传进来的 now，重放结果一样。
    - 掉多少用确定性随机（rng.js），精通打怪多掉、才有稀有掉落。
    faint：在野外被打晕。体力掉一半，什么东西都不掉（只会让自己吃亏，所以不用防）。 */
-import { MOBS, MOB_KINDS, HUNT, WEAPONS, WILD_LEVELS } from '../data/content.js';
+import { MOBS, MOB_KINDS, HUNT, WEAPONS, CRAFT_UP, WILD_LEVELS } from '../data/content.js';
 import { dayIndex } from './time.js';
 import { next, nextInt } from './rng.js';
-import { deny, give, spend, addXp, stat, has, masters, hasGear, count, coinsMut, staminaNow } from './core.js';
+import { deny, give, spend, addXp, stat, has, masters, craftStars, extraMut, hasGear, count, coinsMut, staminaNow } from './core.js';
 
 const MOB_RE = /^m([123]):([a-z]+):(\d{1,3})$/;
 
@@ -53,8 +53,9 @@ export function weaponOf(state) {
 /** 一刀打掉几点血：没剑 1；有剑没精通打怪 2；精通了按剑算 */
 export function hitDamage(state, now) {
   const w = weaponOf(state);
-  if (!w) return HUNT.stick;
-  return masters(state, 'hunt', now) ? WEAPONS[w].dmg : Math.min(WEAPONS[w].dmg, HUNT.unskilled);
+  const up = craftStars(state, 'hunt') * CRAFT_UP.huntDmg; // 打怪升级：每颗星多打一点
+  if (!w) return HUNT.stick + up;
+  return masters(state, 'hunt', now) ? WEAPONS[w].dmg + up : Math.min(WEAPONS[w].dmg, HUNT.unskilled);
 }
 
 /** 今天从怪身上拿了几次：{ used, max } */
@@ -102,7 +103,8 @@ export function hunt(st, a, now, ev) {
   st.hunt.n = used + 1;
   const pro = masters(st, 'hunt');
   const dr = pro ? p.def.drop.pro : p.def.drop.n;
-  const n = nextInt(st, dr[0], dr[1]);
+  let n = nextInt(st, dr[0], dr[1]);
+  n += extraMut(st, 1, craftStars(st, 'hunt') * CRAFT_UP.huntDrop, p.def.drop.id);
   give(st, p.def.drop.id, n, ev);
   const cr = pro ? p.def.coinsPro : p.def.coins;
   const coins = nextInt(st, cr[0], cr[1]);

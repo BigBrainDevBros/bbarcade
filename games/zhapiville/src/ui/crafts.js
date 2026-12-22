@@ -4,6 +4,7 @@
    - 体验日里：选专精顶上说“今天都开着，现在选就提前结束体验日”；工作台顶上一行“体验日”。
    每张手艺卡画两排东西：精通后做得出什么、没精通也做得出什么；鼠标停上去有一句话（文字在 info.js 的 CRAFT_INFO）。 */
 import { h, openPanel, itemIcon, uiIcon, propIcon, button, stepper, badge, divider, itemName, tooltip, coins, num, sfx, currentPanel, avatar } from './core.js';
+import { upgradeStrip } from './level.js';
 import { cssV2, KINDS, craftInfo, BENCH, itemUse, runText, trialOn, trialLine } from './info.js';
 
 export default function register(ui, game) {
@@ -19,7 +20,7 @@ function registerCrafts(ui, game) {
 
   ui.registerPanel('crafts', () => {
     draft = (game.state.crafts || []).slice();
-    return openPanel({ name: 'crafts', title: '选两门手艺', icon: 'star', width: 300, live: true, cls: 'tn-v-crafts', render });
+    return openPanel({ name: 'crafts', title: (game.state.crafts || []).length >= 2 ? '我的手艺' : '选两门手艺', icon: 'star', width: 300, live: true, cls: 'tn-v-crafts', render });
   });
 
   function render(body) {
@@ -33,6 +34,9 @@ function registerCrafts(ui, game) {
     if (trial) body.appendChild(trialLine(game, '今天每门都算你精通。选好两门，体验日就提前结束。'));
     else body.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('star'),
       old.length < max ? '每人精通两门。精通了能做那一行的好东西，没精通的也能做点简单的。' : '你精通 ' + old.map((k) => C.CRAFT_KINDS[k].name).join('、') + '。想换的话，每换一门 ' + num(fee) + ' 铜板。'));
+
+    // 职业升级：选好了手艺才有得升；体验日里先不提
+    if (!trial && (old.length || R.upPoints(s).left)) body.appendChild(upgradeStrip(ui, game, rerender));
 
     const grid = h('div', { class: 'tn-v-cgrid' });
     for (const k of KINDS) grid.appendChild(card(k, old));
@@ -189,10 +193,10 @@ function registerBench(ui, game) {
     const st = can1 ? stepper({ min: 1, max, value: n, onChange: (v) => { qty.set(id, v); label(v); } }) : null;
     const ins = h('div', { class: 'tn-b-ins' });
     for (const q of r.in) {
-      const got = s.inv[q.id] || 0, enough = got >= q.n;
+      const got = s.inv[q.id] || 0, need = R.needOf(s, r, q), enough = got >= need;
       const chip = h('span', { class: ['tn-b-in', enough ? 'ok' : 'no'] }, itemIcon(q.id), h('span', { class: 'tn-b-inn' }, itemName(q.id)),
-        h('b', { class: 'tn-num' }, Math.min(got, 999) + '/' + q.n), enough ? uiIcon('check') : null);
-      tooltip(chip, itemName(q.id) + ' · 要 ' + q.n + ' 个，有 ' + got + ' 个');
+        h('b', { class: 'tn-num' }, Math.min(got, 999) + '/' + need), need < q.n ? h('span', { class: 'tn-lv-save' }, uiIcon('pix:star1')) : null, enough ? uiIcon('check') : null);
+      tooltip(chip, itemName(q.id) + ' · 要 ' + need + ' 个，有 ' + got + ' 个' + (need < q.n ? '（锻造升过级，原来要 ' + q.n + ' 个）' : ''));
       ins.appendChild(chip);
     }
     const unit = C.SHOES && C.SHOES[out] ? '双' : '个';

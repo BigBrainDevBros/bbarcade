@@ -403,7 +403,7 @@ export function toast(text, kind = 'info', ms) {
 function dismiss(el) { el.classList.add('out'); setTimeout(() => el.remove(), 200); }
 
 // ---------------------------------------------------------------------------
-// 飘字：格子坐标 → 屏幕，往上飘，最多同时 3 条（多的把最早的挤掉）
+// 飘字：格子坐标 → 屏幕，往上飘，最多同时 4 条（多的把最早的挤掉）；'xp' 是一颗小星加数字
 // ---------------------------------------------------------------------------
 let floatBox = null;
 export function floatText(text, tx, ty, kind = 'info') {
@@ -412,11 +412,11 @@ export function floatText(text, tx, ty, kind = 'info') {
   try { p = G.world.toScreen(tx, ty); } catch (e) { return; }
   if (!p || !Number.isFinite(p.x)) return;
   if (!floatBox) { floatBox = h('div', { class: 'tn-floats' }); uiRoot().appendChild(floatBox); }
-  const el = h('div', { class: 'tn-float tn-float-' + kind }, text);
+  const el = h('div', { class: 'tn-float tn-float-' + kind }, kind === 'xp' ? uiIcon('pix:xp') : null, text);
   el.style.left = Math.round(p.x) + 'px';
   el.style.top = Math.round(p.y) + 'px';
   floatBox.appendChild(el);
-  while (floatBox.children.length > 3) floatBox.firstElementChild.remove();
+  while (floatBox.children.length > 4) floatBox.firstElementChild.remove();
   setTimeout(() => el.remove(), 1100);
 }
 
