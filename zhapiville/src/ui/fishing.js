@@ -5,13 +5,14 @@
    3. 咬钩：鱼漂一沉、大感叹号、bite 音效，出现时机条：游标来回跑，按 E / 空格 / 点一下，离绿区中心越近 quality 越高。
       规则里咬钩后 minGameMs 内交上来的分数会打折，所以按下以后“收线”一小会儿，凑够时间再交。
       一直不按：到规则允许的最后时刻（windowMs）自动交 → 太晚，鱼跑了。
-   4. fish_finish，结果只看 act() 的返回值（不看 'events' 流）：钓到了 / 跑了。点一下或 1.5 秒后关。
+   4. fish_finish，结果只看 act() 的返回值（不看 'events' 流）：钓到了（放到尺子上量长度，见 fishcard.js）/ 跑了。点一下或过一会儿关。
    期间 hold() 挡住世界输入（ui.isOpen() 为真）。 */
-import { h, uiRoot, itemIcon, uiIcon, itemName, badge, hold, bindKey, sfx, px } from './core.js';
+import { h, uiRoot, itemIcon, uiIcon, itemName, hold, bindKey, sfx, px } from './core.js';
+import { showCatch, loadCatchArt } from './fishcard.js';
 
 function useCss() {
   if (document.getElementById('tn-b-css')) return;
-  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=8d9aff03d847', import.meta.url).href }));
+  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=548122df7e40', import.meta.url).href }));
 }
 
 // fx 图集（鱼漂、水花、感叹号）：运行时读 JSON，读不到就用纯色小方块顶着
@@ -43,7 +44,6 @@ const WHY = {
   lost: ['鱼跑了', '它挣脱了。手再稳一点？'],
 };
 const JUDGE = [[0.92, '完美！'], [0.7, '漂亮'], [0.4, '还行'], [0, '偏了']];
-const RARE = { common: null, uncommon: '少见', rare: '稀有', legend: '很稀有', junk: '垃圾' };
 
 export default function register(ui, game) {
   useCss();
@@ -58,13 +58,14 @@ export default function register(ui, game) {
   async function play(spot) {
     const release = hold();
     const F = game.content.FISHING || { biteMin: 3000, biteMax: 10000, windowMs: 30000, minGameMs: 3000 };
-    let layer = null, raf = 0, offKeys = [], finishT = 0;
+    let layer = null, raf = 0, offKeys = [], finishT = 0, shown = null;
     try {
       const start = await game.act({ type: 'fish_start', spot });
       if (!start || !start.ok) return;
       const f = game.state && game.state.fishing;
       if (!f) return;
       sfx('cast');
+      loadCatchArt();
       await loadFx();
 
       // ---------------- 浮层
@@ -221,19 +222,16 @@ export default function register(ui, game) {
       const esc = evs.find((e) => e.type === 'fish_escaped');
       card.textContent = '';
       card.classList.add('tn-b-fresult');
-      if (got) {
-        const def = (game.content.FISH || {})[got.id] || {};
-        const record = got.id !== 'boot' && oldBest[got.id] && got.size > oldBest[got.id];
-        const rare = RARE[def.rarity];
+      const base = got && (got.base || got.id);
+      if (got && base !== 'boot' && (game.content.FISH || {})[base]) {
+        shown = showCatch(card, game, got, oldBest[base]);
+        if (hitQ >= 0.92) card.appendChild(h('span', { class: 'tn-b-fstar', 'aria-hidden': 'true' }, uiIcon('check')));
+      } else if (got) {
         sfx('catch');
         card.append(
           h('div', { class: 'tn-inset tn-b-fbig' }, itemIcon(got.id)),
-          h('div', { class: 'tn-b-fstage' },
-            h('div', { class: 'tn-row' }, h('b', { class: 'tn-b-ftitle' }, got.id === 'boot' ? '钓到一只破靴子…' : '钓到了 ' + itemName(got.id) + '！'), rare && got.id !== 'boot' ? badge(rare, def.rarity === 'junk' ? 'grey' : null) : null),
-            h('span', { class: 'tn-muted tn-b-fsub' }, got.id === 'boot' ? '谁扔河里的？' : got.size + ' 厘米' + (record ? ' · 新纪录！' : '')),
-          ),
+          h('div', { class: 'tn-b-fstage' }, h('b', { class: 'tn-b-ftitle' }, '钓到一只' + itemName(got.id) + '…'), h('span', { class: 'tn-muted tn-b-fsub' }, '谁扔河里的？')),
         );
-        if (hitQ >= 0.92) card.appendChild(h('span', { class: 'tn-b-fstar', 'aria-hidden': 'true' }, uiIcon('check')));
       } else {
         sfx('miss');
         const [t, d] = WHY[(esc && esc.why) || 'lost'] || WHY.lost;
@@ -242,16 +240,19 @@ export default function register(ui, game) {
           h('div', { class: 'tn-b-fstage' }, h('b', { class: 'tn-b-ftitle' }, t), h('span', { class: 'tn-muted tn-b-fsub' }, d)),
         );
       }
-      // 4) 点一下或 1.5 秒后关
+      // 4) 点一下或过一会儿关（量大鱼的时候：先点一下是跳到量完）
       await new Promise((ok) => {
-        finishT = setTimeout(ok, 1500);
-        const off = bindKey('KeyE', () => { ok(); return true; });
-        offKeys.push(off, bindKey('Space', () => { ok(); return true; }));
-        layer.addEventListener('pointerdown', () => ok(), { once: true });
+        const next = () => { if (shown) shown.skip(); else ok(); };
+        if (shown) shown.done.then(ok); else finishT = setTimeout(ok, 1500);
+        for (const code of ['KeyE', 'Space', 'Enter']) offKeys.push(bindKey(code, (e) => { if (!e.repeat) next(); return true; }));
+        const esc = (e) => { if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); ok(); } };
+        window.addEventListener('keydown', esc, true); offKeys.push(() => window.removeEventListener('keydown', esc, true));
+        layer.addEventListener('pointerdown', next);
       });
     } finally {
       if (raf) cancelAnimationFrame(raf);
       clearTimeout(finishT);
+      if (shown) shown.stop();
       for (const off of offKeys) { try { off(); } catch (e) { /* 不管 */ } }
       if (layer) { layer.classList.add('out'); const l = layer; setTimeout(() => { l.remove(); if (!document.querySelector('.tn-b-fishing:not(.out)')) uiRoot().classList.remove('tn-b-fishing-on'); }, 120); }
       release();

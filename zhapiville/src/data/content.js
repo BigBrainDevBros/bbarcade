@@ -66,6 +66,24 @@ export const FISH = {
   goldfish: { name: '金鱼', rarity: 'legend',   spots: ['pond'],          seasons: ['spring', 'summer', 'autumn', 'winter'], w: 1,  value: 800, size: [5, 15],  xp: 25 },
   boot:     { name: '破靴子', rarity: 'junk',   spots: ['river', 'pond'], seasons: ['spring', 'summer', 'autumn', 'winter'], w: 10, value: 2,   size: [25, 30], xp: 0 },
 };
+// ---------------------------------------------------------------------------
+// 鱼的长度有用：同一种鱼分三档，档次只看长度。
+//   普通      就是原来那条鱼，id 不变（老存档、交易行里挂着的鱼照原价用）
+//   大（_l）  长到这种鱼尺寸范围的八成以上；值 1.5 倍；比赛算 2 分
+//   巨型（_xl）比平常最长的还长一截，很少见；值 4 倍；比赛算 5 分；能挂在家里墙上（见 FURNITURE）
+// 各档是各自的物品，背包里分开叠。打得越好，越容易长、越容易碰上巨型。
+// ---------------------------------------------------------------------------
+export const FISH_SIZE = {
+  bigAt: 0.8,                       // 长度过了范围的八成算大
+  skill: 0.4, luck: 0.6,            // 长度 = 四成看打得好不好 + 六成看运气
+  giantP: 0.025,                    // 打满分时钓到巨型的机会（× quality 的平方）
+  giantLen: [1.15, 1.5],            // 巨型是平常最长的几倍
+  grades: [
+    { key: '',    name: '',     mul: 1,   score: 1, xp: 1 },
+    { key: '_l',  name: '大',   mul: 1.5, score: 2, xp: 1.5 },
+    { key: '_xl', name: '巨型', mul: 4,   score: 5, xp: 3 },
+  ],
+};
 // 稀有度对 quality 的反应：权重 × (base + k × quality)
 export const RARITY = {
   common:   { name: '常见',   base: 1.0, k: 0 },
@@ -130,7 +148,7 @@ export const RECIPES = {
   berry_jam:       { name: '莓果酱',   in: [{ id: 'berry', n: 4 }],                                        stamina: 15, value: 94 },
   mushroom_stew:   { name: '蘑菇炖菜', in: [{ id: 'mushroom', n: 2 }, { id: 'potato', n: 1 }],             stamina: 40, value: 140 },
   tomato_noodles:  { name: '番茄面',   in: [{ id: 'tomato', n: 2 }, { id: 'wheat', n: 1 }],                stamina: 35, value: 120 },
-  shrimp_dumpling: { name: '虾饺',     in: [{ id: 'shrimp', n: 2 }, { id: 'wheat', n: 1 }, { id: 'cabbage', n: 1 }], stamina: 50, value: 305 },
+  shrimp_dumpling: { name: '虾饺',     in: [{ tag: 'shrimp', n: 2 }, { id: 'wheat', n: 1 }, { id: 'cabbage', n: 1 }], stamina: 50, value: 305 },
   // 完整版：用二三级野外东西做的三道菜（都要精通做饭）
   honey_bread:     { name: '蜂蜜面包', in: [{ id: 'bread', n: 1 }, { id: 'honey', n: 1 }],                  stamina: 40, value: 230 },
   truffle_stew:    { name: '松露炖菜', in: [{ id: 'truffle', n: 1 }, { id: 'mushroom', n: 1 }, { id: 'potato', n: 1 }], stamina: 55, value: 285 },
@@ -139,7 +157,9 @@ export const RECIPES = {
 
 // 原料标签：配方里 { tag } 能用哪些物品，扣的时候先扣便宜的
 export const TAGS = {
-  fish: { name: '任意一条鱼', ids: ['crucian', 'carp', 'shrimp', 'catfish', 'trout', 'eel', 'goldfish'] },
+  // （大鱼也能下锅，巨型的不行：别一不小心把它炖了）
+  fish: { name: '任意一条鱼', ids: ['crucian', 'carp', 'shrimp', 'catfish', 'trout', 'eel', 'goldfish'].flatMap((id) => [id, id + '_l']) },
+  shrimp: { name: '河虾', ids: ['shrimp', 'shrimp_l'] },
 };
 
 export const TOOLS = {
@@ -170,7 +190,7 @@ export const LIMITS = {
   name: 12,            // 名字最多 12 个字
 };
 
-export const LOOK = { skin: 4, hair: 8, hairStyle: 4, shirt: 8, pants: 6, hat: 4 }; // 每项可选个数（0..n-1）；hat 另外可以是 -1（不戴）
+export const LOOK = { skin: 4, hair: 8, hairStyle: 4, shirt: 8, pants: 6, hat: 5 }; // 每项可选个数（0..n-1）；hat 另外可以是 -1（不戴）
 
 export const SEASON_NAMES = { spring: '春', summer: '夏', autumn: '秋', winter: '冬' };
 
@@ -309,6 +329,7 @@ export const CLOTHES = {
   hat_cap:    { name: '鸭舌帽', slot: 'hat', idx: 1 },
   hat_flower: { name: '花环',   slot: 'hat', idx: 2 },
   hat_scarf:  { name: '头巾',   slot: 'hat', idx: 3 },
+  hat_santa:  { name: '圣诞帽', slot: 'hat', idx: 4 },   // 圣诞礼物，见 XMAS
 };
 export const WARDROBE_FREE = { shirt: [0, 1, 2], pants: [0, 1, 2], hat: [] };
 
@@ -328,6 +349,8 @@ export const FURNITURE = {
   f_cushion:  { name: '坐垫',   w: 1, h: 1 },
   f_curtain:  { name: '窗帘',   w: 1, h: 1, wall: true },
   f_trophy:   { name: '奖杯',   w: 1, h: 1, value: 1000 },
+  f_snowglobe: { name: '雪花水晶球', w: 1, h: 1 },   // 圣诞礼物：摆着它，整间屋子都飘雪
+  f_train:     { name: '玩具小火车', w: 3, h: 2 },   // 圣诞礼物：自己绕着圈跑
 };
 export const HOME_START = [{ id: 'f_bed', x: 0, y: 1 }, { id: 'f_wardrobe', x: 8, y: 1 }];
 
@@ -369,6 +392,19 @@ export const CRAFTS = {
   f_cushion:  { by: 'tailor', in: [{ id: 'cloth', n: 1 }, { id: 'fiber', n: 4 }], out: { id: 'f_cushion', n: 1 } },
   f_curtain:  { by: 'tailor', in: [{ id: 'cloth', n: 2 }, { id: 'thread', n: 2 }], out: { id: 'f_curtain', n: 1 } },
 };
+// ---------------------------------------------------------------------------
+// 2c. 圣诞礼物：镇中间那棵圣诞树下，每个账号领一份，三样里随机一样（机会一样大）。
+//     只有这里有：做不出来，也没有哪家店卖；收购站不收，交易行随便买卖。
+//     领到哪样、领没领过，由数据库说了算（supabase/zhapiville-xmas.sql）。截止时间和圣诞装扮（TOWN_XMAS）没关系。
+// ---------------------------------------------------------------------------
+export const XMAS = {
+  year: 2026,
+  from: Date.UTC(2026, 10, 30, 16),       // 北京时间 12 月 1 日 00:00
+  until: Date.UTC(2026, 11, 31, 16),      // 北京时间 12 月 31 日 24:00
+  gifts: ['hat_santa', 'f_snowglobe', 'f_train'],
+  value: 2000,                            // 交易行里的参考价
+};
+
 export const MATERIALS = { cloth: { name: '布' }, thread: { name: '线' } };
 
 // ---------------------------------------------------------------------------
@@ -499,6 +535,20 @@ for (let pass = 0; pass < 4; pass++) {
     ITEMS[c.out.id].sell = half(v);
   }
 }
+// 圣诞礼物：有参考价，收购站不收（免得一键卖掉）
+for (const id of XMAS.gifts) { ITEMS[id].value = XMAS.value; ITEMS[id].sell = 0; ITEMS[id].xmas = XMAS.year; }
+// 大鱼、巨型鱼：FISH_KIND[物品 id] = { base 哪种鱼, grade 第几档 }；巨型的同时是一件挂墙的家具
+export const FISH_KIND = {};
+for (const [id, f] of Object.entries(FISH)) {
+  if (id === 'boot') continue;
+  FISH_SIZE.grades.forEach((g, grade) => {
+    FISH_KIND[id + g.key] = { base: id, grade };
+    if (!grade) return;
+    const value = Math.round(f.value * g.mul);
+    ITEMS[id + g.key] = { name: g.name + f.name, cat: 'fish', value, sell: half(value), buy: null };
+    if (grade === 2) FURNITURE[id + g.key] = { name: g.name + f.name, w: 2, h: 1, wall: true, fish: id };
+  });
+}
 // 床和衣柜是新家自带的，不值钱也不能卖
 ITEMS.f_bed.value = 0; ITEMS.f_bed.sell = 0; ITEMS.f_wardrobe.value = 0; ITEMS.f_wardrobe.sell = 0;
 for (const [id, c] of Object.entries(CRAFTS)) { c.name = ITEMS[c.out.id].name; c.id = id; }
@@ -512,6 +562,7 @@ export const CONTENT = {
   CRAFT_KINDS, MASTERY, TRIAL, WILD_LEVELS, NODES2, NODES3, FORAGE2, GEAR, CLOTHES, WARDROBE_FREE, HOME, FURNITURE, HOME_START,
   CRAFTS, MATERIALS, ECON, HELP, PROJECTS, PERKS, CONTESTS, PRIZES, SOCIAL, TOWN_NAMES, townName,
   ORES, LOOT, WEAPONS, HUNT, MOB_KINDS, MOBS, craftSkill,
+  FISH_SIZE, FISH_KIND, XMAS,
   // 小写别名，给界面写起来顺手
   items: ITEMS, crops: CROPS, fish: FISH, nodes: NODES, recipes: RECIPES, spots: SPOTS, crafts: CRAFTS, furniture: FURNITURE,
 };

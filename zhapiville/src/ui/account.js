@@ -6,7 +6,7 @@ import { h, openPanel, uiIcon, button, sfx, currentPanel } from './core.js';
 
 function useCss() {
   if (document.getElementById('tn-b-css')) return;
-  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=8d9aff03d847', import.meta.url).href }));
+  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=548122df7e40', import.meta.url).href }));
 }
 const errText = (r, fb) => (r && r.error ? (typeof r.error === 'string' ? r.error : r.error.msg) : '') || fb;
 
@@ -26,7 +26,7 @@ export default function register(ui, game) {
     if (!sp) return uiIcon('user');
     const cv = h('canvas', { class: 'tn-b-ava', width: 20, height: 18, style: { width: 'calc(20 * var(--u))', height: 'calc(18 * var(--u))' }, 'aria-hidden': 'true' });
     const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
-    g.drawImage(sp.canvas, sp.x + 2, sp.y + 1, 20, 18, 0, 0, 20, 18);
+    g.drawImage(sp.canvas, sp.x + 2, sp.y + (sp.h > 32 ? sp.h - 34 : 1), 20, 18, 0, 0, 20, 18);
     return cv;
   }
 

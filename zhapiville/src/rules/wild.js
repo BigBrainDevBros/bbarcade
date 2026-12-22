@@ -5,11 +5,12 @@
    - fish_finish 必须带上同一个 token，而且 now 要过了 biteAt（服务器时间说了算），
      太早收竿鱼就跑了；咬钩后 windowMs 内不收也跑了。鱼是在收竿这一刻才掷出来的。
    - quality（小游戏打得多好）是客户端报的，没法完全验证；只做了一条：咬钩后 minGameMs 内交上来的分数按比例打折。 */
-import { NODES, NODES2, NODES3, WILD_LEVELS, FISH, RARITY, FISHING, STAMINA, SPOTS, MASTERY, GEAR } from '../data/content.js';
+import { NODES, NODES2, NODES3, WILD_LEVELS, FISH, RARITY, FISHING, STAMINA, SPOTS, MASTERY, GEAR, FISH_SIZE } from '../data/content.js';
 import { season, dayIndex, msToNextDay } from './time.js';
 import { next, nextInt, pick, token } from './rng.js';
 import { deny, give, spend, addXp, stat, has, masters, hasGear, perkMul, bumpContest } from './core.js';
 import { craftSkill } from '../data/content.js';
+import { rollSize, fishGrade } from './fishsize.js';
 
 const NODE_RE = /^w([123]):([a-z]+):(\d{1,3})$/;
 const TABLES = { 1: NODES, 2: NODES2, 3: NODES3 };
@@ -140,16 +141,20 @@ export function fishFinish(st, a, now, ev) {
   }
   const got = pick(st, fishTable(f.spot, now, qe, st));
   const def = FISH[got.id];
-  // 大小：七成看打得好不好，三成看运气；保留一位小数
-  const t = Math.min(1, 0.7 * qe + 0.3 * next(st));
-  const size = Math.round((def.size[0] + (def.size[1] - def.size[0]) * t) * 10) / 10;
-  give(st, got.id, 1, ev);
+  // 多长、算哪一档（普通 / 大 / 巨型）：见 fishsize.js。id 是进背包的那样东西，base 是哪种鱼
+  const real = got.id !== 'boot';
+  const size = rollSize(got.id, real ? qe : 0, next(st), next(st));
+  const grade = real ? fishGrade(got.id, size) : 0;
+  const g = FISH_SIZE.grades[grade], id = got.id + g.key;
+  const old = (st.best && st.best[got.id]) || 0;
+  give(st, id, 1, ev);
   stat(st, 'fished', 1);
-  if (got.id !== 'boot') bumpContest(st, 'fish', 1, now);
+  if (grade === 2) stat(st, 'giants', 1);
+  if (real) bumpContest(st, 'fish', g.score, now);
   st.best = st.best || {};
-  if (got.id !== 'boot' && (!st.best[got.id] || size > st.best[got.id])) st.best[got.id] = size;
-  addXp(st, def.xp, ev);
-  ev.push({ type: 'fish', id: got.id, size, spot: f.spot });
+  if (real && size > old) st.best[got.id] = size;
+  addXp(st, Math.round(def.xp * g.xp), ev);
+  ev.push({ type: 'fish', id, base: got.id, grade, size, old, spot: f.spot });
 }
 
 export function fishCancel(st, a, now, ev) {

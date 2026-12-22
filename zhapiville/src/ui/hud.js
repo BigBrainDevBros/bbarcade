@@ -212,6 +212,8 @@ export function initHud(ui, game) {
     if (sc === 'plaza' || v.visiting) return 'away';
     return 'farm';
   }
+  /* 能摆在家里的：家具，和能挂墙上的巨型鱼 */
+  const isFurn = (id) => !!(game.content.FURNITURE || {})[id];
   function hotbarIds() {
     const s = game.state;
     const ids = TOOLS.slice();
@@ -219,7 +221,7 @@ export function initHud(ui, game) {
     const m = mode();
     if (m === 'home') {
       const order = Object.keys(game.content.FURNITURE || {});
-      const furn = Object.keys(s.inv || {}).filter((id) => s.inv[id] > 0 && game.content.ITEMS[id] && game.content.ITEMS[id].cat === 'furniture');
+      const furn = Object.keys(s.inv || {}).filter((id) => s.inv[id] > 0 && isFurn(id));
       furn.sort((a, b) => order.indexOf(a) - order.indexOf(b));
       return ids.concat(furn).slice(0, 9);
     }
@@ -237,7 +239,7 @@ export function initHud(ui, game) {
       const ok = !R.canPlant || R.canPlant(game.state, crop);
       return itemName(id) + (ok ? ' · 拿着去空地播种' : ' · 要精通种地才能种');
     }
-    if (id.startsWith('f_')) return itemName(id) + ' · 对着地板按 E 摆';
+    if (isFurn(id)) return itemName(id) + (game.content.FURNITURE[id].wall ? ' · 对着后墙按 E 挂' : ' · 对着地板按 E 摆');
     if (id === 'can' && mode() === 'away') return '水壶 · 帮别的玩家浇水';
     return TOOL_NAME[id] || itemName(id);
   }
@@ -245,7 +247,7 @@ export function initHud(ui, game) {
     const s = game.state;
     const ids = hotbarIds();
     // 离开自己家时手里还拿着家具 / 在别处拿着种子：换回空手
-    if (!ids.includes(game.tool) && (game.tool.startsWith('f_') || (game.tool.startsWith('seed_') && mode() !== 'farm'))) { game.setTool('hand'); return; }
+    if (!ids.includes(game.tool) && (isFurn(game.tool) || (game.tool.startsWith('seed_') && mode() !== 'farm'))) { game.setTool('hand'); return; }
     const newSig = mode() + '|' + ids.map((id) => id + ':' + (s && s.inv ? s.inv[id] || 0 : 0)).join(',') + '|' + game.tool + '|' + ((s && s.crafts) || []).join() + (trialOn(game) ? '|trial' : '');
     if (newSig === sig) return;
     sig = newSig;
@@ -253,7 +255,7 @@ export function initHud(ui, game) {
     hotbar.textContent = '';
     ids.forEach((id, i) => {
       if (i === TOOLS.length && ids.length > TOOLS.length) hotbar.appendChild(h('span', { class: 'tn-sep', 'aria-hidden': 'true' }));
-      const counted = id.startsWith('seed_') || id.startsWith('f_');
+      const counted = id.startsWith('seed_') || isFurn(id);
       const n = counted && s ? s.inv[id] || 0 : null;
       const locked = id.startsWith('seed_') && R.canPlant && !R.canPlant(s, id.slice(5));
       const b = h('button', { type: 'button', class: ['tn-slot', game.tool === id && 'on', locked && 'tn-v-lockslot'], 'aria-pressed': game.tool === id ? 'true' : 'false', 'aria-label': itemName(id) },
@@ -330,7 +332,8 @@ export function initHud(ui, game) {
     if (/锄地/.test(t)) return 'hoe';
     if (/浇水/.test(t)) return 'can';
     if (/^种 /.test(t)) return game.tool;
-    if (/摆在这儿/.test(t)) return game.tool.startsWith('f_') ? game.tool : 'hand';
+    if (/^[摆挂]在这儿/.test(t)) return isFurn(game.tool) ? game.tool : 'hand';
+    if (/圣诞/.test(t)) return 'ui:gift';
     if (/^收起/.test(t)) return 'hand';
     if (/换衣服/.test(t)) return 'ui:shirt';
     if (/钓鱼/.test(t)) return 'rod';

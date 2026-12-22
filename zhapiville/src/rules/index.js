@@ -19,6 +19,8 @@ import { setCrafts, craft, wear, canCraft } from './craft.js';
 import { homePlace, homeMove, homeTake, defaultHome, placeError } from './house.js';
 import { tram, helpCostMut, applyHelpsMut, donateDebitMut, setPerksMut, currentProject, marketFee, contestView, claimSeasonMut } from './social.js';
 import { cleanText } from './text.js';
+import { xmasOf, xmasPhase, xmasGiveMut, xmasMarkMut, goodXmas } from './xmas.js';
+import { fishKind, fishMarks, fishGrade } from './fishsize.js';
 import { hunt, faint, parseMob, allMobs, mobView, weaponOf, hitDamage, huntQuota } from './hunt.js';
 
 export { CONTENT };
@@ -29,6 +31,8 @@ export { staminaNow, staminaMax, levelOf, cellView, plantable, cropInfo, nodeVie
 export { masters, trialOn, hasGear, canPlant, canMakeRecipe, canCraft, wardrobeOf, wildQuota, wetMsFor, placeError, currentProject, marketFee, contestView, cleanText, weekOf };
 // 采矿、打怪
 export { parseMob, allMobs, mobView, weaponOf, hitDamage, huntQuota };
+// 鱼的大小、圣诞礼物
+export { fishKind, fishMarks, fishGrade, xmasOf, xmasPhase };
 
 export const STATE_VERSION = 1;
 
@@ -165,6 +169,9 @@ export function normalize(st) {
   if (!out.hunt || typeof out.hunt !== 'object' || Array.isArray(out.hunt)) out.hunt = { day: -1, n: 0 };
   // 体验日：这次更新以前的老存档没有这个字段 → null（不补体验日）
   out.trial = goodTrial(out.trial, out.crafts);
+  // 圣诞礼物：领过哪样（没领过就没有这个字段）
+  const xm = goodXmas(out.xmas);
+  if (xm) out.xmas = xm; else delete out.xmas;
   return out;
 }
 
@@ -257,5 +264,8 @@ export function donateDebit(state, item, n) { return wrap(state, (st, ev) => { d
 export function setPerks(state, perks) { return wrap(state, (st, ev) => setPerksMut(st, perks, ev)); }
 /** 领上一季比赛的奖（rank 由后端算） */
 export function claimSeason(state, rank, now) { return wrap(state, (st, ev) => claimSeasonMut(st, rank, now, ev)); }
+/** 圣诞礼物：放进背包（giftId 由后端抽）；mark = 只记“收到了” */
+export function xmasGive(state, giftId) { return wrap(state, (st, ev) => xmasGiveMut(st, giftId, ev)); }
+export function xmasMark(state, giftId) { return wrap(state, (st) => xmasMarkMut(st, giftId)); }
 /** 租摊位：付一天租金 */
 export function payRent(state, n) { return wrap(state, (st, ev) => { needQty(n, LIMITS.coins); coinsMut(st, -n, ev); ev.push({ type: 'stall_rent', coins: n }); }); }

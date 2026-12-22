@@ -107,6 +107,7 @@ function registerStation(ui, game) {
   // 能卖的东西：作物、鱼、采集、杂物在前，食物、种子在后（种子、食物默认不卖）
   const CAT_ORDER = ['crop', 'fish', 'forage', 'junk', 'food', 'material', 'gear', 'cloth', 'furniture', 'seed'];
   const BULK = ['crop', 'fish']; // “作物和鱼全选”只选这两类：木头石头矿石要留着做东西，别一键卖掉
+  const bulk = (id) => { const C = game.content; return BULK.includes(C.ITEMS[id].cat) && (C.FISH_KIND[id] || {}).grade !== 2; }; // 巨型鱼难得，要卖自己点
 
   function render(body) {
     const C = game.content, s = game.state, inv = s.inv || {};
@@ -119,9 +120,9 @@ function registerStation(ui, game) {
 
     const total = h('b', { class: 'tn-total' });
     const sellB = button({ label: '卖掉', kind: 'primary', sound: 'coin', onClick: () => sell() });
-    const anyBulk = ids.some((id) => BULK.includes(C.ITEMS[id].cat));
+    const anyBulk = ids.some(bulk);
     const allB = !anyBulk ? null : button({ label: '作物和鱼全选', kind: 'plain', small: true, onClick: () => {
-      for (const id of ids) if (BULK.includes(C.ITEMS[id].cat)) qty.set(id, inv[id]);
+      for (const id of ids) if (bulk(id)) qty.set(id, inv[id]);
       const p = ui.core.currentPanel(); if (p) p.rerender();
     } });
     const rows = h('div', { class: 'tn-sellrows' });
