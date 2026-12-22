@@ -12,7 +12,8 @@ const SITE = path.resolve(process.argv[2]);
 const require = createRequire(path.resolve(process.argv[3] || 'node_modules', 'x.js'));
 const { JSDOM, VirtualConsole } = require('jsdom');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const FAKE = fs.readFileSync(path.join(HERE, 'fake-supabase.js'));
+/* 假 supabase 库：前面接上假数据库（《小城》“城里只有真人”那些 cz_ 表，见 fake-cz-db.js） */
+const FAKE = Buffer.concat(['fake-cz-db.js', 'fake-supabase.js'].map((f) => Buffer.concat([fs.readFileSync(path.join(HERE, f)), Buffer.from('\n')])));
 
 /* ---- 本机小服务器：把网站原样发出去，只把 supabase 库换成假的，去掉外链字体 ---- */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };

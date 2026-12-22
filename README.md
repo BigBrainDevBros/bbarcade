@@ -66,15 +66,28 @@ node tests/run.mjs <拼好的文件夹> <装有 jsdom 的 node_modules>
 | `tools/add-cozyville.mjs` | 把游戏和上面这些装进已经拼好的网站：`node tools/add-cozyville.mjs --game <小城文件夹> --site <网站文件夹>`（加 `--no-hub` 就只放游戏、首页不动）。可以重复运行。 |
 | `tools/cozyville-art.py` | 重新生成 `art/` 里的图：`python3 -I tools/cozyville-art.py <小城文件夹> site-kit/cozyville/art`。 |
 | `tests/cozyville.mjs` | 检查（45 项）：`node tests/cozyville.mjs <网站文件夹> <装有 jsdom 的 node_modules>`。 |
+| `supabase/cozyville-town.sql` | “城里只有真人”用的表和规矩（`cz_players`、`cz_listings`、`cz_sales`、`cz_stalls`、`cz_gifts`、`cz_notes`、`cz_signs`、`cz_helps`、`cz_wild`，函数 `cz_buy`、`cz_towns`），已在 faceoff 项目里执行（迁移名 `cozyville_town_real_players`）。文件开头写了怎么撤销。 |
+| `tests/cozyville-town.mjs`、`tests/fake-cz-db.js` | 联网那一面的检查（230 项，用一个照着 SQL 写的假数据库，模拟几个玩家）：`node tests/cozyville-town.mjs <小城文件夹>`。不用 jsdom。 |
 
 对游戏页面的改动只有四处，都由 add-cozyville.mjs 在网站那一份上做，原页面不动；页面以后改了、找不到原文，工具会停下来报是哪一处：
 
-1. `index.html`：多加载账号和云存档的 5 个脚本、一份样式；登录页还开着时不报“加载太久”。
-2. `src/main.js`：先过登录页，再用云存档开游戏（`createGame({ mode: 'local', storage: CZ.storage })`）。
+1. `index.html`：多加载账号和云存档的 5 个脚本、一份样式；登录页还开着时不报“加载太久”；页面头里加发链接时的预览（标题、一句话、图）。
+2. `src/main.js`：先过登录页，再用云存档和账号的连接开游戏（`createGame({ mode: 'local', storage: CZ.storage, live: CZ.live })`）。
 3. `src/game.js`：把 `storage` 传给存档层（存档层本来就留了这个口子）。
 4. `src/ui/account.js`：账号页里的说明换成“进度跟着账号走”；退出登录前先把进度存上去。
 
 作者署名“作者 Luffy · 与 Claude 协作”有三处：《小城》登录页最底下、游戏里账号面板最底下（游戏没有设置面板）、首页最底下（`site-kit/hub/bb-credit.css`）。都由 add-cozyville.mjs 装上。
+
+### 城里只有真人（2026-12-22）
+
+游戏里原来的假邻居（NPC 居民、路人、摊主、交易行里自动来买的“邻居”）都拿掉了，城里只画登录了的真人玩家；没有别人在线，城里就是空的。
+
+- **住进哪座城**：第一次进城时在 `cz_players` 里占一个位置（一座城 10 户）。从邀请链接来的，住进邀请人的城（满了就去别的城）；其余的住进人最多、还没满的城；都满了开一座新城。
+- **互相看得见**：同一个地方的人走 Supabase Realtime 的公开频道 `cz:<地方>`（在场 + 位置广播）；Realtime 连不上时退回到隔几秒读一次库。
+- **真人之间的事**：交易行（`cz_listings`，买走用 `cz_buy` 一步做完，货款进 `cz_sales` 等卖家上线领）、广场摊位、小城工程的捐献、留言板、串门留言、帮浇水、野外稀有点先到先得，都是玩家之间的，没有任何自动的买家或捐献者。
+- **邀请**：游戏里的“邀请朋友”面板给出 `https://bbarcade.fun/cozyville/?from=<名字>&u=<账号 id>`。登录页（gate.js）接住这两个参数，显示“某某邀请你来小城做邻居”，记在浏览器里（7 天内有效），登录后交给游戏；两个人自动成为好友。没有任何奖励。
+- **信任边界**：和云存档一样，玩家自己的进度由自己的浏览器说了算。数据库的规矩只保证“只能改自己的、买卖不会卖重、不能冒充别人”；别人传来的名字、样子、地、家具在显示前都洗一遍。改了自己浏览器的人可以给自己刷东西，这一点没有防。
+- 没登录的预览页（claude.ai 上那一页）里没有别的玩家，城里只有自己。
 
 两台设备同时开着同一个账号时，后存的那台会发现云上的进度已经变了，停下来让玩家接着最新的玩，不会互相盖掉。没有网时进度先留在这台设备上，连上网再存。
 

@@ -1,6 +1,9 @@
 /* 测试用的假 supabase 库：接口和真库里我们用到的那一小部分一样，数据放在测试进程里的 window.__backend。
    只给 tests/run.mjs 用，不进网站。权限规则照 supabase/schema.sql 里的写：
-   cm_saves 只有本人能读写；cm_board 谁都能读，只有本人能写自己那一行；cz_saves（《小城》，见 supabase/cozyville.sql）只有本人能读写。 */
+   cm_saves 只有本人能读写；cm_board 谁都能读，只有本人能写自己那一行；cz_saves（《小城》，见 supabase/cozyville.sql）只有本人能读写。
+   《小城》“城里只有真人”那些表（cz_players、cz_listings……）、cz_buy / cz_towns 两个函数、'cz:' 开头的频道（在场 + 位置广播）
+   交给 tests/fake-cz-db.js（规矩照 supabase/cozyville-town.sql，和 tests/cozyville-town.mjs 用的是同一套）：
+   测试把那个文件接在这个文件前面一起发给页面；数据在 window.__backend.cz，断网开关还是 __backend.offline。 */
 (function (root) {
   'use strict';
   var B = root.__backend;
@@ -41,7 +44,17 @@
       signOut: function () { return later().then(function () { setSession(null, 'SIGNED_OUT'); return { error: null }; }); },
     };
     function uid() { return session ? session.user.id : null; }
+    var cz = null;
+    if (root.FakeCz) {
+      B.cz = B.cz || root.FakeCz.createState();
+      cz = root.FakeCz.client(B.cz, uid, {
+        offline: function () { return !!B.offline; },
+        users: function () { var m = {}; Object.keys(B.users).forEach(function (k) { m[B.users[k].id] = true; }); return m; },
+      });
+    }
+    function isCz(table) { return !!cz && /^cz_/.test(table) && table !== 'cz_saves'; }
     function from(table) {
+      if (isCz(table)) return cz.from(table);
       var t = B.tables[table], f = [], ord = null, lim = null, single = false, up = null, ins = null, upd = null;
       var q = {
         select: function () { return q; },
@@ -89,7 +102,9 @@
       };
       return q;
     }
+    function rpc(name, args) { return cz ? cz.rpc(name, args) : later({ data: null, error: { code: 'PGRST202', message: 'no function' } }); }
     function channel(name, o) {
+      if (cz && /^cz:/.test(name)) return cz.channel(name, o);
       var key = (o && o.config && o.config.presence && o.config.presence.key) || 'k' + Math.random();
       var room = (B.rooms[name] = B.rooms[name] || { state: {}, chans: [] });
       var ch = { _sync: null, _name: name, _key: key,
@@ -100,8 +115,8 @@
       };
       return ch;
     }
-    function removeChannel(ch) { var room = B.rooms[ch._name]; if (room) { delete room.state[ch._key]; room.chans = room.chans.filter(function (c) { return c !== ch; }); room.chans.forEach(function (c) { if (c._sync) c._sync(); }); } return later('ok'); }
-    return { auth: auth, from: from, channel: channel, removeChannel: removeChannel };
+    function removeChannel(ch) { if (cz && ch && ch._cz) return cz.removeChannel(ch); var room = B.rooms[ch._name]; if (room) { delete room.state[ch._key]; room.chans = room.chans.filter(function (c) { return c !== ch; }); room.chans.forEach(function (c) { if (c._sync) c._sync(); }); } return later('ok'); }
+    return { auth: auth, from: from, rpc: rpc, channel: channel, removeChannel: removeChannel };
   }
   root.supabase = { createClient: createClient };
 })(window);

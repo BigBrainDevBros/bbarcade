@@ -11,6 +11,8 @@
    - 必须登录才能玩：启动前先等登录页（site-kit/cozyville/gate.js），登录好、存档取回来才进城
    - 进度跟着 bbarcade 账号走：游戏的存储换成云存档（cloud-save.js，存在 Supabase 的 cz_saves 表里）
    - 账号面板里的说明和“退出登录”跟着改
+   - 城里只有真人：登录页把账号的连接交给游戏（CZ.live），别的玩家、交易行、摊位、留言板都走 Supabase 的 cz_ 表
+     （supabase/cozyville-town.sql）；邀请链接 ?from=名字&u=账号 由登录页接住；页面头里加上发链接时的预览
    首页的改动：加载 bb/hub-cozyville.js 和 .css，机器名单里摆上《小城》，空机位少一个。页面最底下加一行作者署名（bb/bb-credit.css）。 */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -51,18 +53,21 @@ const GAME_PATCHES = {
       find: '<script src="town-config.js"></script>\n',
       to: '<script src="town-config.js"></script>\n<script src="../bb/vendor/supabase.js"></script>\n<script src="../bb/bb-config.js"></script>\n<script src="../bb/bb-auth.js"></script>\n<script src="cloud-save.js"></script>\n<script src="gate.js"></script>\n' },
     { name: '登录页的样式', done: 'gate.css', find: '<link rel="stylesheet" href="src/ui/ui.css">\n', to: '<link rel="stylesheet" href="src/ui/ui.css">\n<link rel="stylesheet" href="gate.css">\n' },
+    { name: '发链接给朋友时的预览（标题、一句话、图）', done: 'property="og:title"',
+      find: '<link rel="stylesheet" href="style.css">\n',
+      to: '<meta name="description" content="像素小城，住的都是真人玩家。种地、钓鱼、串门、帮浇水，把朋友请来做邻居。">\n<meta property="og:type" content="website">\n<meta property="og:site_name" content="Big Brain Arcade">\n<meta property="og:title" content="小城：来和我做邻居">\n<meta property="og:description" content="像素小城，住的都是真人玩家。种地、钓鱼、串门、帮浇水。">\n<meta property="og:url" content="https://bbarcade.fun/cozyville/">\n<meta property="og:image" content="https://bbarcade.fun/bb/cz/gate.png">\n<meta name="twitter:card" content="summary_large_image">\n<link rel="stylesheet" href="style.css">\n' },
     { name: '登录页开着的时候不算“加载太慢”', done: '!window.__czGate', find: 'if (t && !window.__town) {', to: 'if (t && !window.__town && !window.__czGate) {' },
   ],
   'src/main.js': [
     { name: '先登录、取回存档，再进城；存储换成云存档', done: 'window.CZ.gate()',
       find: "  const game = await createGame({ mode: q.get('mode') || 'auto' });\n  window.__town = game;\n",
       to: "  /* bbarcade：必须登录才能玩。登录好、这个账号的存档取回来以后才往下走 */\n  if (!window.CZ || !window.CZ.gate) throw new Error('账号服务没加载出来');\n  await window.CZ.gate();\n  step(0.15, '正在进城');\n" +
-          "  const game = await createGame({ mode: 'local', storage: window.CZ.storage });\n  window.__town = game;\n  await window.CZ.afterBoot(game);\n" },
+          "  const game = await createGame({ mode: 'local', storage: window.CZ.storage, live: window.CZ.live });\n  window.__town = game;\n  await window.CZ.afterBoot(game);\n" },
   ],
   'src/game.js': [
     { name: '把存储交给后端', done: 'storage: opts.storage',
       find: "createBackend(dbg ? { mode: 'local', clock: () => Date.now() + (window.__townSkip || 0) } : { mode: opts.mode || 'auto' });",
-      to: "createBackend(dbg ? { mode: 'local', storage: opts.storage, clock: () => Date.now() + (window.__townSkip || 0) } : { mode: opts.mode || 'auto', storage: opts.storage });" },
+      to: "createBackend(dbg ? { mode: 'local', storage: opts.storage, live: opts.live, clock: () => Date.now() + (window.__townSkip || 0) } : { mode: opts.mode || 'auto', storage: opts.storage, live: opts.live });" },
   ],
   'src/ui/account.js': [
     { name: '账号面板：进度跟着账号走', done: "'进度跟着账号走，",

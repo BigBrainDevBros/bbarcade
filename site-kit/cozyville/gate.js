@@ -3,12 +3,81 @@
    - 已经登录（在首页或别的游戏里登过）：不出现登录页，直接取存档进城。
    - 没登录：盖一整屏登录页（用户名 + 密码，登录 / 注册），没有“先逛逛”的口子。
    - 进城以后退出登录、或者在别的页面退出了：先把进度交上去，再回到登录页。
-   - 进度在别的设备上更新了：停下这一页，让玩家刷新接着最新的玩。 */
+   - 进度在别的设备上更新了：停下这一页，让玩家刷新接着最新的玩。
+   - 朋友发来的邀请链接（?from=名字&u=账号编号）：先记在这台设备上（7 天内有效）、把地址栏收拾干净，登录页上说一句是谁请的；
+     登录好以后连同登录好的账号一起交给游戏（CZ.live），游戏据此把新来的人安排进朋友那座城。
+   城里别的人都是真人玩家：CZ.live = { client, uid, invite, base, onInviteUsed }，游戏用它连上同一座城的人。 */
 (function (root) {
   'use strict';
   var doc = root.document, BB = root.BB || {}, A = BB.auth || null, CZ = (root.CZ = root.CZ || {});
   var el = function (tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+
+  /* ---- 邀请链接 ----
+     链接里的东西谁都能改，一律当不可信的：u 必须是一个账号编号的样子；from 只留 16 个字、去掉看不见的控制字符，
+     而且只当文字放进页面（textContent），不当 HTML。这里不碰密码，也不往别处发任何东西。 */
+  var INV_KEY = 'cz.invite', INV_MS = 7 * 86400000;
+  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  var memInvite = null; /* 这台设备存不了东西（隐私模式）时，至少这一页记得 */
+  function cleanFrom(v) {
+    var t = String(v == null ? '' : v).replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2060-\u206F\uFEFF]/g, '').trim();
+    return Array.from(t).slice(0, 16).join('').trim();
+  }
+  function dropInvite() { memInvite = null; try { root.localStorage.removeItem(INV_KEY); } catch (e) { /* 不管 */ } }
+  /* 地址栏里带着邀请：合格就记下来，并把这两个参数从地址栏拿掉（别的参数留着） */
+  function takeUrlInvite() {
+    try {
+      var loc = root.location, q = new root.URLSearchParams(loc.search);
+      var u = String(q.get('u') || '').trim();
+      if (!UUID.test(u)) return;
+      var inv = { u: u.toLowerCase(), from: cleanFrom(q.get('from')), at: Date.now() };
+      memInvite = inv;
+      try { root.localStorage.setItem(INV_KEY, JSON.stringify(inv)); } catch (e) { /* 存不了就只记在这一页 */ }
+      q.delete('u'); q.delete('from');
+      var rest = q.toString();
+      root.history.replaceState(root.history.state, '', loc.pathname + (rest ? '?' + rest : '') + loc.hash);
+    } catch (e) { /* 老浏览器：没有邀请照样能登录 */ }
+  }
+  /* 还作数的邀请：{ u, from }；没有、坏了、过了 7 天都是 null */
+  function pendingInvite() {
+    var v = null;
+    try { v = JSON.parse(root.localStorage.getItem(INV_KEY)); } catch (e) { v = null; }
+    if (!v || typeof v !== 'object') v = memInvite;
+    if (!v || typeof v !== 'object' || typeof v.u !== 'string' || !UUID.test(v.u)) return null;
+    var age = Date.now() - Number(v.at);
+    if (!(age < INV_MS)) { dropInvite(); return null; }
+    return { u: v.u.toLowerCase(), from: cleanFrom(v.from) };
+  }
+  takeUrlInvite();
+
+  /* 邀请信：16×12 的像素信封，红心火漆。就地画成一张小 SVG（同色横着连着的格子并成一条） */
+  var ENV = ['################', '#wwwwwwwwwwwwww#', '##wwwwwwwwwwww##', '#w##wwwwwwww##w#', '#www#rrwwrr#www#', '#wwwwrhrrrrwwww#', '#wwwwrrrrrrwwww#', '#www#wrrrrw#www#', '#ww#wwwrrwww#ww#', '#w#wwwwwwwwww#w#', '#ssssssssssssss#', '################'];
+  var ENV_COL = { '#': '#2B2228', w: '#FFF4DF', s: '#E8D7B0', r: '#D9483B', h: '#F58A6E' };
+  function envelope() {
+    var NS = 'http://www.w3.org/2000/svg', svg = doc.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 12'); svg.setAttribute('class', 'cz-env'); svg.setAttribute('shape-rendering', 'crispEdges'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+    ENV.forEach(function (row, y) {
+      for (var x = 0; x < row.length;) {
+        var ch = row[x], n = 1;
+        while (x + n < row.length && row[x + n] === ch) n++;
+        if (ENV_COL[ch]) { var r = doc.createElementNS(NS, 'rect'); r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', n); r.setAttribute('height', 1); r.setAttribute('fill', ENV_COL[ch]); svg.appendChild(r); }
+        x += n;
+      }
+    });
+    return svg;
+  }
+  /* 登录页上的那一条：“某某 邀请你来小城做邻居”。名字是链接里带来的，只用 textContent */
+  function inviteBanner(inv) {
+    var b = el('div', 'cz-invite'); b.setAttribute('role', 'note');
+    var art = el('span', 'cz-invite-art'); art.appendChild(envelope()); b.appendChild(art);
+    var col = el('div', 'cz-invite-col'), t = el('p', 'cz-invite-t');
+    if (inv.from) { t.appendChild(el('b', 'cz-invite-n', inv.from)); t.appendChild(el('span', '', ' 邀请你来小城做邻居')); }
+    else t.textContent = '朋友邀请你来小城做邻居';
+    col.appendChild(t);
+    col.appendChild(el('p', 'cz-invite-s', '第一次来？填好后点注册'));
+    b.appendChild(col);
+    return b;
+  }
 
   /* 图标用游戏自己的那张图，位置按 assets/ui_icons.json 找，游戏重排了图也不会错位 */
   var iconMap = null, iconWait = [];
@@ -44,6 +113,8 @@
     return new Promise(function (done) {
       var card = el('form', 'cz-card'); card.setAttribute('novalidate', ''); card.setAttribute('aria-label', '登录小城');
       head(card);
+      var inv = pendingInvite();
+      if (inv) card.appendChild(inviteBanner(inv));
       var user = el('input', 'cz-input'); user.type = 'text'; user.name = 'username'; user.autocomplete = 'username'; user.placeholder = '用户名'; user.maxLength = 16; user.setAttribute('aria-label', '用户名');
       user.autocapitalize = 'off'; user.spellcheck = false;
       var pass = el('input', 'cz-input'); pass.type = 'password'; pass.name = 'password'; pass.autocomplete = 'current-password'; pass.placeholder = '密码'; pass.maxLength = 64; pass.setAttribute('aria-label', '密码');
@@ -116,6 +187,14 @@
       });
     }
     return loop().then(function () {
+      /* 城里别的人都是真人玩家：把登录好的账号交给游戏。带着邀请来的，一起交过去（自己点自己的链接不算） */
+      var uid = A.user && A.user.id ? String(A.user.id) : '';
+      var inv = pendingInvite();
+      if (inv && uid && inv.u === uid.toLowerCase()) { dropInvite(); inv = null; }
+      CZ.live = uid && A.client ? {
+        client: A.client, uid: uid, invite: inv, base: root.location.origin + root.location.pathname,
+        onInviteUsed: function () { memInvite = null; try { root.localStorage.removeItem('cz.invite'); } catch (e) { /* 不管 */ } }
+      } : null;
       started = true; root.__czGate = false; unmount();
       /* 模块没加载出来时别让人干等（页面原来那个 12 秒的提醒，登录页开着的时候不算数，这里补上） */
       setTimeout(function () { var t = doc.getElementById('boot-t'); if (t && !root.__town) { t.className = 'boot-err'; t.textContent = '加载得太慢了，可能是网络不通。刷新一下再试。'; } }, 15000);

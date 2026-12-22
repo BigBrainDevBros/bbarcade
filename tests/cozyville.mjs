@@ -136,7 +136,8 @@ if (process.argv[3]) {
   const { fileURLToPath } = await import('node:url');
   const require = createRequire(path.resolve(process.argv[3], 'x.js'));
   const { JSDOM, VirtualConsole } = require('jsdom');
-  const FAKE = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake-supabase.js'));
+  /* 假 supabase 库：前面接上假数据库（“城里只有真人”那些 cz_ 表，见 fake-cz-db.js） */
+  const FAKE = Buffer.concat(['fake-cz-db.js', 'fake-supabase.js'].map((f) => Buffer.concat([fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), f)), Buffer.from('\n')])));
   const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
   const server = http.createServer((req, res) => {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
