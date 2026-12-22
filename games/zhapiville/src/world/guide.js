@@ -218,6 +218,8 @@ export function createGuide({ gfx, art, game, w, base }) {
       const y = topY - 3 + bob - rise, cy = y - 14;
       const at = arrived(), tool = at && step.tool && game.tool !== step.tool ? step.tool : null;
       if (T.py !== undefined && near() && Math.floor(time * 2.4) % 2) soft.add(own.frames.g_cell, T.px, T.py, Z.shadow + 0.3);
+      /* 怪到了跟前：牌子会挡住自己的脸，只留一枚 E */
+      if (near() && String(T.id).startsWith('mob:')) { const h = w.hint(); if (h && h.can) put(dyn, 'g_keyE' + (Math.floor(time * 2.4) % 2 ? '_d' : ''), hx - 6, y + 1, z + 0.02); return; }
       put(dyn, 'g_pin', hx, y, z);
       if (tool) {
         putIcon(dyn, 'item:' + tool, hx, cy, z + 0.01);
