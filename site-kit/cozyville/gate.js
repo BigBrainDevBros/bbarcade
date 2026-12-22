@@ -80,9 +80,10 @@
     var b = el('div', 'cz-invite'); b.setAttribute('role', 'note');
     var art = el('span', 'cz-invite-art'); art.appendChild(envelope()); b.appendChild(art);
     var col = el('div', 'cz-invite-col'), t = el('p', 'cz-invite-t');
-    t.textContent = '朋友邀请你来扎啤小镇做邻居';
+    var tail = el('span', '', '邀请你来'), town = el('span', '', '扎啤小镇'); town.style.whiteSpace = 'nowrap'; tail.appendChild(town); tail.appendChild(document.createTextNode('做邻居'));   // 换行时别把“扎啤小镇”拆开
+    t.appendChild(document.createTextNode('朋友')); t.appendChild(tail);
     /* 链接谁都能改：数据库说这个名字没问题才写上，不然就是“朋友” */
-    if (inv.from) allowed(inv.from).then(function (v) { if (v !== true) return; t.textContent = ''; t.appendChild(el('b', 'cz-invite-n', inv.from)); t.appendChild(el('span', '', ' 邀请你来扎啤小镇做邻居')); });
+    if (inv.from) allowed(inv.from).then(function (v) { if (v !== true) return; t.replaceChild(el('b', 'cz-invite-n', inv.from), t.firstChild); t.insertBefore(document.createTextNode(' '), tail); });
     col.appendChild(t);
     col.appendChild(el('p', 'cz-invite-s', '第一次来？填好后点注册'));
     b.appendChild(col);
@@ -192,19 +193,21 @@
       var i = el('input', 'cz-input'); i.type = 'text'; i.name = 'nickname'; i.autocomplete = 'off'; i.maxLength = 12; i.value = first; i.placeholder = bad ? '新名字' : '名字'; i.spellcheck = false; i.setAttribute('aria-label', bad ? '新名字' : '名字');
       var f = el('label', 'cz-field'); f.appendChild(icon('user')); f.appendChild(i); card.appendChild(f);
       var err = el('p', 'cz-err'); err.setAttribute('role', 'alert'); card.appendChild(err);
-      card.appendChild(el('p', 'cz-sub', bad ? '钱、地和东西都还在' : '大家都看得到，以后在衣柜里能改'));
+      var sub = el('p', 'cz-sub', bad ? '钱、地和东西都还在' : '大家都看得到，以后在衣柜里能改'); card.appendChild(sub);
+      function tell(msg) { err.textContent = msg; err.hidden = !msg; sub.hidden = !!msg; }   // 说明和报错占同一行，换着出现
+      tell('');
       var b = el('button', 'cz-btn'); b.type = 'submit'; b.appendChild(icon('door')); var bT = el('span', '', '进镇'); b.appendChild(bT);
       var row = el('div', 'cz-btns one'); row.appendChild(b); card.appendChild(row);
       if (bad) card.appendChild(home());
       i.addEventListener('keydown', function (e) { e.stopPropagation(); });
-      i.addEventListener('input', function () { err.textContent = ''; });
-      function again(msg) { b.disabled = false; bT.classList.remove('cz-dots'); err.textContent = msg; try { i.focus(); i.select(); } catch (e) { /* 不管 */ } }
+      i.addEventListener('input', function () { tell(''); });
+      function again(msg) { b.disabled = false; bT.classList.remove('cz-dots'); tell(msg); try { i.focus(); i.select(); } catch (e) { /* 不管 */ } }
       card.addEventListener('submit', function (e) {
         e.preventDefault();
         if (b.disabled) return;
         var v = Array.from(cleanFrom(i.value)).slice(0, 12).join('').trim() || first;
         if (!v) { again('先起个名字'); return; }
-        b.disabled = true; bT.classList.add('cz-dots'); err.textContent = '';
+        b.disabled = true; bT.classList.add('cz-dots'); tell('');
         Promise.resolve().then(function () { return game.act({ type: 'set_name', name: v, quiet: true }); }).then(function (r) {
           if (r && r.ok === false) again((r.error && r.error.msg) || '这个名字不能用，换一个吧'); else done();
         }, function () { if (bad) again('没换成，再试一次'); else done(); });
