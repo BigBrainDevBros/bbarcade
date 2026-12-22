@@ -6,7 +6,7 @@ import { THREE, TILE, Z, zOf, QuadBatch, Layer } from '../engine/gfx.js';
 import { T, TERRAIN_NAMES } from './maps.js';
 
 /* 栅栏和牌坊的挡路范围由这里定，不看美术给的（要和地图的摆法严丝合缝） */
-const FOOT_OVERRIDE = { fence_v: [4, 16], fence_h: [16, 4], plot_sign: [6, 3], mailbox: [6, 4] };
+const FOOT_OVERRIDE = { fence_v: [4, 16], fence_h: [16, 4], plot_sign: [6, 3], sign_indoor: [6, 3], mailbox: [6, 4] };
 const hash2 = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return (h ^ (h >>> 16)) >>> 0; };
 
 export class Scene {
