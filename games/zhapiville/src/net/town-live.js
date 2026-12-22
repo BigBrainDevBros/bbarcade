@@ -6,6 +6,7 @@
      cz_signs     留言本        cz_notes    留言板
      cz_listings  交易行的单子  cz_sales    卖出去等卖家来领的货款（只能经 cz_buy 这个函数写进去）
      cz_stalls    广场摊位      cz_gifts    给小城工程捐的东西      cz_wild   今天被采走的野外节点
+     cz_ops       买、挂、撤、捐、租做成了的结果，浏览器算进背包、存好档以后销账（ops.js）
    规矩：登录了的人都能读；写只能写自己的那一行 / 以自己的名义写。
    游戏规则还是在各人的浏览器里跑（和云存档一样信任玩家自己的设备），这里只是把“别人能看到的那一面”摆出来。
    所以别人写的东西读进来一律先洗一遍（名字、外观、地、家具、留言），形状不对的丢掉，绝不直接拿来用。
@@ -251,25 +252,29 @@ export function createLive(opts) {
     return out;
   }
   const dropListings = () => { cache.listings = null; };
-  async function list({ item, qty, price, at, sellerName }) {
-    const r = await T('cz_listings').insert({ seller: uid, seller_name: cleanName(sellerName), item, qty, price }).select('id');
+  /* 下面几件事都走数据库函数，带一个操作号 op：同一个 op 只做一次，结果记在 cz_ops，云存档存好了再销账（见 ops.js） */
+  const did = async (fn, args) => { const r = await q(db.rpc(fn, args)); return r && typeof r === 'object' ? r : { ok: false, code: 'offline' }; };
+  async function list({ item, qty, price }, op) {
+    const r = await did('cz_list2', { p_op: op, p_item: item, p_qty: qty, p_price: price });
     dropListings();
-    // 库里的规矩：一个人最多同时挂 10 单（本机看到的名单可能是旧的，或者别的设备刚挂过）
-    if (r.error && String(r.error.code) === '42501' && /row-level security/i.test(String(r.error.message || ''))) return { ok: false, code: 'too_many_listings' };
-    const rows = await q(r);
-    return { ok: true, id: String(((rows || [])[0] || {}).id) };
+    return r;
   }
-  async function buy(id, qty) {
-    const res = await q(db.rpc('cz_buy', { p_id: Number(id), p_qty: qty }));
+  async function buy({ id, qty }, op) {
+    const r = await did('cz_buy2', { p_op: op, p_id: Number(id), p_qty: qty });
     dropListings();
-    if (!res || !res.ok) return { ok: false, code: (res && res.code) || 'no_listing' };
-    return { ok: true, item: res.item, price: res.price | 0, qty: res.qty | 0 };
+    return r;
   }
-  async function cancel(id) {
-    const rows = (await q(T('cz_listings').delete().eq('id', Number(id)).eq('seller', uid).select('item,qty'))) || [];
+  async function cancel({ id }, op) {
+    const r = await did('cz_cancel2', { p_op: op, p_id: Number(id) });
     dropListings();
-    return rows.length ? { ok: true, item: rows[0].item, qty: rows[0].qty | 0 } : { ok: false, code: 'no_listing' };
+    return r;
   }
+  /** 库里做成了、还没销账的 */
+  async function openOps() {
+    const rows = (await q(T('cz_ops').select('op,kind,res').eq('uid', uid).eq('acked', false).order('at').limit(200))) || [];
+    return rows.map((r) => ({ op: String(r.op), kind: String(r.kind), res: r.res && typeof r.res === 'object' ? r.res : null }));
+  }
+  async function ackOps(ops) { if (ops.length) await q(db.rpc('cz_ack', { p_ops: ops.slice(0, 300) })); }
   /* 货款分两步领：先读（带 id）、本机记上账，再删。
      以前是“删掉并拿回来”一步做：万一回话在路上丢了（断网、关页面），库里删了、本机没记，钱就没了 */
   async function takeSales() {
@@ -286,14 +291,7 @@ export function createLive(opts) {
     const rows = (await q(T('cz_stalls').select('slot,uid,name,look,until').gt('until', now).limit(ECON.stallCount + 4))) || [];
     return rows.map((r) => ({ slot: r.slot, uid: String(r.uid), name: cleanName(r.name), look: cleanLook(r.look), until: num(r.until) }));
   }
-  async function rent(slot, { name, look, until }, now) {
-    // 到期的摊位谁都可以收走（库里的规矩允许删到期的和自己的），再占
-    try { await q(T('cz_stalls').delete().lt('until', now)); } catch (e) { /* 没删掉：下面占不上自然知道 */ }
-    const r = await T('cz_stalls').insert({ slot, uid, name: cleanName(name), look: cleanLook(look), until });
-    if (!r.error) return { ok: true };
-    if (String(r.error.code) === '23505') return { ok: false, code: /uid/.test(String(r.error.message || '') + String(r.error.details || '')) ? 'has_stall' : 'stall_taken' };
-    throw new Error(r.error.message || 'db');
-  }
+  const rent = ({ slot, look, until }, op) => did('cz_rent2', { p_op: op, p_slot: slot, p_look: cleanLook(look), p_until: until });
 
   /* ---------- 小城工程 ---------- */
   async function gifts(town) {
@@ -301,10 +299,7 @@ export function createLive(opts) {
     const rows = (await q(T('cz_gifts').select('key,item,uid,name,n').eq('town', town).limit(1000))) || [];
     return rows.map((r) => ({ key: String(r.key), item: String(r.item), uid: String(r.uid), name: cleanName(r.name), n: Math.max(0, r.n | 0) }));
   }
-  async function give(town, key, item, total, name) {
-    await q(T('cz_gifts').upsert({ town, key, item, uid, name: cleanName(name), n: total }, { onConflict: 'town,key,item,uid' }));
-    return { ok: true };
-  }
+  const give = ({ key, item, n, need }, op) => did('cz_give2', { p_op: op, p_key: key, p_item: item, p_add: n, p_need: need });
 
   /* ---------- 野外：今天被采走的节点 ---------- */
   async function wildTaken(town, day, level) {
@@ -479,7 +474,7 @@ export function createLive(opts) {
     kind: 'live', uid,
     hello, publish, members, towns, find, people, invited, home, signs, sign,
     async helpsFor() { return []; }, helpWater, takeHelps, ackHelps,
-    listings, list, buy, cancel, takeSales, ackSales, stalls, rent, gifts, give, wildTaken, wildTake,
+    listings, list, buy, cancel, takeSales, ackSales, openOps, ackOps, stalls, rent, gifts, give, wildTaken, wildTake,
     notes, postNote, removeNote, inviteLink, presence,
     xmas: liveXmas(q, db),
     chat: liveChat(q, db, { cleanName, cleanLook }),
