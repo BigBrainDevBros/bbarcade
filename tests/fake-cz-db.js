@@ -54,6 +54,8 @@
     if (c.noNames || (old && old.name === r.name)) return;
     if (!nameOk(r.name)) { r.name = '新邻居'; r.must_rename = true; } else if (r.name !== '新邻居') r.must_rename = false;
   };
+  /* 留言、告示的屏蔽词（zhapiville-words2.sql）：同一个替身。挡下来只报 bad_words */
+  const textCheck = (r, c) => { if (!c.noNames && !nameOk(r.text)) throw pg('P0001', 'bad_words'); };
   const SCHEMA = {
     cz_players: {
       cols: { uid: 'uuid', name: 'text', look: 'jsonb', town: 'text', slot: 'int2', plot: 'jsonb', home: 'jsonb', week: 'int4', score: 'int4', last_week: 'int4', last_score: 'int4', invited_by: 'uuid', scene: 'text', x: 'int4', y: 'int4', dir: 'text', seen_at: 'tstz', created_at: 'tstz', must_rename: 'bool' },
@@ -93,7 +95,7 @@
       checks: [['cz_signs_len', (r) => between(len(r.name), 1, 16) && between(len(r.text), 1, 40)]],
       fks: [['to_uid', 'cz_players'], ['from_uid', 'cz_players']],
       grants: { select: true, delete: true, insert: ['to_uid', 'from_uid', 'name', 'text', 'day'] },
-      before: { insert: (r, c) => { r.at = c.now; realName('from_uid', 'name')(r, c); } },
+      before: { insert: (r, c) => { r.at = c.now; realName('from_uid', 'name')(r, c); textCheck(r, c); } },
       policy: { select: () => true, insert: (r, c) => r.from_uid === c.me && r.to_uid !== r.from_uid && between(r.day, c.day - 1, c.day + 1), del: (r, c) => r.to_uid === c.me || r.from_uid === c.me },
     },
     cz_notes: {
@@ -103,7 +105,7 @@
       checks: [['cz_notes_len', (r) => between(len(r.name), 1, 16) && between(len(r.text), 1, 60)], ['cz_notes_look', LOOK_OK], ['cz_notes_town', (r) => TOWN.test(r.town)]],
       fks: [['uid', 'cz_players']],
       grants: { select: true, delete: true, insert: ['uid', 'town', 'name', 'look', 'text'] },
-      before: { insert: (r, c) => { r.at = c.now; realName('uid', 'name')(r, c); } },
+      before: { insert: (r, c) => { r.at = c.now; realName('uid', 'name')(r, c); textCheck(r, c); } },
       policy: { select: () => true, insert: (r, c) => r.uid === c.me && r.town === c.myTown() && !c.rows('cz_notes').some((n) => n.uid === c.me && n.at > c.now - 30000), del: (r, c) => r.uid === c.me },
     },
     cz_listings: {

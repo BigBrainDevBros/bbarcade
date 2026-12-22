@@ -76,6 +76,7 @@ export const MSG = {
   not_friend: '不是好友',
   empty: '写点什么吧',
   too_fast: '一分钟只能发一条',
+  bad_words: '这句话不能写，换个说法',
   no_note: '这条留言没了',
   not_mine: '只能删自己的',
   signed_today: '今天已经给这家留过言了',
