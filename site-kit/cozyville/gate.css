@@ -39,7 +39,7 @@
 .cz-invite-art { flex: none; line-height: 0; animation: cz-hop 1400ms steps(2) infinite; }
 .cz-env { display: block; width: calc(16 * var(--u)); height: calc(12 * var(--u)); }
 .cz-invite-col { display: grid; gap: calc(1 * var(--u)); min-width: 0; }
-.cz-invite-t { margin: 0; font-size: 14px; font-weight: 800; line-height: 1.4; color: var(--text, #4A3020); overflow-wrap: anywhere; }
+.cz-invite-t { margin: 0; text-wrap: balance; font-size: 14px; font-weight: 800; line-height: 1.4; color: var(--text, #4A3020); overflow-wrap: anywhere; }
 .cz-invite-n { font-weight: 900; color: var(--orange2, #C46F2A); }
 .cz-invite-s { margin: 0; font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--muted, #93714F); }
 @keyframes cz-hop { 50% { transform: translateY(calc(-1 * var(--u))); } }
