@@ -162,6 +162,9 @@ export default function register(ui, game) {
   }
   offB.addEventListener('click', () => toggle(true));
   mini.addEventListener('click', () => toggle(false));
+  /* 用鼠标点过的按钮不留焦点：接着按回车是要挥剑、互动，不是再点它一次 */
+  const letGo = (b) => b.addEventListener('click', (e) => { if (e.detail) b.blur(); });
+  [main, nextB, offB, mini].forEach(letGo);
   bindKey('KeyG', () => { if (isOpen()) return false; toggle(!save.off); return true; });
 
   // ================================================================ 快捷栏右边的剑
@@ -192,6 +195,7 @@ export default function register(ui, game) {
     for (const c of kids) sSay.append(c);
     sayT = setTimeout(() => { sSay.hidden = true; }, 7000);
   }
+  letGo(sB);
   tooltip(sB, () => { const id = R.weaponOf(game.state); return !id ? '' : itemName(id) + (out() ? '：对着小怪按 E' : '：出了镇门自动拿着，按 E 挥'); });
   sB.addEventListener('click', () => {
     sfx('click'); say(null);
