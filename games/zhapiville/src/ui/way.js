@@ -27,7 +27,7 @@ export default function register(ui, game) {
   const guide = () => (game.world && game.world.guide) || null;
   const today = () => R.time.dayIndex(game.now());
 
-  let cur = null, list = [], scene = null, pin = null, going = false, hold = 0, holdT = 0, sig = '';
+  let warned = false, cur = null, list = [], scene = null, pin = null, going = false, hold = 0, holdT = 0, sig = '';
 
   // ================================================================ 该做什么
   /* 交易行里最便宜的多少钱：goals 用到哪样才去问哪样 */
@@ -67,7 +67,7 @@ export default function register(ui, game) {
       cur = pin; const i = g.info();
       if (pin.until === 'there' && i.arrived) { pin = null; cur = null; } else { g.set(pin.step); draw(); return; }
     }
-    list = goals(st, now, e);
+    try { list = goals(st, now, e); } catch (err) { if (!warned) { warned = true; console.warn('[way] 算不出下一步：' + (err && err.message)); } list = []; }   /* 指路坏了也不能碍着玩 */
     if (cur && cur.id !== 'back' && !list.some((x) => x.id === cur.id) && reached(cur.id, st, now, e)) { cheer(cur); return; }
     cur = pick(list, cur && cur.id, { scene: at, moved, skip: save.skip, day: today() });
     g.set(cur && !cur.step.panel ? cur.step : null);
