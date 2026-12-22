@@ -388,7 +388,7 @@ export function createLocalV2(ctx) {
       if (P.kind === 'live') {
         let res;
         try { res = await P.postNote({ town: st.town, name: st.name, look: st.look, text: t, at: now }); } catch (x) { return off(); }
-        if (!res || !res.ok) return res && res.code === 'too_fast' ? e('too_fast') : off();
+        if (!res || !res.ok) return res && (res.code === 'too_fast' || res.code === 'bad_words') ? e(res.code) : off();
       } else {
         soc.seq += 1;
         soc.notes.push({ id: 'me:' + soc.seq, text: t, at: now });

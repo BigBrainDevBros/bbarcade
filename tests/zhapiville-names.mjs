@@ -151,6 +151,22 @@ section('名字早就不合规的老玩家');
   O.b.destroy();
 }
 
+section('留言和告示');
+{
+  const say = async (p) => { let r = null; p.then((v) => { r = v; }); await run(2000); return r; }, rows = (t) => S.tables[t].length, WHY = '这句话不能写，换个说法';
+  const n0 = rows('cz_notes'), s0 = rows('cz_signs');
+  let r = await say(A.b.notes.post('你是 BadWord 吧'));
+  ok(code(r) === 'bad_words' && r.error.msg === WHY && rows('cz_notes') === n0, '告示里有屏蔽词：贴不上，说得明白，不说是哪个词');
+  r = await say(A.b.notes.post('周末一起钓鱼')); ok(code(r) === 'ok' && rows('cz_notes') === n0 + 1, '换个说法马上就能贴，不用等一分钟');
+  r = await say(A.b.home.sign(B.uid, 'b a d w o r d')); ok(code(r) === 'bad_words' && r.error.msg === WHY && rows('cz_signs') === s0, '留言本也一样：写不上');
+  r = await say(A.b.home.sign(B.uid, '你家真好看')); ok(code(r) === 'ok' && rows('cz_signs') === s0 + 1, '今天那一次没被用掉，换个说法照样能写');
+  /* 有人绕过页面直接往库里写 */
+  const raw = await say(A.client.from('cz_signs').insert({ to_uid: B.uid, from_uid: A.uid, name: 'x', text: 'badword', day: Math.floor(clock.now / 86400000) }));
+  ok(raw.error && raw.error.message === 'bad_words' && rows('cz_signs') === s0 + 1, '绕过页面直接写库：库里也挡着');
+  await run(61000); S.offline = true; ok(code(await say(A.b.notes.post('断网时贴'))) !== 'bad_words', '断网还是说没连上，不会说成话不能写'); S.offline = false;
+  await run(61000); S.noNames = true; ok(code(await say(A.b.notes.post('badword'))) === 'ok', '库里还没装：照常贴，不出错'); S.noNames = false; S.tables.cz_notes.pop();
+}
+
 section('问不到的时候');
 {
   S.noNames = true;

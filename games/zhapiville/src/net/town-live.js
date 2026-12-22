@@ -207,6 +207,9 @@ export function createLive(opts) {
     return rows;
   }
 
+  /** 库里的屏蔽词把这句话挡下了（只说挡下了，不说是哪个词） */
+  const badWords = (err) => String(err.code) === 'P0001' && /bad_words/.test(String(err.message || ''));
+
   /* ---------- 家、留言本 ---------- */
   async function home(id) {
     if (!UUID.test(String(id))) return null;
@@ -223,6 +226,7 @@ export function createLive(opts) {
     const r = await T('cz_signs').insert({ to_uid: id, from_uid: uid, name: cleanName(name), text, day });   // 时间由数据库盖
     if (!r.error) return { ok: true };
     const code = String(r.error.code || '');
+    if (badWords(r.error)) return { ok: false, code: 'bad_words' };
     if (code === '23505') return { ok: false, code: 'signed_today' };
     if (code === '23503' || code === '23514' || code === '42501') return { ok: false, code: 'no_home' };
     throw new Error(r.error.message || 'db');
@@ -328,6 +332,7 @@ export function createLive(opts) {
     const r = await T('cz_notes').insert({ uid, town, name: cleanName(name), look: cleanLook(look), text });
     // 库里的规矩：半分钟一张（别的设备刚贴过，本机不知道）。门牌还没认下来、城对不上时也是这个错，那种还是当“没连上”
     if (r.error && me && town === me.town && String(r.error.code) === '42501' && /row-level security/i.test(String(r.error.message || ''))) return { ok: false, code: 'too_fast' };
+    if (r.error && badWords(r.error)) return { ok: false, code: 'bad_words' };
     await q(r);
     return { ok: true };
   }
