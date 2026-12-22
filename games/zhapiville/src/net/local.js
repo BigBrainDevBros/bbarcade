@@ -77,8 +77,8 @@ export function createLocal(opts = {}) {
   };
 
   // ---- 完整版的那些（野外被抢、摊位、工程、比赛、家、帮浇水、好友、留言）
-  const v2 = createLocalV2({ store, clock, P, getState: () => state, setState, commit, ops: () => ops, emit: (evt, d) => bus.emit(evt, d) });
   const xmas = createXmas({ P, clock, getState: () => state, setState, commit });
+  const v2 = createLocalV2({ store, clock, P, getState: () => state, setState, commit, ops: () => ops, emit: (evt, d) => bus.emit(evt, d) });
 
   /* 挂单、买、撤单、捐、租摊：每件带一个操作号，库里做成了没做成都对得上账，一件只算一次（见 ops.js）。
      这里是“把库里的结果算进背包”。正常时先查过够不够才去做；补算的时候东西可能已经用掉了，就有多少扣多少 */
