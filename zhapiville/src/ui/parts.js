@@ -6,5 +6,6 @@
    第三批：invite（邀请朋友 invite；城里只有真人玩家，靠它把朋友请来）。
    xmas：圣诞树下拆礼物。
    chat：左下角的聊天框（按 Y），不是面板，开着也能走路。
+   way：指路。左上角的小卡、快捷栏右边的剑，不是面板；世界里的光点和牌子在 world/guide.js。
    不是面板的共用文件（info.js、fishcard.js、sheet2d.js）不登记，谁用谁 import。 */
-export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite', 'xmas', 'chat'];
+export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite', 'xmas', 'chat', 'way'];

@@ -83,6 +83,7 @@ export default function register(ui, game) {
       item('做事', key('E'), key('空格', true)),
       item('换工具', key('1'), h('i', { class: 'tn-v-kto', 'aria-hidden': 'true' }), key('9')),
       item('背包', key('B')),
+      ui.way ? item('指路', key('G')) : null,
       ui.chat && ui.chat.ready() ? item('聊天', key('Y')) : null,
       item('关上', key('Esc', true)));
   }
