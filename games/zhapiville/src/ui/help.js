@@ -82,6 +82,7 @@ export default function register(ui, game) {
       item('做事', key('E'), key('空格', true)),
       item('换工具', key('1'), h('i', { class: 'tn-v-kto', 'aria-hidden': 'true' }), key('9')),
       item('背包', key('B')),
+      item('聊天', key('Y')),
       item('关上', key('Esc', true)));
   }
   function fingers() {

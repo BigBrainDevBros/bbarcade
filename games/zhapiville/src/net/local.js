@@ -8,6 +8,7 @@ import { createLocalV2 } from './local-v2.js';
 import { createSolo, MARKET_KEY } from './town-solo.js';
 import { createLive } from './town-live.js';
 import { createXmas } from './xmas.js';
+import { createChat } from './chat.js';
 
 export const SAVE_KEY = 'town.save.v1';
 export const SALES_KEY = 'town.sales.v1';
@@ -77,6 +78,7 @@ export function createLocal(opts = {}) {
   // ---- 完整版的那些（野外被抢、摊位、工程、比赛、家、帮浇水、好友、留言）
   const v2 = createLocalV2({ store, clock, P, getState: () => state, setState, commit, emit: (evt, d) => bus.emit(evt, d) });
   const xmas = createXmas({ P, clock, getState: () => state, setState, commit });
+  const chat = createChat({ P, getState: () => state });
 
   // ---- 动作排队：一个跑完再跑下一个（本地虽然是同步的，也照联网的样子排，行为一致）
   let chain = Promise.resolve();
@@ -285,6 +287,7 @@ export function createLocal(opts = {}) {
     notes: v2.notes,
     invite: v2.invite,
     xmas,
+    chat,
     /** 城里别的人是不是真人玩家（联网了）：'live' | 'solo' */
     people: P.kind,
     persistent: store.persistent,
@@ -299,7 +302,7 @@ export function createLocal(opts = {}) {
       const uid = P.uid || 'u_' + Math.floor(clock()).toString(36) + Math.floor(Math.random() * 1e9).toString(36);
       setState(rules.newState({ uid, name: '新来的', town: state.town, slot: state.slot, now: clock() }), []);
     },
-    destroy() { if (timer) clearInterval(timer); timer = null; try { P.destroy(); } catch (e) { /* 不管 */ } },
+    destroy() { if (timer) clearInterval(timer); timer = null; chat.stop(); try { P.destroy(); } catch (e) { /* 不管 */ } },
   };
 
   /* 进城：联网时去认领自己的门牌（哪座城、第几户）。认下来的和存档里的不一样，就按认下来的改。
@@ -309,6 +312,7 @@ export function createLocal(opts = {}) {
     let info = null;
     try { info = await P.hello(state); } catch (e) { return false; }
     joined = true;
+    chat.enter();
     if (info && typeof info.town === 'string' && Number.isInteger(info.slot) && (info.town !== state.town || info.slot !== state.slot)) {
       const next = rules.normalize({ ...state, town: info.town, slot: info.slot });
       if (next) { setState(next, []); if (late || started) bus.emit('mode', 'moved'); }
