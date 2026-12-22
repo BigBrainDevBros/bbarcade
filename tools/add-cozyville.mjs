@@ -67,12 +67,7 @@ const GAME_PATCHES = {
     { name: '先登录、取回存档，再进城；存储换成云存档', done: 'window.CZ.gate()',
       find: "  const game = await createGame({ mode: q.get('mode') || 'auto' });\n  window.__town = game;\n",
       to: "  /* bbarcade：必须登录才能玩。登录好、这个账号的存档取回来以后才往下走 */\n  if (!window.CZ || !window.CZ.gate) throw new Error('账号服务没加载出来');\n  await window.CZ.gate();\n  step(0.15, '正在进镇');\n" +
-          "  const game = await createGame({ mode: 'local', storage: window.CZ.storage, live: window.CZ.live });\n  window.__town = game;\n  await window.CZ.afterBoot(game);\n" },
-  ],
-  'src/game.js': [
-    { name: '把存储交给后端', done: 'storage: opts.storage',
-      find: "createBackend(dbg ? { mode: 'local', clock: () => Date.now() + (window.__townSkip || 0) } : { mode: opts.mode || 'auto' });",
-      to: "createBackend(dbg ? { mode: 'local', storage: opts.storage, live: opts.live, clock: () => Date.now() + (window.__townSkip || 0) } : { mode: opts.mode || 'auto', storage: opts.storage, live: opts.live });" },
+          "  const game = await createGame({ mode: 'local', storage: window.CZ.storage, live: window.CZ.live, commit: () => window.CZ.flush() });\n  window.__town = game;\n  await window.CZ.afterBoot(game);\n" },
   ],
   'src/ui/account.js': [
     { name: '账号面板：进度跟着账号走', done: "'进度跟着账号走，",
