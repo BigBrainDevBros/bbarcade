@@ -1,5 +1,5 @@
-/* 首页游戏厅里《小城》的那台机器。加载顺序：hubart.js → 这个文件 → hub.js。
-   hub.js 的机器名单里多一句“BB.moreGames 里的也摆上”（见 tools/add-cozyville.mjs），这里把《小城》放进去：
+/* 首页游戏厅里《扎啤小镇》的那台机器。加载顺序：hubart.js → 这个文件 → hub.js。
+   hub.js 的机器名单里多一句“BB.moreGames 里的也摆上”（见 tools/add-cozyville.mjs），这里把《扎啤小镇》放进去：
    - 机柜：草绿色柜身，奶油色描边，木头台面，柜身上是像素小花和一排木栅栏
    - 屏幕：用游戏自己的像素图拼的一角（自家门口和一小块地），戴草帽的小人从左走到右
    - 介绍：一行字，三样东西（芜菁、鲤鱼、南瓜派），三件事（种地、钓鱼、做饭） */
@@ -41,10 +41,10 @@
 
   const item = (file) => `<img class="cz-item" src="${ART}item-${file}.png" alt="" width="16" height="16" loading="lazy" decoding="async">`;
   BB.moreGames = (BB.moreGames || []).concat([{
-    id: 'cozyville', name: '小城', brush: false, theme: 'cozyville',
-    path: 'cozyville/', href: 'https://bbarcade.fun/cozyville/',
+    id: 'cozyville', name: '扎啤小镇', brush: false, theme: 'cozyville',
+    path: 'zhapiville/', href: 'https://bbarcade.fun/zhapiville/',
     picture: () => `<div class="cz-scene"></div><div class="cz-walk"></div>`,
-    sub: '像素小城里种地过日子',
+    sub: '像素小镇里种地过日子',
     arts: [['', 'cz', item('turnip')], ['', 'cz', item('carp')], ['', 'cz', item('pumpkin_pie')]],
     modes: [['farm', '种地'], ['fishing', '钓鱼'], ['cook', '做饭']],
   }]);

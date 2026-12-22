@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-/* 《小城》云存档的测试：不连真的 Supabase，用一张放在内存里的假表，规矩照 supabase/cozyville.sql 写
+/* 《扎啤小镇》云存档的测试：不连真的 Supabase，用一张放在内存里的假表，规矩照 supabase/cozyville.sql 写
    （只有本人能读写自己那一行；写的时候带着“接着哪一版”）。真表的权限另外在数据库里测过。
-   用法：node tests/cozyville.mjs <放了《小城》的网站文件夹>
+   用法：node tests/cozyville.mjs <放了《扎啤小镇》的网站文件夹>
    查的事：新号存得上去；换一页读得回来；两台设备先后玩，旧的那页不会把新进度盖掉；
    断网时进度留在这台设备上，连上以后补交；换账号不串档；真的游戏规则跑在这套存储上也对。 */
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ import vm from 'node:vm';
 import { pathToFileURL } from 'node:url';
 
 const SITE = path.resolve(process.argv[2] || '');
-const SRC = fs.readFileSync(path.join(SITE, 'cozyville', 'cloud-save.js'), 'utf8');
+const SRC = fs.readFileSync(path.join(SITE, 'zhapiville', 'cloud-save.js'), 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let pass = 0, fail = 0;
 const ok = (cond, what) => { if (cond) { pass++; console.log('  ✓ ' + what); } else { fail++; console.log('  ✗ ' + what); } };
@@ -112,7 +112,7 @@ let q3 = page(device(), null); r = await q3.CZ.open();
 ok(!r.ok, '没登录打不开存档');
 
 console.log('真的游戏规则跑在这套存储上');
-const net = await import(pathToFileURL(path.join(SITE, 'cozyville', 'src', 'net', 'index.js')).href);
+const net = await import(pathToFileURL(path.join(SITE, 'zhapiville', 'src', 'net', 'index.js')).href);
 const A3 = 'aaaaaaaa-0000-4000-8000-000000000003';
 let g1 = page(device(), A3, '阿土'); await g1.CZ.open();
 let b1 = await net.createBackend({ mode: 'local', storage: g1.CZ.storage, auth: g1.auth, tickMs: 0 });
@@ -158,12 +158,12 @@ if (process.argv[3]) {
   const open = async (url, store) => {
     const vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/Not implemented|Could not parse CSS/.test(String(e.message))) errors.push(String(e.message)); });
     const dom = await JSDOM.fromURL(BASE + url, { runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, virtualConsole: vc,
-      beforeParse(w) { w.__backend = fake; if (store) for (const [k, v] of Object.entries(store)) w.localStorage.setItem(k, v); w.fetch = (u) => Promise.resolve({ json: () => Promise.resolve(JSON.parse(fs.readFileSync(path.join(SITE, 'cozyville', String(u)), 'utf8'))) }); } });
+      beforeParse(w) { w.__backend = fake; if (store) for (const [k, v] of Object.entries(store)) w.localStorage.setItem(k, v); w.fetch = (u) => Promise.resolve({ json: () => Promise.resolve(JSON.parse(fs.readFileSync(path.join(SITE, 'zhapiville', String(u)), 'utf8'))) }); } });
     await new Promise(r => { if (dom.window.document.readyState === 'complete') r(); else dom.window.addEventListener('load', r); });
     return dom.window;
   };
   console.log('登录页（假浏览器；游戏本身的画面要真浏览器才跑得起来，这里只看进城口）');
-  let w = await open('/cozyville/');
+  let w = await open('/zhapiville/');
   ok(w.CZ && typeof w.CZ.gate === 'function' && w.BB.auth && w.BB.auth.client, '账号、云存档、登录页都加载了');
   let entered = false; w.CZ.gate().then(() => { entered = true; });
   await until(() => w.document.querySelector('.cz-gate form.cz-card'), '登录页出现');
@@ -174,7 +174,7 @@ if (process.argv[3]) {
   const [user, pw] = form.querySelectorAll('input'); const [up, inn] = form.querySelectorAll('button');
   inn.click(); await sleep(20);
   ok(/用户名/.test(form.querySelector('.cz-err').textContent) && !entered, '什么都不填点登录：提示先填用户名');
-  user.value = '小城测试'; pw.value = 'abc'; up.click(); await sleep(60);
+  user.value = '小镇测试'; pw.value = 'abc'; up.click(); await sleep(60);
   ok(/6 位/.test(form.querySelector('.cz-err').textContent) && !entered, '密码太短注册不了，话说得明白');
   pw.value = 'secret-123'; up.click();
   ok(await until(() => entered, '注册后进城'), '注册成功：存档打开，放行');
@@ -182,28 +182,55 @@ if (process.argv[3]) {
   await sleep(320); ok(w.document.querySelector('.cz-gate').hidden, '登录页收起来了');
   const session = w.localStorage.getItem('bb.auth');
   w.close();
-  w = await open('/cozyville/', { 'bb.auth': session });
+  w = await open('/zhapiville/', { 'bb.auth': session });
   entered = false; w.CZ.gate().then(() => { entered = true; });
   ok(await until(() => entered, '已登录直接进城') && !w.document.querySelector('.cz-gate form'), '已经登录过：不出现登录页，直接进城');
   w.close();
-  w = await open('/cozyville/');
+  w = await open('/zhapiville/');
   entered = false; w.CZ.gate().then(() => { entered = true; });
   await until(() => w.document.querySelector('.cz-gate form.cz-card'), '登录页出现');
-  { const f = w.document.querySelector('.cz-gate form.cz-card'); const [u2, p2] = f.querySelectorAll('input'); u2.value = '小城测试'; p2.value = 'wrong-pass'; f.querySelectorAll('button')[1].click();
+  { const f = w.document.querySelector('.cz-gate form.cz-card'); const [u2, p2] = f.querySelectorAll('input'); u2.value = '小镇测试'; p2.value = 'wrong-pass'; f.querySelectorAll('button')[1].click();
     await until(() => f.querySelector('.cz-err').textContent, '报错'); ok(/不对/.test(f.querySelector('.cz-err').textContent) && !entered, '密码不对：进不去');
     p2.value = 'secret-123'; f.querySelectorAll('button')[1].click(); ok(await until(() => entered, '登录后进城'), '密码对了：进城'); }
   w.close();
   console.log('首页的游戏机');
   w = await open('/');
-  await until(() => w.document.querySelector('.machine.th-cozyville'), '小城的机器');
+  await until(() => w.document.querySelector('.machine.th-cozyville'), '扎啤小镇的机器');
   const m = w.document.querySelector('.machine.th-cozyville');
-  ok(!!m && m.querySelector('.cab-start').getAttribute('href') === 'https://bbarcade.fun/cozyville/' || (m && m.querySelector('.cab-start').getAttribute('href') === 'cozyville/'), '首页多了一台《小城》的机器，按钮通向 /cozyville/');
+  ok(!!m && m.querySelector('.cab-start').getAttribute('href') === 'https://bbarcade.fun/zhapiville/' || (m && m.querySelector('.cab-start').getAttribute('href') === 'zhapiville/'), '首页有一台《扎啤小镇》的机器，按钮通向 /zhapiville/');
   ok(/作者\s*Luffy\s*·\s*与 Claude 协作/.test((w.document.querySelector('footer.bb-credit') || {}).textContent || ''), '首页最底下有作者署名');
   ok(w.document.querySelectorAll('.machine.lit').length === 2 && w.document.querySelectorAll('.machine.empty').length === 1, '两台亮着的机器，一个空机位');
   ok(m.querySelector('.cz-scene') && m.querySelectorAll('.s-art img.cz-item').length === 3 && m.querySelectorAll('.s-modes svg').length === 3, '屏幕里有画，介绍里三样东西、三件事');
   ok(m.querySelector('.cab-art').innerHTML.includes('#3e8948'), '机柜是它自己的草绿色');
   w.close(); server.close();
   ok(errors.length === 0, '页面脚本没有报错' + (errors.length ? '：' + errors.join(' | ') : ''));
+}
+
+/* ---------- 改名：玩家看得到的地方都是新名字，旧地址把人带过来 ---------- */
+console.log('改名和新地址');
+{
+  /* 去掉注释再找，剩下的就是玩家会看到的字 */
+  const bare = (f, t) => (/\.html$/.test(f) ? t.replace(/<!--[\s\S]*?-->/g, '') : t).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/ .*$/gm, '$1');
+  const files = []; (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.(js|html)$/.test(e.name)) files.push(p); } })(path.join(SITE, 'zhapiville'));
+  files.push(path.join(SITE, 'index.html'), path.join(SITE, 'bb', 'hub-cozyville.js'), path.join(SITE, 'cozyville', 'index.html'));
+  const left = files.filter(f => /小城|COZYVILLE|Cozyville|bbarcade\.fun\/cozyville/.test(bare(f, fs.readFileSync(f, 'utf8')))).map(f => path.relative(SITE, f));
+  ok(left.length === 0, '玩家看得到的地方没有旧名字了' + (left.length ? '：' + left.join('、') : ''));
+  const page = fs.readFileSync(path.join(SITE, 'zhapiville', 'index.html'), 'utf8');
+  ok(/<title>扎啤小镇/.test(page) && /og:title" content="扎啤小镇/.test(page), '网页标题和分享预览是新名字');
+  const pics = [...page.matchAll(/https:\/\/bbarcade\.fun\/([^"]+\.png)/g)].map(m => m[1]);
+  ok(pics.length > 0 && pics.every(p => fs.existsSync(path.join(SITE, p))), '分享预览的图在');
+  for (const css of ['zhapiville/gate.css', 'bb/hub-cozyville.css']) {
+    const miss = [...fs.readFileSync(path.join(SITE, css), 'utf8').matchAll(/url\(([^)]+)\)/g)].map(m => path.join(SITE, path.dirname(css), m[1])).filter(f => !fs.existsSync(f));
+    ok(miss.length === 0, css + ' 里用到的图都在' + (miss.length ? '：缺 ' + miss.join('、') : ''));
+  }
+  const old = fs.readFileSync(path.join(SITE, 'cozyville', 'index.html'), 'utf8');
+  const js = old.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const go = (search, hash) => { let to = ''; new Function('location', js)({ search, hash, replace(u) { to = String(u); } }); return new URL(to, 'https://bbarcade.fun/cozyville/').href; };
+  const q = '?from=' + encodeURIComponent('阿明') + '&u=11111111-2222-4333-8444-555555555555';
+  ok(go(q, '') === 'https://bbarcade.fun/zhapiville/' + q, '旧的邀请链接转过去，谁请的一个字不丢');
+  ok(go('', '') === 'https://bbarcade.fun/zhapiville/' && go('?a=1', '#b') === 'https://bbarcade.fun/zhapiville/?a=1#b', '旧地址转到新地址');
+  const cs = fs.readFileSync(path.join(SITE, 'zhapiville', 'cloud-save.js'), 'utf8'), lj = fs.readFileSync(path.join(SITE, 'zhapiville', 'src', 'net', 'local.js'), 'utf8');
+  ok(/'cz_saves'/.test(cs) && /town\.save\.v1/.test(cs + lj), '存档的表名和键名没有跟着改：老进度找得到');
 }
 
 console.log(`\n${pass} 项通过，${fail} 项没过`);

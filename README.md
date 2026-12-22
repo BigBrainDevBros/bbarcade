@@ -52,9 +52,13 @@ node tests/run.mjs <拼好的文件夹> <装有 jsdom 的 node_modules>
 - 玩家只看得到用户名。用户名在后台换成一个内部地址：`p-` + 小写用户名（其他字符写成 `_` + 4 位编码）+ `@bigbraindevbros.github.io`，这个域名被拒时换 `@users.noreply.github.com`。
 - 登录状态存在浏览器里，键名 `bb.auth`。FaceOff 用的是另一个键（`faceoff.auth.v1`），所以 FaceOff 里要再登录一次，账号是同一个。
 
-## 《小城》（/cozyville/，2026-12-22 加的）
+## 《扎啤小镇》（Zhapiville，/zhapiville/，原名《小城》Cozyville，2026-12-22 改名）
 
-《小城》是像素小镇游戏（镇名 Cozyville），页面原样放在 `/cozyville/`，**必须登录 bbarcade 账号才能玩**，进度存在账号里，换设备登录也在。
+改名只改玩家看得到的地方。文件夹 `site-kit/cozyville/`、文件名、样式名、数据库的 `cz_` 表、浏览器里存东西的键名都还是旧名：动了它们，老玩家的进度就找不到了。
+旧地址 `/cozyville/` 是一页转过去的（`site-kit/cozyville/moved.html`），会带上网址后面的邀请参数；那个文件夹里其他旧文件先留着，改名前打开、还没刷新的页面还在用。
+游戏源码在 `games/zhapiville/`。标志由 `python3 -I tools/zhapiville-logo.py games/zhapiville site-kit/cozyville/art` 画出来（四个字是按笔画搭的像素字，不是字库里的）。
+
+《扎啤小镇》是像素小镇游戏，页面原样放在 `/zhapiville/`，**必须登录 bbarcade 账号才能玩**，进度存在账号里，换设备登录也在。
 
 | 文件 | 用处 |
 | --- | --- |
@@ -62,12 +66,12 @@ node tests/run.mjs <拼好的文件夹> <装有 jsdom 的 node_modules>
 | `site-kit/cozyville/cloud-save.js` | 云存档。游戏原本把进度写进浏览器，这里换成一个“存到账号里”的存储：进城前先取云上的存档，之后每次改动隔两三秒存一次，关页面时再补一次。 |
 | `site-kit/cozyville/gate.js`、`gate.css` | 进城前的登录页，用游戏自己的像素素材。没登录、存档没取到，游戏都不开始。 |
 | `site-kit/cozyville/art/` | 登录页的背景、首页机器屏幕里的画和三个小图标，都是用游戏的素材拼的。 |
-| `site-kit/hub/hub-cozyville.js`、`hub-cozyville.css` | 首页上《小城》那台草绿色的游戏机。 |
-| `tools/add-cozyville.mjs` | 把游戏和上面这些装进已经拼好的网站：`node tools/add-cozyville.mjs --game <小城文件夹> --site <网站文件夹>`（加 `--no-hub` 就只放游戏、首页不动）。可以重复运行。 |
-| `tools/cozyville-art.py` | 重新生成 `art/` 里的图：`python3 -I tools/cozyville-art.py <小城文件夹> site-kit/cozyville/art`。 |
+| `site-kit/hub/hub-cozyville.js`、`hub-cozyville.css` | 首页上《扎啤小镇》那台草绿色的游戏机。 |
+| `tools/add-cozyville.mjs` | 把游戏和上面这些装进已经拼好的网站：`node tools/add-cozyville.mjs --game games/zhapiville --site <网站文件夹>`（加 `--no-hub` 就只放游戏、首页不动）。可以重复运行。 |
+| `tools/cozyville-art.py` | 重新生成 `art/` 里的图：`python3 -I tools/cozyville-art.py games/zhapiville site-kit/cozyville/art`。 |
 | `tests/cozyville.mjs` | 检查（45 项）：`node tests/cozyville.mjs <网站文件夹> <装有 jsdom 的 node_modules>`。 |
 | `supabase/cozyville-town.sql` | “城里只有真人”用的表和规矩（`cz_players`、`cz_listings`、`cz_sales`、`cz_stalls`、`cz_gifts`、`cz_notes`、`cz_signs`、`cz_helps`、`cz_wild`，函数 `cz_buy`、`cz_towns`），已在 faceoff 项目里执行（迁移名 `cozyville_town_real_players`）。文件开头写了怎么撤销。 |
-| `tests/cozyville-town.mjs`、`tests/fake-cz-db.js` | 联网那一面的检查（230 项，用一个照着 SQL 写的假数据库，模拟几个玩家）：`node tests/cozyville-town.mjs <小城文件夹>`。不用 jsdom。 |
+| `tests/cozyville-town.mjs`、`tests/fake-cz-db.js` | 联网那一面的检查（230 项，用一个照着 SQL 写的假数据库，模拟几个玩家）：`node tests/cozyville-town.mjs games/zhapiville`。不用 jsdom。 |
 
 对游戏页面的改动只有四处，都由 add-cozyville.mjs 在网站那一份上做，原页面不动；页面以后改了、找不到原文，工具会停下来报是哪一处：
 
@@ -76,7 +80,7 @@ node tests/run.mjs <拼好的文件夹> <装有 jsdom 的 node_modules>
 3. `src/game.js`：把 `storage` 传给存档层（存档层本来就留了这个口子）。
 4. `src/ui/account.js`：账号页里的说明换成“进度跟着账号走”；退出登录前先把进度存上去。
 
-作者署名“作者 Luffy · 与 Claude 协作”有三处：《小城》登录页最底下、游戏里账号面板最底下（游戏没有设置面板）、首页最底下（`site-kit/hub/bb-credit.css`）。都由 add-cozyville.mjs 装上。
+作者署名“作者 Luffy · 与 Claude 协作”有三处：《扎啤小镇》登录页最底下、游戏里账号面板最底下（游戏没有设置面板）、首页最底下（`site-kit/hub/bb-credit.css`）。都由 add-cozyville.mjs 装上。
 
 ### 城里只有真人（2026-12-22）
 
@@ -84,8 +88,8 @@ node tests/run.mjs <拼好的文件夹> <装有 jsdom 的 node_modules>
 
 - **住进哪座城**：第一次进城时在 `cz_players` 里占一个位置（一座城 10 户）。从邀请链接来的，住进邀请人的城（满了就去别的城）；其余的住进人最多、还没满的城；都满了开一座新城。
 - **互相看得见**：同一个地方的人走 Supabase Realtime 的公开频道 `cz:<地方>`（在场 + 位置广播）；Realtime 连不上时退回到隔几秒读一次库。
-- **真人之间的事**：交易行（`cz_listings`，买走用 `cz_buy` 一步做完，货款进 `cz_sales` 等卖家上线领）、广场摊位、小城工程的捐献、留言板、串门留言、帮浇水、野外稀有点先到先得，都是玩家之间的，没有任何自动的买家或捐献者。
-- **邀请**：游戏里的“邀请朋友”面板给出 `https://bbarcade.fun/cozyville/?from=<名字>&u=<账号 id>`。登录页（gate.js）接住这两个参数，显示“某某邀请你来小城做邻居”，记在浏览器里（7 天内有效），登录后交给游戏；两个人自动成为好友。没有任何奖励。
+- **真人之间的事**：交易行（`cz_listings`，买走用 `cz_buy` 一步做完，货款进 `cz_sales` 等卖家上线领）、广场摊位、小镇工程的捐献、留言板、串门留言、帮浇水、野外稀有点先到先得，都是玩家之间的，没有任何自动的买家或捐献者。
+- **邀请**：游戏里的“邀请朋友”面板给出 `https://bbarcade.fun/zhapiville/?from=<名字>&u=<账号 id>`。登录页（gate.js）接住这两个参数，显示“某某邀请你来扎啤小镇做邻居”，记在浏览器里（7 天内有效），登录后交给游戏；两个人自动成为好友。没有任何奖励。
 - **信任边界**：和云存档一样，玩家自己的进度由自己的浏览器说了算。数据库的规矩只保证“只能改自己的、买卖不会卖重、不能冒充别人”；别人传来的名字、样子、地、家具在显示前都洗一遍。改了自己浏览器的人可以给自己刷东西，这一点没有防。
 - 没登录的预览页（claude.ai 上那一页）里没有别的玩家，城里只有自己。
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-/* 《小城》“城里只有真人”的测试：把游戏的后端（src/net）接到一个放在内存里的假 Supabase 上，好几个“登录好的玩家”一起跑。
+/* 《扎啤小镇》（原名《小城》）“城里只有真人”的测试：把游戏的后端（src/net）接到一个放在内存里的假 Supabase 上，好几个“登录好的玩家”一起跑。
    假数据库在 tests/fake-cz-db.js，规矩照 supabase/cozyville-town.sql 写（列、能写哪些列、触发器、行级策略、cz_buy、cz_towns、Realtime 频道）。
    这里不连真的 Supabase；真表的权限另外在数据库里测过。
 
-   用法：node tests/cozyville-town.mjs <小城文件夹>
-         （也可以给拼好的网站文件夹，会去找里面的 cozyville/）
+   用法：node tests/cozyville-town.mjs <游戏文件夹>
+         （也可以给拼好的网站文件夹，会去找里面的 zhapiville/）
 
    时间是假的：setTimeout / setInterval / Date 都换成测试自己管的钟（run(毫秒) 往前拨），所以整份测试一两秒跑完，结果每次一样。
    最后把真的钟换回来再跑一小段，然后让进程自己退出（不调 process.exit）：要是哪个定时器还拖着，进程就退不掉，一眼看得出来。 */
@@ -15,10 +15,10 @@ import { createRequire } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-if (!process.argv[2]) { console.error('用法：node tests/cozyville-town.mjs <小城文件夹>'); process.exit(2); }
+if (!process.argv[2]) { console.error('用法：node tests/cozyville-town.mjs <游戏文件夹>'); process.exit(2); }
 let GAME = path.resolve(process.argv[2]);
-if (!fs.existsSync(path.join(GAME, 'src', 'net', 'index.js')) && fs.existsSync(path.join(GAME, 'cozyville', 'src', 'net', 'index.js'))) GAME = path.join(GAME, 'cozyville');
-if (!fs.existsSync(path.join(GAME, 'src', 'net', 'town-live.js'))) { console.error('这个文件夹里没有 src/net/town-live.js（要“城里只有真人”那一版的《小城》）：' + GAME); process.exit(2); }
+if (!fs.existsSync(path.join(GAME, 'src', 'net', 'index.js')) && fs.existsSync(path.join(GAME, 'zhapiville', 'src', 'net', 'index.js'))) GAME = path.join(GAME, 'zhapiville');
+if (!fs.existsSync(path.join(GAME, 'src', 'net', 'town-live.js'))) { console.error('这个文件夹里没有 src/net/town-live.js（要“城里只有真人”那一版的《扎啤小镇》）：' + GAME); process.exit(2); }
 const mod = (p) => import(pathToFileURL(path.join(GAME, 'src', p)).href);
 const net = await mod('net/index.js');
 const rules = await mod('rules/index.js');
@@ -99,7 +99,7 @@ async function enter(opts = {}) {
   if (opts.name && !storage.getItem('town.save.v1')) storage.setItem('town.save.v1', JSON.stringify(mkSave(opts.name, opts.patch)));
   const client = FakeCz.client(S, () => uid);
   const log = { events: [], modes: [], errors: [], inviteUsed: 0 };
-  const live = opts.solo ? undefined : { client, uid, invite: opts.invite || null, base: 'https://bbarcade.invalid/cozyville/', onInviteUsed: () => { log.inviteUsed++; } };
+  const live = opts.solo ? undefined : { client, uid, invite: opts.invite || null, base: 'https://bbarcade.invalid/zhapiville/', onInviteUsed: () => { log.inviteUsed++; } };
   const made = net.createBackend({ mode: 'local', storage, auth: null, tickMs: opts.tickMs || 0, live });
   if (opts.wait) await run(opts.wait);
   const b = await made;
@@ -162,7 +162,7 @@ let A = await enter();                                   // 全新的号，没�
 ok(A.b.people === 'live' && A.st.uid === A.uid && A.st.town === 'T1' && A.st.slot === 0, '第一个玩家：T1 第 0 户，存档里的 uid 就是账号');
 ok(A.row() && A.row().town === 'T1' && A.row().slot === 0 && A.row().name === '新来的' && A.row().invited_by === null && rowsOf('cz_players').length === 1, '数据库里有他那一行公开资料');
 ok(A.log.modes.length === 0, '顺利进城：不用整页重来');
-ok(A.b.invite.on === true && A.b.invite.link().includes('u=' + A.uid) && A.b.invite.link().startsWith('https://bbarcade.invalid/cozyville/?from='), '邀请链接里带着他的账号');
+ok(A.b.invite.on === true && A.b.invite.link().includes('u=' + A.uid) && A.b.invite.link().startsWith('https://bbarcade.invalid/zhapiville/?from='), '邀请链接里带着他的账号');
 {
   const ms = await A.b.town.members();
   ok(ms.length === 1 && ms[0].me, '这时候城里只有他自己');
@@ -894,7 +894,7 @@ section('假浏览器用的假 supabase（tests/fake-supabase.js）也认得这�
   const drainB = async () => { for (let i = 0; i < 30; i++) await turn(); };
   const go = async (u, name, invite) => {
     const log = [];
-    const made = net.createBackend({ mode: 'local', storage: device({ 'town.save.v1': mkSave(name, RICH) }), auth: null, tickMs: 0, live: { client: u.c, uid: u.uid, invite: invite || null, base: 'https://bbarcade.invalid/cozyville/' } });
+    const made = net.createBackend({ mode: 'local', storage: device({ 'town.save.v1': mkSave(name, RICH) }), auth: null, tickMs: 0, live: { client: u.c, uid: u.uid, invite: invite || null, base: 'https://bbarcade.invalid/zhapiville/' } });
     for (let i = 0; i < 40; i++) await turn();
     const b = await made; b.on('events', (ev) => log.push(...ev));
     await runB(1);
@@ -937,7 +937,7 @@ useClock(Real);
 section('换回真的钟：进城、走动、关页面，进程自己退得掉');
 {
   const S2 = FakeCz.createState({ users: {} });
-  const mk = async (name) => { const uid = newUid(); S2.users[uid] = true; const b = await net.createBackend({ mode: 'local', storage: device({ 'town.save.v1': mkSave(name, RICH) }), auth: null, live: { client: FakeCz.client(S2, () => uid), uid, invite: null, base: 'https://bbarcade.invalid/cozyville/' } }); return { b, uid }; };
+  const mk = async (name) => { const uid = newUid(); S2.users[uid] = true; const b = await net.createBackend({ mode: 'local', storage: device({ 'town.save.v1': mkSave(name, RICH) }), auth: null, live: { client: FakeCz.client(S2, () => uid), uid, invite: null, base: 'https://bbarcade.invalid/zhapiville/' } }); return { b, uid }; };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const p1 = await mk('真钟甲'), p2 = await mk('真钟乙');
   let seen = new Map(); p2.b.presence.onPeers((m) => { seen = m; });

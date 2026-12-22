@@ -1,6 +1,6 @@
-/* 《小城》在 bbarcade 上的进城口：必须登录才能玩。样子跟游戏里的面板一个规矩：
+/* 《扎啤小镇》在 bbarcade 上的进城口：必须登录才能玩。样子跟游戏里的面板一个规矩：
    奶油纸面、深色像素描边、9 宫格的框（assets/ui），尺寸都是 N × --u，不用圆角、阴影、渐变。
-   --u、--px 和颜色来自游戏的 src/ui/ui.css。背景是用游戏自己的像素图拼的小城一角（../bb/cz/gate.png）。 */
+   --u、--px 和颜色来自游戏的 src/ui/ui.css。背景是用游戏自己的像素图拼的小镇一角（../bb/cz/gate.png）。 */
 .cz-gate { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; overflow: hidden; background: #7CC576;
   font-family: var(--ui-font, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif); color: var(--text, #4A3020); font-weight: 700; touch-action: manipulation; }
 .cz-gate[hidden] { display: none; }
@@ -25,11 +25,12 @@
   border-image: url(assets/ui/panel.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated;
   animation: cz-up 160ms steps(4) both; }
 @keyframes cz-up { from { transform: translateY(calc(4 * var(--u))); opacity: 0; } }
-/* 房子探出面板上沿 */
-.cz-logo { position: absolute; left: 50%; top: calc(-40 * var(--u)); width: calc(48 * var(--u)); height: calc(56 * var(--u)); margin-left: calc(-24 * var(--u));
-  background: url(../bb/cz/logo-house.png) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
-.cz-title { margin: 0; text-align: center; font-size: calc(10 * var(--u)); font-weight: 900; line-height: 1; letter-spacing: .32em; text-indent: .32em; color: var(--text, #4A3020); }
-.cz-sub { margin: calc(-1 * var(--u)) 0 calc(1 * var(--u)); text-align: center; font-size: 11px; font-weight: 800; letter-spacing: .42em; text-indent: .42em; color: var(--muted, #93714F); }
+/* 标志：红顶房子 + 扎啤小镇四个大字 + ZHAPIVILLE 木牌，比面板宽一点，木牌压在面板上沿。
+   --l 是标志一个像素画几格：跟着 --u 走；屏幕不够高时小一号。面板往下让半个标志的位置，两样合起来居中 */
+.cz-card.has-logo { --l: var(--u); padding-top: calc(6 * var(--u)); margin-top: calc(66 * var(--l)); }
+.cz-logo { position: absolute; left: 50%; bottom: calc(100% - 3 * var(--l) + 2 * var(--u)); width: calc(112 * var(--l)); height: calc(74 * var(--l)); margin-left: calc(-56 * var(--l));
+  background: url(../bb/cz/logo.png) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
+.cz-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; font-size: calc(9 * var(--u)); font-weight: 900; line-height: 1; letter-spacing: .12em; text-indent: .12em; text-align: center; color: var(--text, #4A3020); }
 /* 邀请信：从朋友发的链接点进来时，登录框上面多一条纸色小卡：一只像素信封（红心火漆，轻轻跳）+ 是谁请的。
    名字是链接里带来的，页面只把它当文字显示；长名字自己折行，不把卡片撑宽。 */
 .cz-invite { display: flex; align-items: center; gap: calc(3 * var(--u)); box-sizing: border-box; min-width: 0;
@@ -86,5 +87,6 @@
 /* 竖屏时两块地在画面外，小人走最下面，不从面板后头钻过去 */
 @media (max-aspect-ratio: 1/1) { .cz-walker { bottom: 7%; } }
 @media (max-width: 719px) { .cz-invite-t { font-size: 13px; } }
-@media (max-height: 520px) { .cz-logo { display: none; } .cz-card { padding-top: calc(4 * var(--u)); } .cz-invite-s { display: none; } }
+@media (max-height: 760px) { .cz-card.has-logo { --l: 2px; } }
+@media (max-height: 520px) { .cz-logo { display: none; } .cz-card, .cz-card.has-logo { padding-top: calc(4 * var(--u)); margin-top: 0; } .cz-title { position: static; width: auto; height: auto; overflow: visible; clip-path: none; } .cz-invite-s { display: none; } }
 @media (prefers-reduced-motion: reduce) { .cz-walker { display: none; } .cz-card, .cz-invite-art { animation: none; } }

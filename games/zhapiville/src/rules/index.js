@@ -1,0 +1,261 @@
+/* 小城 · 规则入口。纯函数：不碰 DOM、不碰网络、不读系统时间、不用 Math.random()。
+   浏览器（游客模式 + 联网预演）和服务器（Edge Function）用的是同一份。
+
+   apply(state, action, now) 不改传进来的 state：先克隆一份，在克隆上改，成功才把它交出去。
+   规则深处遇到不行的情况直接 deny(code) 抛出，这里接住变成 { ok:false, error:{ code, msg } }，
+   所以半路失败也不会留下改了一半的状态。 */
+import { CONTENT, ITEMS, STARTER, LOOK, NODES, NODES2, NODES3, LIMITS, WARDROBE_FREE, CRAFT_KINDS, MASTERY, PERKS, TRIAL } from '../data/content.js';
+import * as time from './time.js';
+import { hashStr } from './rng.js';
+import {
+  RuleError, fail, clone, MSG, needQty, needItem, count, give, take, coinsMut,
+  staminaNow, staminaMax, levelOf, has, masters, hasGear, weekOf,
+  trialOn, newTrial, endTrialMut, expireTrialMut, trackTrialMut, deny,
+} from './core.js';
+import { cellView, plantable, cropInfo, till, plant, water, harvest, clear, canPlant, wetMsFor } from './farm.js';
+import { nodeView, parseNode, gather, fishStart, fishFinish, fishCancel, fishTable, wildQuota } from './wild.js';
+import { canCook, cook, eat, shopBuy, stationSell, setLook, setName, cleanName, canMakeRecipe, wardrobeOf } from './home.js';
+import { setCrafts, craft, wear, canCraft } from './craft.js';
+import { homePlace, homeMove, homeTake, defaultHome, placeError } from './house.js';
+import { tram, helpCostMut, applyHelpsMut, donateDebitMut, setPerksMut, currentProject, marketFee, contestView, claimSeasonMut } from './social.js';
+import { cleanText } from './text.js';
+import { hunt, faint, parseMob, allMobs, mobView, weaponOf, hitDamage, huntQuota } from './hunt.js';
+
+export { CONTENT };
+export { time, MSG };
+export { dayIndex, season, seasonDay, msToNextDay, msToNextSeason, year } from './time.js';
+export { staminaNow, staminaMax, levelOf, cellView, plantable, cropInfo, nodeView, parseNode, fishTable, canCook, cleanName };
+// 完整版
+export { masters, trialOn, hasGear, canPlant, canMakeRecipe, canCraft, wardrobeOf, wildQuota, wetMsFor, placeError, currentProject, marketFee, contestView, cleanText, weekOf };
+// 采矿、打怪
+export { parseMob, allMobs, mobView, weaponOf, hitDamage, huntQuota };
+
+export const STATE_VERSION = 1;
+
+const ACTIONS = {
+  till, plant, water, harvest, clear,
+  gather,
+  fish_start: fishStart, fish_finish: fishFinish, fish_cancel: fishCancel,
+  cook, eat,
+  shop_buy: shopBuy, station_sell: stationSell,
+  set_look: setLook, set_name: setName,
+  // 完整版
+  set_crafts: setCrafts, craft, wear,
+  home_place: homePlace, home_move: homeMove, home_take: homeTake,
+  tram,
+  trial_end: trialEnd,
+  // 打怪
+  hunt, faint,
+};
+
+/** trial_end：结束体验日。换日以后界面发一个（apply 开头已经结束了，这里只是让状态落地）；体验日里发 = 不体验了。 */
+function trialEnd(st, a, now, ev) {
+  if (ev.some((e) => e.type === 'trial_end')) return;
+  if (!trialOn(st)) deny('no_trial');
+  endTrialMut(st, 'early', ev);
+}
+/** 动作名单（后端和测试用来检查“这个 type 认不认识”） */
+export const ACTION_TYPES = Object.keys(ACTIONS);
+
+function defaultLook() {
+  return { skin: 0, hair: 0, hairStyle: 0, shirt: 0, pants: 0, hat: -1 };
+}
+function goodLook(l) {
+  if (!l || typeof l !== 'object') return defaultLook();
+  const out = {};
+  for (const k of Object.keys(LOOK)) {
+    if (k === 'hat') out.hat = Number.isInteger(l.hat) && l.hat >= -1 && l.hat < LOOK.hat ? l.hat : -1;
+    else out[k] = Number.isInteger(l[k]) && l[k] >= 0 && l[k] < LOOK[k] ? l[k] : 0;
+  }
+  return out;
+}
+
+/** 新玩家：新手礼包（萝卜种子 + 一点铜板）+ 体验日小礼包，体力满，第一天是体验日 */
+export function newState({ uid, name, look, town, slot, now } = {}) {
+  uid = typeof uid === 'string' && uid ? uid : 'u_guest';
+  now = Number.isFinite(now) ? now : time.ORIGIN;
+  return {
+    v: STATE_VERSION,
+    uid,
+    name: cleanName(name) || '新来的',
+    look: goodLook(look),
+    town: typeof town === 'string' && town ? town : 'T1',
+    slot: Number.isInteger(slot) && slot >= 0 && slot <= 9 ? slot : 0,
+    coins: STARTER.coins,
+    stamina: CONTENT.STAMINA.max,
+    staminaDay: time.dayIndex(now),
+    inv: kitPlus(STARTER.inv, TRIAL.kit),
+    plot: { cells: {} },
+    nodes: {},
+    fishing: null,
+    stats: { harvested: 0, fished: 0, cooked: 0, sold: 0, gathered: 0 },
+    xp: 0,
+    fed: { day: time.dayIndex(now), n: 0 },
+    best: {},
+    // 随机种子由 uid 和建号时间定：同一个玩家同一串动作重放结果一样
+    rng: { s: hashStr(uid + ':' + now), n: 0 },
+    createdAt: now,
+    // 完整版
+    crafts: [], craftsDay: null,
+    wardrobe: { shirt: WARDROBE_FREE.shirt.slice(), pants: WARDROBE_FREE.pants.slice(), hat: [] },
+    home: defaultHome(),
+    season: { id: weekOf(now), score: 0, last: null, claimed: null },
+    perks: [],
+    wild: { day: time.dayIndex(now), n2: 0, n3: 0 },
+    helps: { day: time.dayIndex(now), n: 0 },
+    // 打怪：每只怪的冷却（打倒的时刻）、今天拿了几次掉落
+    mobs: {},
+    hunt: { day: time.dayIndex(now), n: 0 },
+    // 体验日：所有手艺今天都算精通（见 content.js TRIAL）
+    trial: newTrial(now),
+  };
+}
+function kitPlus(a, b) {
+  const out = { ...a };
+  for (const [k, n] of Object.entries(b || {})) if (has(ITEMS, k)) out[k] = (out[k] || 0) + n;
+  return out;
+}
+/** 存档里的体验日记录：形状不对就当没有；已经选了手艺的不再有体验日 */
+function goodTrial(t, crafts) {
+  if (!t || typeof t !== 'object' || Array.isArray(t) || !Number.isInteger(t.day)) return null;
+  const ids = TRIAL.steps.map((x) => x.id);
+  const out = {
+    day: t.day,
+    done: Array.isArray(t.done) ? t.done.filter((k, i, a) => ids.includes(k) && a.indexOf(k) === i) : [],
+    got: Array.isArray(t.got) ? t.got.filter((k, i, a) => typeof k === 'string' && a.indexOf(k) === i).slice(0, 32) : [],
+  };
+  if (t.over || crafts.length) out.over = true;
+  return out;
+}
+
+/** 读进来的存档先过一遍：缺字段补上、类型不对的修正。不认识的存档返回 null。 */
+export function normalize(st) {
+  if (!st || typeof st !== 'object' || Array.isArray(st)) return null;
+  if (st.v !== STATE_VERSION) return null;
+  const out = clone(st);
+  if (!Number.isSafeInteger(out.coins) || out.coins < 0) out.coins = 0;
+  if (!out.inv || typeof out.inv !== 'object' || Array.isArray(out.inv)) out.inv = {};
+  for (const k of Object.keys(out.inv)) if (!has(ITEMS, k) || !Number.isSafeInteger(out.inv[k]) || out.inv[k] <= 0) delete out.inv[k];
+  if (!out.plot || typeof out.plot !== 'object') out.plot = { cells: {} };
+  if (!out.plot.cells || typeof out.plot.cells !== 'object') out.plot.cells = {};
+  if (!out.nodes || typeof out.nodes !== 'object') out.nodes = {};
+  if (out.fishing !== null && (typeof out.fishing !== 'object' || !out.fishing)) out.fishing = null;
+  out.stats = out.stats && typeof out.stats === 'object' ? out.stats : {};
+  out.look = goodLook(out.look);
+  if (!out.rng || typeof out.rng.s !== 'number' || !Number.isSafeInteger(out.rng.n)) out.rng = { s: hashStr(String(out.uid)), n: 0 };
+  if (!Number.isFinite(out.xp)) out.xp = 0;
+  // ---- 完整版字段（老存档没有）
+  out.crafts = Array.isArray(out.crafts) ? out.crafts.filter((k, i, a) => typeof k === 'string' && has(CRAFT_KINDS, k) && a.indexOf(k) === i).slice(0, MASTERY.max) : [];
+  if (!Number.isInteger(out.craftsDay)) out.craftsDay = null;
+  // 衣柜：人人都有的 + 穿过的 + 第一版时已经选过的颜色（老号不能因为升级被扒了衣服）
+  const w = wardrobeOf(out);
+  for (const k of ['shirt', 'pants']) if (!w[k].includes(out.look[k])) w[k].push(out.look[k]);
+  if (out.look.hat >= 0 && !w.hat.includes(out.look.hat)) w.hat.push(out.look.hat);
+  for (const k of ['shirt', 'pants', 'hat']) { w[k] = w[k].filter((v) => Number.isInteger(v) && v >= 0 && v < LOOK[k]); w[k].sort((a, b) => a - b); }
+  out.wardrobe = w;
+  if (!out.home || typeof out.home !== 'object' || !Array.isArray(out.home.items)) out.home = defaultHome();
+  else out.home.items = out.home.items.filter((i) => i && typeof i === 'object' && typeof i.id === 'string' && Number.isInteger(i.x) && Number.isInteger(i.y));
+  if (!out.season || typeof out.season !== 'object' || !Number.isInteger(out.season.id)) out.season = { id: -1, score: 0, last: null, claimed: null };
+  out.perks = Array.isArray(out.perks) ? out.perks.filter((k) => typeof k === 'string' && has(PERKS, k)) : [];
+  if (!out.wild || typeof out.wild !== 'object') out.wild = { day: -1, n2: 0, n3: 0 };
+  if (!out.helps || typeof out.helps !== 'object') out.helps = { day: -1, n: 0 };
+  // 打怪（这次更新以前的存档没有）：每只怪的冷却、今天拿了几次掉落
+  if (!out.mobs || typeof out.mobs !== 'object' || Array.isArray(out.mobs)) out.mobs = {};
+  for (const k of Object.keys(out.mobs)) if (!parseMob(k) || !Number.isFinite(out.mobs[k])) delete out.mobs[k];
+  if (!out.hunt || typeof out.hunt !== 'object' || Array.isArray(out.hunt)) out.hunt = { day: -1, n: 0 };
+  // 体验日：这次更新以前的老存档没有这个字段 → null（不补体验日）
+  out.trial = goodTrial(out.trial, out.crafts);
+  return out;
+}
+
+/**
+ * 跑一个动作。→ { ok: true, state, events } | { ok: false, error: { code, msg } }
+ */
+export function apply(state, action, now) {
+  if (!state || typeof state !== 'object' || state.v !== STATE_VERSION) return fail('bad_state');
+  if (typeof now !== 'number' || !Number.isFinite(now) || now <= 0) return fail('bad_time');
+  if (!action || typeof action !== 'object' || typeof action.type !== 'string' || !has(ACTIONS, action.type)) return fail('bad_action');
+  const st = clone(state);
+  const events = [];
+  try {
+    expireTrialMut(st, now, events);       // 体验日过了就先结束（只看传进来的 now，重放一样）
+    ACTIONS[action.type](st, action, now, events);
+    trackTrialMut(st, events);             // 这一步碰到了哪些体验步骤
+  } catch (e) {
+    if (e instanceof RuleError) return { ok: false, error: { code: e.code, msg: e.msg } };
+    // 规则自己的 bug：别把堆栈给玩家看，但要让开发者看得到
+    return { ok: false, error: { code: 'internal', msg: '出了点问题，再试一次', detail: String(e && e.message || e) } };
+  }
+  return { ok: true, state: st, events };
+}
+
+/** 收购站价 sell、种子铺价 buy（不卖就是 null）、合理市场价 value */
+export function priceOf(itemId) {
+  if (!has(ITEMS, itemId)) return { sell: 0, buy: null, value: 0 };
+  const it = ITEMS[itemId];
+  return { sell: it.sell, buy: it.buy || null, value: it.value };
+}
+
+/** 某一级野外全部节点 id（地图和测试用）；不传 = 一级 */
+export function allNodes(level = 1) {
+  const table = { 1: NODES, 2: NODES2, 3: NODES3 }[level] || {};
+  const out = [];
+  for (const [kind, def] of Object.entries(table)) for (let n = 0; n < def.count; n++) out.push('w' + level + ':' + kind + ':' + n);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// 交易行给后端用的小函数（交易行跨玩家，不走 apply）。返回值和 apply 一样的形状。
+// ---------------------------------------------------------------------------
+function wrap(state, fn) {
+  if (!state || typeof state !== 'object' || state.v !== STATE_VERSION) return fail('bad_state');
+  const st = clone(state);
+  const events = [];
+  try { fn(st, events); } catch (e) {
+    if (e instanceof RuleError) return { ok: false, error: { code: e.code, msg: e.msg } };
+    return { ok: false, error: { code: 'internal', msg: '出了点问题，再试一次' } };
+  }
+  return { ok: true, state: st, events };
+}
+
+/** 挂单：货从背包里扣出来放进托管 */
+export function marketDebit(state, item, n) {
+  return wrap(state, (st, ev) => {
+    const id = needItem(item);
+    if (ITEMS[id].cat === 'tool') throw new RuleError('cant_sell');
+    needQty(n, LIMITS.stack);
+    if (count(st, id) < n) throw new RuleError('not_enough');
+    take(st, id, n, ev);
+  });
+}
+
+/** 买到 / 撤单退回：货进背包 */
+export function marketCredit(state, item, n) {
+  return wrap(state, (st, ev) => { needQty(n, LIMITS.stack); give(st, needItem(item), n, ev); });
+}
+
+/** 付钱（买单）：铜板不够就失败 */
+export function payCoins(state, n) {
+  return wrap(state, (st, ev) => { needQty(n, LIMITS.coins); coinsMut(st, -n, ev); });
+}
+
+/** 收钱（领货款） */
+export function addCoins(state, n) {
+  return wrap(state, (st, ev) => { needQty(n, LIMITS.coins); coinsMut(st, n, ev); });
+}
+
+// ---------------------------------------------------------------------------
+// 完整版给后端用的小函数（跨玩家的东西，不走 apply）。返回值和 apply 一样的形状。
+// ---------------------------------------------------------------------------
+/** 帮别人浇水：扣自己 1 体力（一天最多 10 次） */
+export function helpCost(state, now) { return wrap(state, (st, ev) => helpCostMut(st, now, ev)); }
+/** 别人帮我浇的水入账：helps = [{ x, y, by, at }]；events 里是 { type: 'helped', by, n } */
+export function applyHelps(state, helps, now) { return wrap(state, (st, ev) => applyHelpsMut(st, helps, now, ev)); }
+/** 捐工程：item 是物品 id 或 'coins' */
+export function donateDebit(state, item, n) { return wrap(state, (st, ev) => { donateDebitMut(st, item, n, ev); ev.push({ type: 'donate', item, n }); }); }
+/** 同步工程好处（只给后端用） */
+export function setPerks(state, perks) { return wrap(state, (st, ev) => setPerksMut(st, perks, ev)); }
+/** 领上一季比赛的奖（rank 由后端算） */
+export function claimSeason(state, rank, now) { return wrap(state, (st, ev) => claimSeasonMut(st, rank, now, ev)); }
+/** 租摊位：付一天租金 */
+export function payRent(state, n) { return wrap(state, (st, ev) => { needQty(n, LIMITS.coins); coinsMut(st, -n, ev); ev.push({ type: 'stall_rent', coins: n }); }); }

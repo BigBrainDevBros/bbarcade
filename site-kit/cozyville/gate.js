@@ -1,4 +1,5 @@
-/* 《小城》在 bbarcade 上的进城口。要先加载 ../bb/ 的账号文件和 cloud-save.js。
+/* 《扎啤小镇》（Zhapiville，原名《小城》Cozyville）在 bbarcade 上的进城口。文件、样式和表名里的 cozyville / cz 是旧名，不改，玩家看不到。
+   要先加载 ../bb/ 的账号文件和 cloud-save.js。
    必须登录才能玩：游戏启动前先等 CZ.gate()，它只在“登录好了，而且这个账号的存档取回来了”之后兑现。
    - 已经登录（在首页或别的游戏里登过）：不出现登录页，直接取存档进城。
    - 没登录：盖一整屏登录页（用户名 + 密码，登录 / 注册），没有“先逛逛”的口子。
@@ -66,13 +67,13 @@
     });
     return svg;
   }
-  /* 登录页上的那一条：“某某 邀请你来小城做邻居”。名字是链接里带来的，只用 textContent */
+  /* 登录页上的那一条：“某某 邀请你来扎啤小镇做邻居”。名字是链接里带来的，只用 textContent */
   function inviteBanner(inv) {
     var b = el('div', 'cz-invite'); b.setAttribute('role', 'note');
     var art = el('span', 'cz-invite-art'); art.appendChild(envelope()); b.appendChild(art);
     var col = el('div', 'cz-invite-col'), t = el('p', 'cz-invite-t');
-    if (inv.from) { t.appendChild(el('b', 'cz-invite-n', inv.from)); t.appendChild(el('span', '', ' 邀请你来小城做邻居')); }
-    else t.textContent = '朋友邀请你来小城做邻居';
+    if (inv.from) { t.appendChild(el('b', 'cz-invite-n', inv.from)); t.appendChild(el('span', '', ' 邀请你来扎啤小镇做邻居')); }
+    else t.textContent = '朋友邀请你来扎啤小镇做邻居';
     col.appendChild(t);
     col.appendChild(el('p', 'cz-invite-s', '第一次来？填好后点注册'));
     b.appendChild(col);
@@ -105,13 +106,14 @@
     gate.appendChild(card);
   }
   function unmount() { if (!gate) return; var g = gate; g.classList.add('out'); setTimeout(function () { g.hidden = true; }, 260); }
-  function head(card) { card.appendChild(el('div', 'cz-logo')); card.appendChild(el('h1', 'cz-title', '小城')); card.appendChild(el('p', 'cz-sub', 'COZYVILLE')); }
+  /* 标志是一整张画（房子 + 扎啤小镇 + ZHAPIVILLE 木牌，见 tools/zhapiville-logo.py）；标题的字留给读屏，矮屏幕放不下画时才显示出来 */
+  function head(card) { card.classList.add('has-logo'); card.appendChild(el('div', 'cz-logo')); card.appendChild(el('h1', 'cz-title', '扎啤小镇')); }
   function home() { var a = el('a', 'cz-home'); a.href = '../'; a.appendChild(icon('home')); a.appendChild(el('span', '', '回游戏厅')); return a; }
 
   /* 登录页。登录或注册成功才兑现。 */
   function signInCard() {
     return new Promise(function (done) {
-      var card = el('form', 'cz-card'); card.setAttribute('novalidate', ''); card.setAttribute('aria-label', '登录小城');
+      var card = el('form', 'cz-card'); card.setAttribute('novalidate', ''); card.setAttribute('aria-label', '登录扎啤小镇');
       head(card);
       var inv = pendingInvite();
       if (inv) card.appendChild(inviteBanner(inv));
