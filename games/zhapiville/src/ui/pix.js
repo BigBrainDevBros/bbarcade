@@ -177,6 +177,25 @@ const ART = {
     '.############...',
     '................',
   ],
+  // 配方：一张纸，上面两样加起来，下面出来一样
+  recipe: [
+    '................',
+    '.#############..',
+    '.#wwwwwwwwwww#..',
+    '.#wooowwwgggw#..',
+    '.#wooowrwgggw#..',
+    '.#wooowwwgggw#..',
+    '.#wwwwwwwwwww#..',
+    '.#wwwwwdwwwww#..',
+    '.#wwwdddddwww#..',
+    '.#wwwwdddwwww#..',
+    '.#wwwwwdwwwww#..',
+    '.#wwwwbbbwwww#..',
+    '.#wwwwbbbwwww#..',
+    '.#ssssbbbssss#..',
+    '.#############..',
+    '................',
+  ],
   // 音符：音乐
   tune: [
     '................',
