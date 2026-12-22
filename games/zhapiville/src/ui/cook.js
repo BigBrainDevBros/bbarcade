@@ -82,7 +82,6 @@ export default function register(ui, game) {
     const st = can ? stepper({ min: 1, max, value: n, onChange: (v) => { qty.set(id, v); label(v); } }) : null;
     function label(v) {
       btn.textContent = '';
-      if (!can) { btn.disabled = true; btn.append(h('span', { class: 'tn-btn-t' }, '材料不够')); return; }
       btn.disabled = busy;
       btn.append(uiIcon('cook'), h('span', { class: 'tn-btn-t' }, v > 1 ? '做 ' + v + ' 份' : '做一份'));
     }
@@ -99,20 +98,16 @@ export default function register(ui, game) {
 
     // 原料：图标 + 名字 + 有几个/要几个；够了打勾，不够标红
     const ins = h('div', { class: 'tn-b-ins' });
-    const lack = [];
     for (const req of r.in) {
       const got = have(req);
       const enough = got >= req.n;
       const name = req.tag ? (req.tag === 'fish' ? '鱼' : ((C.TAGS[req.tag] || {}).name || '任意')) : itemName(req.id);
-      if (!enough) lack.push((req.n - got) + ' 个' + name);
       const ico = req.tag ? uiIcon(req.tag === 'fish' ? 'fish' : 'help') : itemIcon(req.id);
       const chip = h('span', { class: ['tn-b-in', enough ? 'ok' : 'no'] }, ico, h('span', { class: 'tn-b-inn' }, name),
         h('b', { class: 'tn-num' }, Math.min(got, 999) + '/' + req.n), enough ? uiIcon('check') : null);
       tooltip(chip, (req.tag ? (C.TAGS[req.tag] || {}).name || '任意' : itemName(req.id)) + ' · 要 ' + req.n + ' 个，有 ' + got + ' 个');
       ins.appendChild(chip);
     }
-    if (!can) { btn.textContent = ''; btn.append(h('span', { class: 'tn-btn-t' }, lack.length === 1 ? '还缺 ' + lack[0] : '材料不够')); }
-    if (locked) { btn.textContent = ''; btn.append(uiIcon('lock'), h('span', { class: 'tn-btn-t' }, '要精通做饭')); }
 
     return h('div', { class: ['tn-card', 'tn-shopcard', 'tn-b-recipe', !can && 'off', locked && 'tn-v-locked-card'], dataset: { key: 'cook:' + id } },
       h('div', { class: 'tn-inset' }, itemIcon(id), locked ? h('span', { class: 'tn-v-cardlock' }, uiIcon('lock')) : null),
@@ -120,7 +115,7 @@ export default function register(ui, game) {
         h('div', { class: 'tn-row' }, h('span', { class: 'tn-name' }, r.name), h('span', { class: 'tn-gap' }), badge('+' + r.stamina + ' 体力')),
         ins,
       ),
-      h('div', { class: 'tn-buy' }, st, btn),
+      can ? h('div', { class: 'tn-buy' }, st, btn) : null, // 材料不够看红色的数字，没解锁看锁，不再摆按不动的大按钮
     );
   }
 }

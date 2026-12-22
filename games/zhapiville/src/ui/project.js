@@ -69,7 +69,7 @@ export default function register(ui, game) {
     // ---------------- 贡献榜
     const top = p.top || [];
     body.appendChild(h('div', { class: 'tn-shop-sub' }, uiIcon('star'), '谁捐得多', divider()));
-    if (!top.length) body.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('gift'), '还没人捐。你来当第一个？'));
+    if (!top.length) body.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('pix:donate'), '还没人捐。你来当第一个？'));
     else {
       const list = h('div', { class: 'tn-v-top' });
       top.forEach((t, i) => list.appendChild(h('div', { class: ['tn-v-toprow', t.me && 'me'] },
@@ -92,7 +92,7 @@ export default function register(ui, game) {
     else if (!mine) btn = h('span', { class: 'tn-muted tn-small tn-v-none' }, k === 'coins' ? '没铜板了' : '背包里没有');
     else {
       step = stepper({ min: 1, max, value: Math.max(1, cur), all: true, step: k === 'coins' ? 50 : 1, onChange: (v) => { st.qty.set(k, v); } });
-      btn = button({ label: '捐', icon: 'gift', small: true, sound: 'coin', disabled: st.busy, onClick: () => donate(k, step.value) });
+      btn = button({ label: '捐', icon: 'pix:donate', small: true, sound: 'coin', disabled: st.busy, onClick: () => donate(k, step.value) });
     }
     return h('div', { class: ['tn-card', 'tn-v-need', full && 'full'], dataset: { key: 'need:' + k } },
       h('span', { class: 'tn-inset tn-v-needico' }, iconOf(k)),

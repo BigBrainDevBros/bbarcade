@@ -3,7 +3,7 @@
    邀请朋友的小按钮放在状态卡下面、手艺入口旁边：手机上右上角那一排已经满了，这里正好空着一格。
    快捷栏跟着场景变：自己家里列背包里的家具；广场、别人城里、别人家里只留四件工具。 */
 import { h, uiRoot, uiIcon, itemIcon, anyIcon, iconButton, tooltip, itemName, num, sfx, bindKey, isOpen, onPanelChange, currentPanel, SEASON_ZH, openByName, closePanel, toast } from './core.js';
-import { cssV2, craftInfo, KINDS, THEME_ICON, trialOn } from './info.js';
+import { cssV2, craftInfo, THEME_ICON, trialOn } from './info.js';
 import { inviteIcon, canInvite } from './invite.js';
 
 const TOOLS = ['hand', 'hoe', 'can', 'rod'];
@@ -17,7 +17,7 @@ export function initHud(ui, game) {
   root.appendChild(hud);
   const R = game.rules;
   const T = R.time || {};
-  const coarse = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   if (coarse) hud.classList.add('tn-coarse');
 
   // ------------------------------------------------------------ 左上角
@@ -60,7 +60,7 @@ export function initHud(ui, game) {
   // 手艺入口：没选够两门时是一张醒目的小卡，选好了是一枚小徽章（点开都是选专精）
   const craftsB = h('button', { type: 'button', class: 'tn-v-craftsb' });
   craftsB.addEventListener('click', () => { sfx('click'); craftsB.classList.remove('nag'); toggle('crafts'); });
-  tooltip(craftsB, () => { const c = (game.state && game.state.crafts) || []; return trialOn(game) ? '体验日：今天所有手艺都开着，选好两门就提前结束' : c.length >= 2 ? '我的手艺：' + c.map((k) => game.content.CRAFT_KINDS[k].name).join('、') : '每人能精通两门手艺，点这里选'; });
+  tooltip(craftsB, () => { const c = (game.state && game.state.crafts) || []; return c.length >= 2 ? '我的手艺：' + c.map((k) => game.content.CRAFT_KINDS[k].name).join('、') : '每人能精通两门手艺，点这里选'; });
   // 邀请朋友：只有图标。登录了、拿得到邀请链接才露出来；城里只有自己时换成醒目的黄油色
   const inviteB = h('button', { type: 'button', class: 'tn-v-inviteb', 'aria-label': '邀请朋友' }, inviteIcon());
   inviteB.addEventListener('click', () => { sfx('click'); toggle('invite'); });
@@ -124,13 +124,10 @@ export function initHud(ui, game) {
     lastCrafts = k;
     craftsB.textContent = '';
     const need = c.length < 2 && !trial;
+    craftsB.style.display = trial ? 'none' : ''; // 体验日里七门手艺画在下面那张信卡上，不摆两张
     craftsB.classList.toggle('need', need);
-    craftsB.classList.toggle('tn-v-trialb', trial);
-    craftsB.setAttribute('aria-label', trial ? '体验日 · 选手艺' : need ? '选两门手艺' : '我的手艺');
-    if (trial) {
-      // 体验日：所有手艺的徽章叠成一把扇子，旁边写“体验日”，不催
-      craftsB.append(h('span', { class: 'tn-v-cfan' }, KINDS.map((x) => uiIcon(craftInfo(x).icon))), h('span', { class: 'tn-v-ctext' }, '体验日'));
-    } else if (need) {
+    craftsB.setAttribute('aria-label', need ? '选两门手艺' : '我的手艺');
+    if (need) {
       craftsB.append(h('span', { class: 'tn-v-cfan' }, ['farm', 'cook', 'wood'].map((x) => uiIcon(craftInfo(x).icon))),
         h('span', { class: 'tn-v-ctext' }, c.length ? '再选一门手艺' : '选两门手艺'), h('b', { class: 'tn-v-bang' }, '!'));
     } else craftsB.append(...c.map((x) => uiIcon(craftInfo(x).icon)));
@@ -148,19 +145,32 @@ export function initHud(ui, game) {
   }
 
   // ------------------------------------------------------------ 右上角
-  const soundB = iconButton({ icon: game.sfx && game.sfx.muted ? 'sound_off' : 'sound_on', title: '声音', onClick: () => {
-    if (!game.sfx) return;
-    game.sfx.muted = !game.sfx.muted;
+  // 声音：点开一张小卡，音符是音乐、小喇叭是音效，各五格，点哪格就多大声；点左边的图标开关这一样
+  const soundB = iconButton({ icon: game.sfx && game.sfx.muted ? 'sound_off' : 'sound_on', title: '声音', onClick: () => setVol(!volOpen) });
+  const volPop = h('div', { class: 'tn-v-volpop', role: 'group', 'aria-label': '声音' });
+  const volW = h('span', { class: 'tn-v-volw' }, soundB, volPop);
+  let volOpen = false;
+  const lastVol = { music: 4, fx: 4 };
+  function setVol(v) { volOpen = v && !!(game.sfx && game.sfx.volume); volPop.classList.toggle('on', volOpen); soundB.classList.toggle('on', volOpen); if (volOpen) drawVol(); }
+  function drawVol() {
+    volPop.textContent = '';
+    for (const [k, ico, name] of [['music', 'pix:tune', '音乐'], ['fx', 'pix:horn', '音效']]) {
+      const v = game.sfx.volume(k);
+      const put = (n) => { if (n > 0) lastVol[k] = n; game.sfx.volume(k, n); drawVol(); if (k === 'fx' && n) sfx('coin'); };
+      volPop.appendChild(h('div', { class: ['tn-v-volrow', !v && 'off'] },
+        h('button', { type: 'button', class: 'tn-v-volico', 'aria-label': name + (v ? '：关掉' : '：打开'), onClick: () => put(v ? 0 : lastVol[k]) }, uiIcon(ico)),
+        h('span', { class: 'tn-v-volbars' }, [1, 2, 3, 4, 5].map((n) => h('button', { type: 'button', class: ['tn-v-volbar', n <= v && 'on'], 'aria-label': name + ' ' + n + '/5', style: { '--n': n }, onClick: () => put(n) }, h('i'))))));
+    }
     soundB.textContent = ''; soundB.appendChild(uiIcon(game.sfx.muted ? 'sound_off' : 'sound_on'));
-    if (!game.sfx.muted) sfx('click');
-  } });
-  const moreB = iconButton({ icon: 'settings', title: '更多', class: 'tn-v-moreb', onClick: () => setMore(!moreOpen) });
+  }
+  window.addEventListener('pointerdown', (e) => { if (volOpen && !volW.contains(e.target)) setVol(false); }, true);
+  const moreB = iconButton({ icon: 'pix:more', title: '更多', class: 'tn-v-moreb', onClick: () => setMore(!moreOpen) });
   const topBtns = [
     ['bag', iconButton({ icon: 'bag', title: '背包（B）', onClick: () => toggle('bag') }), true],
-    ['notice', iconButton({ icon: 'note', title: '留言板 · 同镇的人', onClick: () => toggle('notice') }), true],
+    ['notice', iconButton({ icon: 'pix:board', title: '留言板 · 同镇的人', onClick: () => toggle('notice') }), true],
     ['friends', iconButton({ icon: 'friends', title: '好友', onClick: () => toggle('friends') }), true],
     ['rank', iconButton({ icon: 'trophy', title: '节日比赛', onClick: () => toggle('rank') }), true],
-    ['sound', soundB, false],
+    ['sound', volW, false],
     ['account', iconButton({ icon: 'user', title: '账号', onClick: () => toggle('account') }), false],
     ['help', iconButton({ icon: 'help', title: '怎么玩', onClick: () => toggle('help') }), false],
   ];
@@ -275,10 +285,9 @@ export function initHud(ui, game) {
     const next = slots[((i < 0 ? 0 : i + d) + slots.length) % slots.length];
     if (next) pick(next);
   }, { passive: true });
-  // B / Tab：背包开关
+  // B：背包开关（Tab 留给键盘用户在按钮之间走）
   const bagKey = () => { const c = currentPanel(); if (c && c.name === 'bag') { closePanel(); return true; } if (isOpen()) return false; openByName('bag'); return true; };
   bindKey('KeyB', bagKey);
-  bindKey('Tab', bagKey);
 
   // 提示条：世界说现在对着什么
   let lastHint = '';

@@ -2,8 +2,8 @@
    - 'crafts' 选专精：七门手艺七张徽章卡，选两门。第一次免费；以后每换掉一门 500 铜板，一天一次（动作 set_crafts）。
    - 'craft' 工作台（参数 { by: 'wood' | 'tailor' }）：和灶台一套样子。没精通这门时整页锁着，告诉玩家去选专精或者去交易行买。
    - 体验日里：选专精顶上说“今天都开着，现在选就提前结束体验日”；工作台顶上一行“体验日”。
-   每张手艺卡写两行：精通后能干什么、没精通还能干什么（文字在 info.js 的 CRAFT_INFO）。 */
-import { h, openPanel, itemIcon, uiIcon, propIcon, button, stepper, badge, divider, itemName, tooltip, coins, num, sfx, currentPanel } from './core.js';
+   每张手艺卡画两排东西：精通后做得出什么、没精通也做得出什么；鼠标停上去有一句话（文字在 info.js 的 CRAFT_INFO）。 */
+import { h, openPanel, itemIcon, uiIcon, propIcon, button, stepper, badge, divider, itemName, tooltip, coins, num, sfx, currentPanel, avatar } from './core.js';
 import { cssV2, KINDS, craftInfo, BENCH, itemUse, trialOn, trialLine } from './info.js';
 
 export default function register(ui, game) {
@@ -92,10 +92,9 @@ function registerCrafts(ui, game) {
       h('div', { class: 'tn-v-chead' },
         h('span', { class: 'tn-inset tn-v-cbadge' }, uiIcon(info.icon)),
         h('div', { class: 'tn-row' }, h('span', { class: 'tn-name' }, C.CRAFT_KINDS[k].name), h('span', { class: 'tn-gap' }), had ? badge('已精通') : null)),
-      h('div', { class: 'tn-v-cshow' }, info.show.map((id) => { const s = h('span', { class: 'tn-v-cshowi' }, itemIcon(id)); tooltip(s, itemName(id)); return s; })),
-      // 精通了能干什么 / 没精通还能干什么：各一行
-      h('div', { class: 'tn-v-crow yes' }, uiIcon('check'), h('span', null, h('b', null, '精通后：'), info.yes)),
-      h('div', { class: 'tn-v-crow no' }, uiIcon('lock'), h('span', null, h('b', null, '没精通：'), info.no)),
+      // 精通了做得出什么 / 没精通也做得出什么：各一排图，一句话在提示里
+      goods('yes', '精通', info.show, info.yes),
+      goods('no', '平时', info.basic || [], info.no),
       h('span', { class: 'tn-v-ctick', 'aria-hidden': 'true' }, uiIcon(on ? 'check' : 'plus')),
     );
     el.addEventListener('click', () => {
@@ -105,6 +104,12 @@ function registerCrafts(ui, game) {
       rerender();
     });
     return el;
+  }
+  function goods(cls, word, ids, tip) {
+    const row = h('div', { class: ['tn-v-cgoods', cls] }, h('b', { class: 'tn-v-ctag' }, word),
+      ids.length ? ids.map((id) => h('span', { class: 'tn-v-cshowi' }, itemIcon(id))) : [h('span', { class: 'tn-v-cshowi' }, uiIcon('market')), h('span', { class: 'tn-small' }, '找人买')]);
+    tooltip(row, (cls === 'yes' ? '精通后：' : '没精通：') + tip);
+    return row;
   }
   function rerender() { const p = currentPanel(); if (p && p.name === 'crafts') p.rerender(); }
 }
@@ -141,12 +146,15 @@ function registerBench(ui, game) {
       by === 'wood' ? '木剑只要木头；铜剑铁剑要野外挖的矿和怪身上掉的料。工具家具也在这里做，做好的都能挂交易行卖。'
         : '先把棉花纺成布、草茎搓成线，再做衣服。做好的东西也能挂交易行卖。'));
     for (const [label, ids] of groups()) {
-      body.appendChild(h('div', { class: 'tn-shop-sub' }, label, divider()));
+      body.appendChild(h('div', { class: 'tn-shop-sub' }, label, NOTE[label] ? h('span', { class: 'tn-v-subnote' }, NOTE[label]) : null, divider()));
       const grid = h('div', { class: 'tn-grid2' });
       for (const id of ids) grid.appendChild(card(id));
       body.appendChild(grid);
     }
   }
+
+  // 一类东西共用的那句话，只在小标题上说一次
+  const NOTE = { 剑: '背包里有就自动用最好的', 衣服: '穿上就解锁，衣柜里随时换', 帽子: '穿上就解锁，衣柜里随时换', 家具: '回家摆上' };
 
   // 没精通：整页锁着
   function renderLocked(body, kname) {
@@ -179,11 +187,9 @@ function registerBench(ui, game) {
     const n = Math.min(qty.get(id) || 1, Math.max(1, max));
     const btn = button({ label: '', sound: 'cook' });
     const st = can1 ? stepper({ min: 1, max, value: n, onChange: (v) => { qty.set(id, v); label(v); } }) : null;
-    const lack = [];
     const ins = h('div', { class: 'tn-b-ins' });
     for (const q of r.in) {
       const got = s.inv[q.id] || 0, enough = got >= q.n;
-      if (!enough) lack.push((q.n - got) + ' 个' + itemName(q.id));
       const chip = h('span', { class: ['tn-b-in', enough ? 'ok' : 'no'] }, itemIcon(q.id), h('span', { class: 'tn-b-inn' }, itemName(q.id)),
         h('b', { class: 'tn-num' }, Math.min(got, 999) + '/' + q.n), enough ? uiIcon('check') : null);
       tooltip(chip, itemName(q.id) + ' · 要 ' + q.n + ' 个，有 ' + got + ' 个');
@@ -191,7 +197,6 @@ function registerBench(ui, game) {
     }
     function label(v) {
       btn.textContent = '';
-      if (!can1) { btn.disabled = true; btn.append(h('span', { class: 'tn-btn-t' }, lack.length === 1 ? '还缺 ' + lack[0] : '材料不够')); return; }
       btn.disabled = busy;
       btn.append(uiIcon(craftInfo(by).icon), h('span', { class: 'tn-btn-t' }, v > 1 ? '做 ' + v + ' 个' : '做一个'));
     }
@@ -211,18 +216,31 @@ function registerBench(ui, game) {
     });
     const have = s.inv[out] || 0;
     return h('div', { class: ['tn-card', 'tn-shopcard', 'tn-b-recipe', 'tn-v-rcp', !can1 && 'off'], dataset: { key: 'craft:' + id } },
-      h('div', { class: 'tn-inset' }, itemIcon(out)),
+      h('div', { class: ['tn-inset', worn(out) && 'tn-v-worn'] }, worn(out) || itemIcon(out)),
       h('div', { class: 'tn-info' },
         h('div', { class: 'tn-row' }, h('span', { class: 'tn-name' }, itemName(out)), h('span', { class: 'tn-gap' }), have ? badge('有 ' + have) : null),
-        h('span', { class: 'tn-v-use tn-muted tn-small' }, shortUse(out)),
+        shortUse(out),
         ins,
       ),
-      h('div', { class: 'tn-buy' }, st, btn),
+      can1 ? h('div', { class: 'tn-buy' }, st, btn) : null, // 材料不够：红色的数字已经说了缺什么，不再摆一个按不动的大按钮
     );
   }
 
+  // 衣服帽子：直接画我穿上它的样子
+  function worn(out) {
+    const it = game.content.ITEMS[out] || {};
+    return it.cat === 'cloth' ? avatar({ ...game.state.look, [it.slot]: it.idx }, { h: 24 }) : null;
+  }
+  // 名字底下那一行：剑画一排力气格子，工具和材料说一句用处，衣服帽子家具不用说
   function shortUse(out) {
-    const t = itemUse(out, game.content);
-    return t.replace(/^回家以后.*$/, '摆在家里').replace(/，不会用掉。$/, '').replace(/。$/, '');
+    const C = game.content, w = C.WEAPONS && C.WEAPONS[out], it = C.ITEMS[out] || {};
+    if (w) {
+      const top = Math.max(...Object.values(C.WEAPONS).map((x) => x.dmg));
+      const el = h('span', { class: 'tn-v-power', role: 'img', 'aria-label': '一刀 ' + w.dmg + ' 点' }, uiIcon('craft_hunt'), Array.from({ length: top }, (_, i) => h('i', { class: i < w.dmg && 'on' })), h('b', { class: 'tn-num' }, String(w.dmg)));
+      tooltip(el, '一刀 ' + w.dmg + ' 点' + (C.HUNT && w.dmg > C.HUNT.unskilled ? '（没精通打怪只算 ' + C.HUNT.unskilled + ' 点）' : ''));
+      return el;
+    }
+    if (it.cat === 'cloth' || it.cat === 'furniture') return null;
+    return h('span', { class: 'tn-v-use tn-muted tn-small' }, itemUse(out, C).replace(/，不会用掉。$/, '').replace(/。$/, ''));
   }
 }

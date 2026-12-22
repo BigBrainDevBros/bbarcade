@@ -79,7 +79,7 @@ export default function register(ui, game) {
       const trial = pro && game.rules.trialOn && game.rules.trialOn(game.state, game.now());
       const lockLine = !pro ? h('span', { class: 'tn-v-locktag tn-b-flock' }, uiIcon('lock'), h('span', null, '没精通钓鱼：只能钓到常见的鱼'))
         : trial ? h('span', { class: 'tn-v-locktag tn-v-trialtag tn-b-flock' }, uiIcon('star'), h('span', null, '体验日：好鱼今天也会上钩')) : null;
-      const touch = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
+      const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
       const keyHint = touch ? h('span', { class: 'tn-b-fkeys tn-small tn-muted' }, uiIcon('hand'), '点一下屏幕收竿')
         : h('span', { class: 'tn-b-fkeys tn-small tn-muted' }, h('span', { class: 'tn-key' }, 'E'), h('span', { class: 'tn-key tn-b-space' }, '空格'), '或点一下 收竿');
       // 时机条：外框用 bar.png，中间绿色一段，游标是一根带箭头的小棍

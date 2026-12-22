@@ -14,7 +14,7 @@ const KEY = 'town.letter.v1';
 const OLD_KEY = 'town.guide.v1';   // 以前的步骤条：没有它也没有体验日的号，按老办法认新号
 const ZH = '零一二三四五六七八九十';
 const zh = (n) => (n >= 0 && n <= 10 ? ZH[n] : String(n));
-const coarse = () => typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
+const coarse = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 function readSave() { try { const v = JSON.parse(localStorage.getItem(KEY)); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
 function writeSave(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* 隐私模式：这一局记得就行 */ } }
 function hadOldGuide() { try { return !!localStorage.getItem(OLD_KEY); } catch (e) { return true; } }
@@ -62,7 +62,7 @@ export default function register(ui, game) {
   const max = (C.MASTERY && C.MASTERY.max) || 2;
 
   // ================================================================ 信
-  ui.registerPanel('letter', () => openPanel({ name: 'letter', title: '镇长的信', icon: 'note', width: 270, live: true, coins: false, cls: 'tn-v-letter', render }));
+  ui.registerPanel('letter', () => openPanel({ name: 'letter', title: '镇长的信', icon: 'pix:letter', width: 270, live: true, coins: false, cls: 'tn-v-letter', render }));
   ui.letter = () => ui.open('letter');
 
   function render(body) {
@@ -147,7 +147,7 @@ export default function register(ui, game) {
   const text = h('span', { class: 'tn-v-tctext' });
   const pips = h('span', { class: 'tn-v-tcpips', 'aria-hidden': 'true' });
   const card = h('button', { type: 'button', class: 'tn-v-trialcard', 'aria-label': '镇长的信' },
-    h('span', { class: 'tn-v-tcenv' }, env), h('span', { class: 'tn-col tn-v-tccol' }, h('span', { class: 'tn-v-tctop' }, tag, pips), text));
+    h('span', { class: 'tn-v-tcenv' }, env), h('span', { class: 'tn-col tn-v-tccol' }, h('span', { class: 'tn-v-tctop' }, tag), text, pips));
   card.addEventListener('click', () => { sfx('click'); card.classList.remove('new'); const c = currentPanel(); if (c && c.name === 'letter') ui.close(); else ui.open('letter'); });
   tooltip(card, () => (card.classList.contains('mini') ? '镇长的信' : ''));
   let hold = 0, holdT = 0; // 刚做完一步：先停在打勾的样子一下
@@ -165,17 +165,18 @@ export default function register(ui, game) {
     card.classList.remove('ok');
     tag.textContent = ''; text.textContent = ''; pips.textContent = '';
     if (!on) { card.classList.remove('all'); card.setAttribute('aria-label', '镇长的信'); return; }
-    const i = curIndex(), n = TRIAL.steps.length, done = doneIds();
+    const i = curIndex(), done = doneIds();
     if (i < 0) {
       card.classList.add('all');
       tag.textContent = '体验日 · 都做完了';
       text.textContent = '挑两门最喜欢的手艺';
     } else {
       card.classList.remove('all');
-      tag.textContent = '体验日 · ' + (done.length + 1) + '/' + n;
+      tag.textContent = '体验日';
       text.textContent = TRIAL.steps[i].title;
     }
-    TRIAL.steps.forEach((st, k) => pips.appendChild(h('i', { class: [done.includes(st.id) && 'on', k === i && 'cur'] })));
+    // 七门手艺的小徽章：做完一件亮一枚
+    TRIAL.steps.forEach((st, k) => pips.appendChild(h('i', { class: [done.includes(st.id) && 'on', k === i && 'cur'] }, uiIcon(craftInfo(st.craft).icon))));
     card.setAttribute('aria-label', '体验日：' + tag.textContent + '，' + text.textContent + '。点开看镇长的信');
   }
   function celebrate(id) {
@@ -185,7 +186,6 @@ export default function register(ui, game) {
     card.classList.remove('mini', 'all'); card.classList.add('ok');
     tag.textContent = '做到了';
     text.textContent = st.title;
-    pips.textContent = '';
     card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
     sfx('coin');
     hold = Date.now() + 1300;

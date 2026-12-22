@@ -43,8 +43,7 @@
 .tn-b-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: calc(3 * var(--u)); border-width: calc(3 * var(--u)); padding: 0 calc(1 * var(--u)) 0 0; }
 .tn-b-row > .tn-inset { width: calc(20 * var(--u)); height: calc(20 * var(--u)); position: relative; }
 .tn-b-act .tn-step.tn-b-hide { visibility: hidden; }
-.tn-b-qty { position: absolute; right: calc(-2 * var(--u)); bottom: calc(-2 * var(--u)); font-size: 12px; font-weight: 800; line-height: 1; color: var(--cream);
-  text-shadow: var(--u) 0 0 var(--ink), calc(-1 * var(--u)) 0 0 var(--ink), 0 var(--u) 0 var(--ink), 0 calc(-1 * var(--u)) 0 var(--ink); }
+.tn-b-qty { position: absolute; right: 0; bottom: 0; font-size: 15px; font-weight: 800; line-height: 1; color: var(--cream); text-shadow: var(--tn-numedge); }
 .tn-b-mwho { gap: calc(1 * var(--u)); }
 .tn-b-seller { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); }
 .tn-b-seller .tn-ico { --s: 1; }
@@ -104,13 +103,8 @@
 .tn-b-recipe.off .tn-b-in .tn-ico { filter: none; }
 .tn-b-in.no b { color: var(--bad); }
 .tn-b-recipe .tn-buy .tn-btn .tn-ico { --s: calc(var(--px) - 1); }
-/* 做不了的卡：整张淡一点，但缺的原料还是红的，看得清缺什么 */
+/* 做不了的卡：东西照样是彩色的，看得清想做什么；缺的原料标红，只是没有按钮 */
 .tn-b-recipe.tn-shopcard.off { filter: none; opacity: 1; }
-.tn-b-recipe.off > .tn-inset { opacity: .7; }
-.tn-b-recipe.off > .tn-inset .tn-ico { filter: grayscale(1); opacity: .65; }
-.tn-b-recipe.off .tn-name, .tn-b-recipe.off .tn-b-eat { color: var(--muted); }
-.tn-b-recipe.off .tn-badge { border-image-source: url(../../assets/ui/button_disabled.png); color: var(--muted); }
-.tn-b-recipe.off .tn-buy .tn-btn { flex: 1; }
 .tn-b-nocook { display: flex; align-items: center; gap: calc(3 * var(--u)); color: var(--muted); font-size: 15px; padding: calc(2 * var(--u)) calc(2 * var(--u)) 0; }
 .tn-b-nocook .tn-ico { opacity: .7; }
 
@@ -170,9 +164,8 @@
 .tn-b-preview { display: block; image-rendering: pixelated; cursor: pointer; }
 .tn-b-turn { justify-content: center; gap: calc(2 * var(--u)); }
 .tn-b-lookright { display: grid; gap: calc(3 * var(--u)); align-content: start; }
-.tn-b-lrow { display: grid; grid-template-columns: calc(16 * var(--u)) auto minmax(0, 1fr) auto; align-items: center; gap: calc(2 * var(--u)); }
-.tn-b-lrow .tn-step-b .tn-ico { --s: calc(var(--px) - 1); }
-.tn-b-sws { display: flex; flex-wrap: wrap; gap: calc(1 * var(--u)); justify-content: center; }
+.tn-b-lrow { display: grid; grid-template-columns: calc(16 * var(--u)) minmax(0, 1fr); align-items: center; gap: calc(2 * var(--u)); }
+.tn-b-sws { display: flex; flex-wrap: wrap; gap: calc(1 * var(--u)); }
 .tn-b-sw { padding: 0; border: 0; background: none; line-height: 0; position: relative; }
 .tn-b-sw canvas { display: block; image-rendering: pixelated; }
 .tn-b-sw:hover:not(.on) { transform: translateY(calc(-1 * var(--u))); }
@@ -191,7 +184,7 @@
   .tn-b-lookwrap { grid-template-columns: 1fr; gap: calc(3 * var(--u)); }
   .tn-b-lookleft { grid-template-columns: auto auto; align-items: center; justify-content: center; }
   .tn-b-turn { flex-direction: column; }
-  .tn-b-lrow { grid-template-columns: calc(14 * var(--u)) auto minmax(0, 1fr) auto; gap: calc(1 * var(--u)); }
+  .tn-b-lrow { grid-template-columns: calc(14 * var(--u)) minmax(0, 1fr); gap: calc(1 * var(--u)); }
   .tn-b-namerow { grid-template-columns: calc(14 * var(--u)) minmax(0, 1fr); }
   .tn-b-lookfoot { position: sticky; bottom: calc(-4 * var(--u)); background-color: var(--cream); padding-bottom: calc(2 * var(--u)); margin-top: calc(3 * var(--u)); }
 }
@@ -217,7 +210,7 @@
 .tn-b-ava { display: block; image-rendering: pixelated; }
 .tn-b-crops { display: inline-flex; align-items: center; gap: 0; margin-left: calc(1 * var(--u)); color: var(--muted); }
 .tn-b-crops .tn-ico { --s: 1; }
-.tn-b-on { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); font-size: 12px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.tn-b-on { display: inline-flex; align-items: center; gap: calc(3 * var(--u)); font-size: 12px; font-weight: 800; color: var(--muted); white-space: nowrap; }
 .tn-b-on i { width: calc(3 * var(--u)); height: calc(3 * var(--u)); background: var(--paper2); box-shadow: none; outline: var(--u) solid var(--ink); outline-offset: 0; }
 .tn-b-on.yes { color: var(--good); }
 .tn-b-on.yes i { background: #7CC576; }
