@@ -1,7 +1,9 @@
 /* 背包：左边按类别分组的格子，右边选中那样东西的卡片（大图标、名字、一句说明、收购价；食物能吃，种子能拿在手里）。
-   完整版：衣服能“穿上”（动作 wear）；家具写怎么摆（在自己家里能直接拿在手里）；工具包、好工具写用处。 */
-import { h, openPanel, itemIcon, uiIcon, badge, button, coins, itemName, durationText, emptyState, tooltip, SEASON_ZH, sfx } from './core.js';
+   完整版：衣服能“穿上”（动作 wear）；家具写怎么摆（在自己家里能直接拿在手里）；工具包、好工具写用处。
+   右边的“配方”：左边换成这样东西怎么做、能做成什么，点图标一样一样翻下去（recipes.js）。 */
+import { h, openPanel, itemIcon, uiIcon, badge, button, coins, itemName, durationText, emptyState, tooltip, SEASON_ZH, sfx, currentPanel } from './core.js';
 import { cssV2, itemUse, lockTag } from './info.js';
+import { recipeBook, hasRecipes, usedIn } from './recipes.js';
 
 const GROUPS = [
   ['seed', '种子'], ['crop', '作物'], ['fish', '鱼'], ['forage', '采集'], ['food', '食物'],
@@ -16,7 +18,20 @@ const QUIPS = ['背包空空的，像刚搬来的那天。', '空的。去地里
 export default function register(ui, game) {
   cssV2();
   let selected = null;
+  let gridY = 0;   // 翻配方之前格子滚到哪儿，回来还在那儿
+  const book = recipeBook(game, {
+    card: (id, foot) => side(id, foot), tagCard,
+    turned: () => {   // 翻了一页（或者回背包）：重画，从头看起
+      const p = currentPanel();
+      if (!p || p.name !== 'bag') return;
+      p.el.classList.toggle('tn-r-open', book.on);   // 翻页时面板一样高，不忽高忽矮
+      p.rerender();
+      p.body.scrollTop = book.on ? 0 : gridY;
+      if (!p.el.contains(document.activeElement)) p.el.focus({ preventScroll: true });
+    },
+  });
   ui.registerPanel('bag', (params) => {
+    book.reset();
     if (params && params.item) selected = params.item;
     return openPanel({ name: 'bag', title: '背包', icon: 'bag', width: 250, live: true, render: (body, panel) => render(body, panel) });
   });
@@ -28,7 +43,7 @@ export default function register(ui, game) {
       const c = C.CROPS[it.crop];
       return c ? c.seasons.map((s) => SEASON_ZH[s]).join('、') + '天能种，浇着水 ' + durationText(c.growMs) + '熟，一次收 ' + c.yield + ' 个' + (c.regrow ? '，收完还会再长' : '') + '。' : '';
     }
-    if (it.cat === 'crop') { const c = C.CROPS[id]; return '自己种的' + (c && c.regrow ? '，一棵能收好几茬' : '') + '。可以卖，也能做菜。'; }
+    if (it.cat === 'crop') { const c = C.CROPS[id]; return '自己种的' + (c && c.regrow ? '，一棵能收好几茬' : '') + '。可以卖' + (usedIn(C, id) ? '，也能做菜' : '') + '。'; }
     if (it.cat === 'fish') { const k = C.FISH_KIND[id] || { base: id, grade: 0 }, f = C.FISH[k.base], top = (game.state.best || {})[k.base]; const where = f ? f.spots.map((s) => (C.SPOTS[s] || {}).name || s).join('、') : ''; return (f ? ((C.RARITY[f.rarity] || {}).name || '') + '的鱼，' + where + '里钓的。' : '') + (k.grade === 2 ? '太大了舍不得吃，挂在家里墙上给大家看！' : k.grade === 1 ? '个头大，比普通的值钱。' : '') + (top ? '钓过最长的 ' + top + ' 厘米。' : ''); }
     if (it.cat === 'forage') return FORAGE_DESC[id] || itemUse(id, C) || '野外采的。';
     if (['gear', 'material', 'cloth', 'furniture'].includes(it.cat)) return itemUse(id, C);
@@ -38,6 +53,8 @@ export default function register(ui, game) {
   }
 
   function render(body, panel) {
+    panel.setTitle(book.on ? '配方' : '背包');
+    if (book.on) return book.render(body);
     const s = game.state, C = game.content;
     const inv = s.inv || {};
     const ids = Object.keys(inv).filter((id) => inv[id] > 0 && C.ITEMS[id]);
@@ -65,7 +82,8 @@ export default function register(ui, game) {
   // 物品按内容表里的顺序排（作物、种子、鱼、采集、食物……），每次打开位置都一样
   function byOrder(a, b) { const keys = Object.keys(game.content.ITEMS); return keys.indexOf(a) - keys.indexOf(b); }
 
-  function side(id) {
+  /* 右边那张卡。foot：正在翻配方，底下只留一个“回背包” */
+  function side(id, foot) {
     const C = game.content, it = C.ITEMS[id], s = game.state;
     const now = game.now();
     const card = h('div', { class: 'tn-bag-side tn-card' },
@@ -75,9 +93,10 @@ export default function register(ui, game) {
       h('div', { class: 'tn-bag-desc' }, describe(id)),
       // 自己种 / 钓 / 做要精通哪门（种子的按钮上已经写了，这里不重复）
       it.cat === 'seed' ? null : lockTag(game, id, true),
-      h('div', { class: 'tn-kv' }, '有', h('b', { class: 'tn-num' }, '× ' + s.inv[id])),
+      h('div', { class: 'tn-kv' }, '有', h('b', { class: 'tn-num' }, '× ' + ((s.inv || {})[id] || 0))),
       it.sell ? h('div', { class: 'tn-kv' }, '收购站', coins(it.sell)) : null,
     );
+    if (foot) { card.appendChild(homeButton(foot)); return card; }
     if (it.cat === 'food') {
       const cur = game.rules.staminaNow(s, now), max = game.rules.staminaMax(s);
       const full = cur >= max;
@@ -102,8 +121,23 @@ export default function register(ui, game) {
       if (atHome) card.appendChild(button({ label: holding ? '已经拿在手里' : '拿着去摆', disabled: holding, onClick: () => { game.setTool(id); ui.close(); ui.toast('对着' + (C.FURNITURE[id].wall ? '后墙按 E 挂上' : '地板按 E 摆上') + itemName(id), 'info'); } }));
       else card.appendChild(h('p', { class: 'tn-v-baghint' }, uiIcon('home'), C.FURNITURE[id].wall ? '回家才能挂' : '回家才能摆'));
     }
+    const can = hasRecipes(C, id);
+    const rb = button({ label: can ? '配方' : '没有配方', icon: can ? 'pix:recipe' : null, kind: 'plain', disabled: !can, onClick: () => { const p = currentPanel(); gridY = p ? p.body.scrollTop : 0; book.open(id); } });
+    rb.dataset.key = 'bag:recipe';
+    card.appendChild(rb);
     return card;
   }
+  /* “任意一条鱼”：不是一样东西，卡片单画 */
+  function tagCard(tag, foot) {
+    const C = game.content, t = C.TAGS[tag] || { name: '任意', ids: [] }, inv = game.state.inv || {};
+    return h('div', { class: 'tn-bag-side tn-card' },
+      h('div', { class: 'tn-inset' }, uiIcon(tag === 'fish' ? 'fish' : 'help')),
+      h('div', { class: 'tn-name' }, t.name),
+      h('div', { class: 'tn-bag-desc' }, '随便哪一样都能用。做的时候先用最便宜的，贵的给你留着。'),
+      h('div', { class: 'tn-kv' }, '一共有', h('b', { class: 'tn-num' }, '× ' + t.ids.reduce((n, id) => n + (inv[id] || 0), 0))),
+      homeButton(foot));
+  }
+  function homeButton(foot) { const b = button({ label: '回背包', icon: 'bag', kind: 'plain', onClick: foot.onClick }); b.dataset.key = foot.key; return b; }
 
   function primary(id) {
     const it = game.content.ITEMS[id];
