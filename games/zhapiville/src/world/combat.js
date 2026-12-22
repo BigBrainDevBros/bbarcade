@@ -16,7 +16,7 @@ const REACH = 25;                           /* 剑能够着多远（从胸口算
 const MOB_R = 7;                            /* 怪的半径 */
 const TOUCH = 10;                           /* 怪和主角离这么近算碰到 */
 const HOPPY = { slime: 1, slimep: 1, puff: 1 };
-const NOOP = { enter() {}, update() {}, queue() {}, draw() {}, frozen: () => false, active: () => false, mobAhead: () => null, mobAt: () => null, swing: () => false, attack: () => false, canSwing: () => false, hint: () => null, hp: () => null, shake: () => ({ x: 0, y: 0 }), hidePlayer: () => false, healFull() {} };
+const NOOP = { list: () => [], enter() {}, update() {}, queue() {}, draw() {}, frozen: () => false, active: () => false, mobAhead: () => null, mobAt: () => null, swing: () => false, attack: () => false, canSwing: () => false, hint: () => null, hp: () => null, shake: () => ({ x: 0, y: 0 }), hidePlayer: () => false, healFull() {} };
 
 export function createCombat(ctx) {
   try { return makeCombat(ctx); } catch (e) { console.warn('[combat] 打怪没开：' + (e && e.message)); return NOOP; }
@@ -307,6 +307,8 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
   return {
     enter: safe(enter), update: safe(update), draw: safe(draw),
     frozen: () => !broken && stop > 0 && !!level,
+    /* 还站着的怪（指路用） */
+    list: () => (broken || !level ? [] : mobs.filter((m) => m.state !== 'dying' && m.state !== 'gone')),
     active: () => !broken && !!level,
     mobAhead: safe(mobAhead, null), mobAt: safe(mobAt, null),
     swing: safe(swing, false), queue: () => { if (!broken && level && !down) buffered = time; }, attack: safe(attack, false), canSwing: safe(canSwing, false), hint: safe(hint, null),

@@ -102,8 +102,8 @@ export function createXmasWorld({ game, art, gfx, effects }) {
       if (a) dyn.add(art.frame(a.frames[Math.floor(time * a.fps) % a.frames.length]), s.x - 14 + ((k * 11) % 29), s.y - 4 - ((k * 23) % Math.max(20, s.tall - 6)), z);
       if (s.x > v.x + 6 && s.x < v.x + v.w - 6 && y > v.y + 8 && s.y - s.tall * 0.5 < v.y + v.h) seen = true;
     }
-    if (seen || scene.map.id !== 'town' || game.paused) return;
-    /* 树不在画面里：在屏幕边上指一下 */
+    if (seen || scene.map.id !== 'town' || game.paused || (game.world && game.world.guide && game.world.guide.busy())) return;
+    /* 树不在画面里：在屏幕边上指一下（正在指路时让开，免得两个箭头打架） */
     const s = trees[0], cx = v.x + v.w / 2, cy = v.y + v.h / 2, dx = s.x - cx, dy = s.y - s.tall * 0.5 - cy;
     const mx = v.w / 2 - 20, top = v.h / 2 - 34, bot = v.h / 2 - 48, my = dy < 0 ? top : bot;
     const k = Math.min(mx / Math.max(1, Math.abs(dx)), my / Math.max(1, Math.abs(dy)), 1), d = ((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8;

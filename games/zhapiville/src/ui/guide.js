@@ -3,6 +3,7 @@
    - 镇长的信（面板 'letter'，也可以 ui.letter() / game.ui.letter()）：体验日里每门手艺一件小事，做完一件亮下一件；
      全做完或者体验日过完，请玩家选两门手艺（打开选专精）。体验日过完、老号没有体验日时，信里讲精通是干什么的。
    - 左上角状态卡下面一张小卡：体验日里写现在这一件，点开就是信；体验日以后缩成一个小信封，随时能再打开。
+     指路（way.js）开着的时候它一直是小信封，现在做哪一件由指路的小卡说；玩家把指路收起来才换回这张卡。
    - 自家门口的信箱（world 里按 E）也打开这封信。
    步骤、礼包都在 content.js 的 TRIAL 里（规则也用同一份）：加一门手艺只要在那儿加一条。
    做没做到看规则发的事件（trial_step / trial_all / trial_end），状态存在存档里，换设备也一样。
@@ -152,15 +153,17 @@ export default function register(ui, game) {
   tooltip(card, () => (card.classList.contains('mini') ? '镇长的信' : ''));
   let hold = 0, holdT = 0; // 刚做完一步：先停在打勾的样子一下
 
+  const wayOn = () => !!(ui.way && ui.way.on());
   function mount() {
-    const col = document.querySelector('.tn-leftcol');
+    /* 指路的小卡（way.js）开着：现在做哪一件由它说，这儿只留一个小信封，排在徽章那一行 */
+    const col = document.querySelector(wayOn() ? '.tn-v-leftrow' : '.tn-leftcol');
     if (col && card.parentNode !== col) col.appendChild(card);
     else if (!col && !card.parentNode) uiRoot().appendChild(card);
   }
   function paint() {
     mount();
     if (Date.now() < hold) return;
-    const on = trialOn(game);
+    const on = trialOn(game) && !wayOn();
     card.classList.toggle('mini', !on);
     card.classList.remove('ok');
     tag.textContent = ''; text.textContent = ''; pips.textContent = '';
@@ -182,6 +185,7 @@ export default function register(ui, game) {
   function celebrate(id) {
     const st = TRIAL.steps.find((x) => x.id === id);
     if (!st) return;
+    if (wayOn()) { sfx('coin'); return; }   /* 打勾由指路的小卡来 */
     mount();
     card.classList.remove('mini', 'all'); card.classList.add('ok');
     tag.textContent = '做到了';
@@ -237,6 +241,7 @@ export default function register(ui, game) {
     paint();
   });
   game.on('state', () => paint());
+  game.on('way', () => { hold = 0; paint(); });
 
   // 换日：体验日到点了，发一个 trial_end 让状态落地（规则里下一个动作也会结束它，这里是为了界面马上变）
   let endTried = -1;

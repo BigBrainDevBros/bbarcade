@@ -15,6 +15,7 @@ import { createCharFactory, Actor } from './chars.js';
 import { createCombat } from './combat.js';
 import { createXmasWorld } from './xmas.js';
 import { createMusic } from '../engine/music.js';
+import { createGuide } from './guide.js';
 
 const SPEED = 74;                       /* 主角每秒走多少像素（约 4.6 格） */
 const REACH = 30;                       /* 离目标多近才够得着 */
@@ -103,6 +104,17 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     charAnims() { return chars.anims || {}; },
     hats() { return (chars.raw && chars.raw.hatNames) || []; },
   };
+  /* 指路：脚下的光点和目的地上头的小牌子（去哪儿由界面交过来） */
+  const guide = world.guide = createGuide({ gfx, art, game, base, w: {
+    cur: () => cur, player, view, plot: myPlot, target: () => target, hint, fishing: () => !!fishAt, project: () => project, mobs: combat.list,
+    gone: () => new Set([...taken[2], ...taken[3]]),
+    help() {   /* 同镇邻居家锄过又干着的地（世界像素） */
+      const out = []; if (cur !== scenes.town || view.visiting) return out;
+      for (const m of members) { const p = m.uid !== myUid() && m.plot && cur.map.plots[m.slot]; if (!p) continue;
+        for (let y = 0; y < PLOT_H; y++) for (let x = 0; x < PLOT_W; x++) { let v = null; try { v = rules.cellView({ plot: m.plot }, x, y, game.now()); } catch (e) { v = null; } if (v && v.crop && !v.wet && !v.crop.ripe) out.push([(p.farm.x + x) * TILE + 8, (p.farm.y + y) * TILE + 8]); } }
+      return out;
+    },
+  } });
 
   /* ---------------- 提示：对着的东西能干什么 ---------------- */
   function hint() {
@@ -635,6 +647,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     for (const p of peers.values()) if (p.actor) drawActor(p.actor);
     if (!combat.hidePlayer()) drawActor(player);   /* 挨打以后闪一秒 */
     xm.draw(dyn, cur, furn);
+    guide.draw(dyn, soft);
     mobLayer.begin(); combat.draw(dyn, mobLayer); mobLayer.end();
     /* 光标：对着的那一格 / 那个东西 */
     if (target && !game.paused && (art.has('cursor_tile_0') || art.has('cursor_tile'))) {
@@ -714,6 +727,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     combat.update(dt, game.paused || switching);
     for (const p of peers.values()) peerUpdate(p, dt);
     xm.tick(dt, cur, [player, ...[...peers.values()].map((p) => p.actor)], furn);
+    guide.tick(dt);
     for (const e of effects) e.t += dt;
     /* 自己地里熟了的，隔一会儿闪一下，提醒该收了 */
     ripeT += dt; if (ripeT > 0.7) { ripeT = 0; if (ripe.length && cur === scenes.town && art.anim('sparkle')) { const r = ripe[(Math.random() * ripe.length) | 0]; effects.push({ anim: 'sparkle', x: r[0] + ((Math.random() * 7) | 0) - 3, y: r[1] + ((Math.random() * 6) | 0), t: 0 }); } }
