@@ -46,7 +46,7 @@ def trophy(sp):
     """挂墙木牌 32×26：盾形木板、金边牌子、鱼"""
     o=Px(34,28)
     def board(x,y):
-        u=(x-17)/15.4; v=(y-12.5)/11.6; q=abs(u)**3.2+abs(v)**2.6
+        u=(x-17)/13.8; v=(y-12.5)/11.6; q=abs(u)**3.2+abs(v)**2.6
         if q>1: return None
         if q>.80: return '#D29A68' if u+v<0 else '#7E5131'
         k=int(y)%4
@@ -54,7 +54,7 @@ def trophy(sp):
     o.fill(board); 
     for L in range(30,12,-1):     # 能放进木牌的最大一条
         f=draw(sp,L).crop()
-        if f.w<=26 and f.h<=17: break
+        if f.w<=24 and f.h<=17: break
     # 鱼的影子
     sh=Px(34,28); X=int(17-f.w/2); Y0=int(11.5-f.h/2)
     for y in range(f.h):

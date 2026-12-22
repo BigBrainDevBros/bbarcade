@@ -274,6 +274,8 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       const x = (HOME_ORIGIN.x + it.x + w / 2) * TILE;
       const y = m.wall ? 2 * TILE - 1 : (HOME_ORIGIN.y + it.y + h) * TILE - (m.flat ? 0 : 2);
       const p = { frame: m.fish ? 'f_giant_' + m.fish : it.id, x, y, flat: !!m.flat, nofoot: !!m.wall || !!m.flat, foot: [w * TILE - 4, Math.min(10, h * TILE - 4)] };
+      /* 大鱼木牌正好挂在窗上：先把那格窗糊成墙，免得牌子底下露出半截窗框 */
+      if (m.fish) for (let wx = it.x; wx < it.x + w; wx++) if (wx === 2 || wx === 6) extra.push({ frame: 'wall_in', x: (HOME_ORIGIN.x + wx + 0.5) * TILE, y: 2 * TILE - 1, flat: true, nofoot: true, foot: [0, 0] });
       extra.push(p);
       furn.push({ i, item: it, meta: m, px: x, py: y, x, y: m.wall ? y + 10 : y - (m.flat ? h * TILE / 2 : 4) });
     });

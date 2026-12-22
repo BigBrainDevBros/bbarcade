@@ -41,9 +41,9 @@ export function createXmasWorld({ game, art, gfx, effects }) {
     if (!a || !a.look || a.look.hat !== HAT) return;
     const at = next.get(a) || 0;
     if (!ok || time < at) return;
-    next.set(a, time + (a.moving ? 0.07 + Math.random() * 0.07 : 0.5 + Math.random() * 0.6));
+    next.set(a, time + (a.moving ? 0.045 + Math.random() * 0.05 : 0.5 + Math.random() * 0.6));
     if (flakes.length > 240) return;
-    flakes.push({ x: a.x + (Math.random() - 0.5) * 18, y: a.y - 24 - Math.random() * 10, vx: (Math.random() - 0.5) * 8, vy: 11 + Math.random() * 9, t: 0, life: 1.2 + Math.random() * 0.9, k: Math.random() < 0.35 ? 0 : Math.random() < 0.7 ? 1 : 2, ph: Math.random() * 6, foot: a.y + 2 + Math.random() * 3 });
+    flakes.push({ x: a.x + (Math.random() - 0.5) * 18, y: a.y - 24 - Math.random() * 10, vx: (Math.random() - 0.5) * 8, vy: 11 + Math.random() * 9, t: 0, life: 1.2 + Math.random() * 0.9, k: Math.random() < 0.2 ? 0 : Math.random() < 0.6 ? 1 : 2, ph: Math.random() * 6, foot: a.y + 2 + Math.random() * 3 });
   }
 
   /** 每帧：people = 画面里的人（Actor），scene = 现在的场景，furn = 家里摆着的 [{ item, x, y }] */
@@ -95,7 +95,7 @@ export function createXmasWorld({ game, art, gfx, effects }) {
     const trees = treesOf(scene); if (!trees.length || !claimable()) return;
     let seen = false;
     for (const s of trees) {
-      const bob = Math.round(Math.sin(time * 3 + s.x) * 2), y = s.y - s.tall - 7 + bob;
+      const bob = Math.round(Math.sin(time * 3 + s.x) * 2), y = s.y - s.tall - 13 + bob;
       dyn.add(art.frame(BOX[Math.floor(time * 0.8) % 3]), s.x, y, Z.fx);
       dyn.add(art.frame('xptr_2'), s.x, y + 9, Z.fx);
       const k = Math.floor(time * 3), a = art.anim('xspark');
