@@ -1,0 +1,410 @@
+/* 小画：用游戏自己的图（地面、房子、树、作物、怪、人）拼出来的像素场景，会动。“怎么玩”用它代替整段的字。
+   - 画里的主角就是玩家自己现在的样子（game.world.charSprite），旁边的邻居是另外几种样子，只是画，不是镇上真有这个人。
+   - 一张小画 64×44 个像素点，外面一圈墨色描边；一天的那条长画 284×66。大小用 CSS 按 --u 的整数倍放大，像素不糊。
+   - createScenes(game) 给一个小剧场：.canvas(id, k) 要一张画（k：一个像素点占几个 --u），.stop() 全停。
+     画布从页面上拿掉以后自己停；系统设了“减少动态效果”就停在一帧好看的地方，不动。
+   图没加载出来时只留一块纸色的底，不影响旁边的字。 */
+import { h } from './core.js';
+import { ASSET_V } from '../engine/gfx.js';
+
+const FILES = { terrain: 'terrain', props: 'props', crops: 'crops', combat: 'combat', fx: 'fx', items: 'items', icons: 'ui_icons' };
+const BASE = new URL('../../assets/', import.meta.url);
+export const SCENE_W = 64, SCENE_H = 44, DAY_W = 284, DAY_H = 66;
+const INK = '#2B2228', CREAM = '#FFF4DF', PAPER = '#F1DDB9', SHADE = '#E8D7B0', ORANGE = '#F0A04B', GOLD = '#F0C04B', WOOD = '#B07A4F', WOOD_L = '#D29A68', WOOD_D = '#7E5131', GREEN = '#7CC576';
+
+// ---------------------------------------------------------------- 图：第一次要用的时候才拿，拿一次
+let sheetsP = null;
+function loadAll() {
+  if (sheetsP) return sheetsP;
+  sheetsP = Promise.all(Object.entries(FILES).map(async ([key, file]) => {
+    try {
+      const j = await fetch(new URL(file + '.json', BASE)).then((r) => r.json());
+      const src = new URL(j.image || file + '.png', BASE);
+      if (!src.search) src.search = '?v=' + ASSET_V;
+      const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src.href; });
+      return [key, { img, f: j.frames || {} }];
+    } catch (e) { return [key, null]; }
+  })).then((l) => Object.fromEntries(l));
+  return sheetsP;
+}
+
+// ---------------------------------------------------------------- 画笔：坐标都是画里的像素点
+class Brush {
+  constructor(g, sheets, game, W, H) { this.g = g; this.s = sheets; this.game = game; this.W = W; this.H = H; }
+  put(sheet, name, x, y, o) {
+    const s = this.s[sheet], f = s && s.f[name];
+    if (!f) return;
+    const g = this.g; x = Math.round(x); y = Math.round(y);
+    if (!o) { g.drawImage(s.img, f.x, f.y, f.w, f.h, x, y, f.w, f.h); return; }
+    const sx = o.sx || 0, sy = o.sy || 0, w = o.w || f.w - sx, hh = o.h || f.h - sy;
+    g.save();
+    if (o.a !== undefined) g.globalAlpha = o.a;
+    if (o.rot || o.flip) { // 转 90° 的倍数 / 左右翻：绕自己的中心，像素还是整的
+      g.translate(x + w / 2, y + hh / 2); if (o.flip) g.scale(-1, 1); if (o.rot) g.rotate(o.rot * Math.PI / 2);
+      g.drawImage(s.img, f.x + sx, f.y + sy, w, hh, -w / 2, -hh / 2, w, hh);
+    } else g.drawImage(s.img, f.x + sx, f.y + sy, w, hh, x, y, w, hh);
+    g.restore();
+  }
+  /** 场景里的东西：给底边中点 */
+  prop(name, cx, foot, o) { const f = this.s.props && this.s.props.f[name]; if (f) this.put('props', name, cx - f.w / 2, foot - f.h, o); }
+  item(id, x, y, o) { this.put('items', 'item_' + id, x, y, o); }
+  icon(id, x, y, o) { this.put('icons', 'icon_' + id, x, y, o); }
+  crop(id, stage, x, y) { this.put('crops', 'crop_' + id + '_' + stage, x, y - 16); }
+  fx(name, x, y, o) { this.put('fx', name, x, y, o); }
+  rect(x, y, w, hh, c) { this.g.fillStyle = c; this.g.fillRect(x, y, w, hh); }
+  /** 铺地：names 里的几种地砖换着来，位置固定（不闪） */
+  floor(names, x0 = 0, y0 = 0, x1 = this.W, y1 = this.H) {
+    for (let y = y0, j = 0; y < y1; y += 16, j++) for (let x = x0, i = 0; x < x1; x += 16, i++) this.put('terrain', names[(i * 7 + j * 5 + (i * j) % 3) % names.length], x, y, { w: Math.min(16, x1 - x), h: Math.min(16, y1 - y) });
+  }
+  grass(y0 = 0, y1 = this.H, x0 = 0, x1 = this.W) { this.floor(['grass_15_a', 'grass_15_b', 'grass_15_a', 'grass_15_c', 'grass_15_a', 'grass_15_d'], x0, y0, x1, y1); }
+  /** 一个人：脚底中点；dir 'down' | 'up' | 'right' | 'left' */
+  who(look, act, dir, n, cx, foot) {
+    const w = this.game.world, kind = dir === 'left' || dir === 'right' ? 'side' : dir;
+    const max = act === 'walk' || (act === 'idle' && kind === 'down') ? 4 : act === 'use' ? 3 : 2;
+    const sp = w && w.charSprite ? w.charSprite(look, act + '_' + kind + '_' + (Math.floor(n) % max)) : null;
+    if (!sp) return;
+    const g = this.g; cx = Math.round(cx); foot = Math.round(foot);
+    this.shadow(cx, foot);
+    g.save();
+    if (dir === 'left') { g.translate(cx * 2, 0); g.scale(-1, 1); }
+    g.drawImage(sp.canvas, sp.x, sp.y, sp.w, sp.h, cx - 12, foot - 30, sp.w, sp.h);
+    g.restore();
+  }
+  shadow(cx, foot, w = 14) { const g = this.g; g.fillStyle = 'rgba(43,34,40,.28)'; g.fillRect(cx - w / 2 + 1, foot - 1, w - 2, 1); g.fillRect(cx - w / 2, foot, w, 1); g.fillRect(cx - w / 2 + 1, foot + 1, w - 2, 1); }
+  /** 头顶的小气泡，里面一样东西；x,y 是气泡尖 */
+  bubble(cx, tip, draw, w = 20, hh = 19, col = CREAM) {
+    const x = Math.round(cx - w / 2), y = Math.round(tip - hh - 3);
+    this.rect(x + 1, y, w - 2, hh, INK); this.rect(x, y + 1, w, hh - 2, INK);
+    this.rect(x + 1, y + 1, w - 2, hh - 2, col); this.rect(x + 1, y + hh - 2, w - 2, 1, SHADE);
+    const m = Math.round(cx);
+    this.rect(m - 3, y + hh - 1, 6, 1, INK); this.rect(m - 2, y + hh - 1, 4, 1, col); this.rect(m - 2, y + hh, 4, 1, INK); this.rect(m - 1, y + hh, 2, 1, col); this.rect(m - 1, y + hh + 1, 2, 1, INK);
+    draw(x + Math.floor((w - 16) / 2), y + Math.floor((hh - 16) / 2));
+  }
+  /** 体力 / 进度条 */
+  bar(x, y, w, f, col) { this.rect(x + 1, y, w - 2, 6, INK); this.rect(x, y + 1, w, 4, INK); this.rect(x + 1, y + 1, w - 2, 4, '#6B5560'); const n = Math.round((w - 2) * f); this.rect(x + 1, y + 1, n, 4, col); this.rect(x + 1, y + 1, n, 1, '#FFF1A8'); }
+}
+
+// ---------------------------------------------------------------- 小算式
+const seq = (t, len) => ((t % len) + len) % len;              // 一段循环走到第几秒
+const at = (t, a, b) => t >= a && t < b;
+const lerp = (a, b, f) => a + (b - a) * Math.max(0, Math.min(1, f));
+const hop = (f, k) => -Math.sin(Math.max(0, Math.min(1, f)) * Math.PI) * k;
+const beat = (t, fps) => Math.floor(t * fps);
+
+// 邻居们的样子（随便挑的几身；主角用玩家自己的）
+const PALS = [
+  { skin: 1, hair: 3, hairStyle: 1, shirt: 1, pants: 2, hat: -1 },
+  { skin: 0, hair: 5, hairStyle: 2, shirt: 4, pants: 3, hat: 0 },
+  { skin: 2, hair: 0, hairStyle: 3, shirt: 2, pants: 1, hat: -1 },
+];
+
+// ---------------------------------------------------------------- 每张画：still 是不动的时候停在第几秒
+const SCENES = {
+  // 睡一觉，体力从空涨到满
+  stamina: { still: 3.4, draw(d, t, me) {
+    d.rect(0, 0, 64, 20, '#3A3560');
+    for (let x = 0; x < 64; x += 16) d.put('terrain', x === 16 ? 'wall_in_window' : 'wall_in', x, 4);
+    d.rect(18, 6, 12, 11, '#2E3A66'); d.rect(25, 8, 3, 3, '#FFF1A8'); d.rect(20, 9, 1, 1, CREAM); d.rect(22, 13, 1, 1, CREAM);
+    d.rect(23, 6, 1, 11, INK); d.rect(18, 11, 12, 1, INK);
+    d.rect(0, 0, 64, 20, 'rgba(43,34,72,.35)');
+    d.floor(['floor_wood', 'floor_wood_b'], 0, 20);
+    d.rect(0, 20, 64, 24, 'rgba(43,34,72,.28)');
+    // 床：枕头在左，人侧躺，被子盖到脖子
+    d.prop('f_bed', 24, 41);
+    const w = d.game.world, sp = w && w.charSprite ? w.charSprite(me, 'idle_side_0') : null, g = d.g;
+    if (sp) { g.save(); g.translate(20, 27); g.rotate(-Math.PI / 2); g.drawImage(sp.canvas, sp.x + 2, sp.y, 20, 16, -10, -10, 20, 16); g.restore(); }
+    const br = beat(t, 1.5) % 2;
+    d.rect(26, 23 - br, 13, 13 + br, INK); d.rect(26, 24 - br, 12, 11 + br, '#E5677D'); d.rect(26, 24 - br, 3, 11 + br, CREAM); d.rect(30, 26 - br, 7, 1, '#F58A9E'); d.rect(26, 34, 12, 1, '#B9445C');
+    d.fx('emote_zzz', 26, 6 - (beat(t, 2) % 2));
+    const f = lerp(0.1, 1, seq(t, 4.4) / 3.2);
+    d.icon('stamina', 45, 15); d.bar(44, 32, 17, f, GOLD);
+    if (f >= 1) d.fx('sparkle_' + (beat(t, 6) % 3), 45, 14);
+  } },
+  // 灶台上咕嘟咕嘟，菜跳出来
+  cook: { still: 2.6, draw(d, t, me) {
+    d.grass(); d.floor(['paving_15_a', 'paving_15_c', 'paving_15_b'], 0, 28);
+    d.prop('house_a', 14, 26); d.prop('barrel', 60, 26);
+    const c = seq(t, 4), done = c > 2;
+    d.prop('stove', 46, 40);
+    d.who(me, done ? 'idle' : 'use', 'right', done ? t * 2 : t * 4, 22, 41);
+    for (let i = 0; i < 3; i++) { const p = seq(t * 0.8 + i / 3, 1); d.rect(42 + i * 3 + Math.round(Math.sin(p * 6)), 17 - p * 9, 2, 2, 'rgba(255,255,255,' + (0.8 - p * 0.7).toFixed(2) + ')'); }
+    if (done) { const k = (c - 2) / 0.35; d.bubble(46, 21 + hop(k, 3), (x, y) => d.item(['grilled_fish', 'roast_potato', 'berry_jam'][Math.floor(t / 4) % 3], x, y), 20, 18); }
+    else { const p = c / 2; d.item(['crucian', 'potato', 'berry'][Math.floor(t / 4) % 3], lerp(24, 38, p * 1.4), 12 + hop(p * 1.4, 7), p > 0.72 ? { a: 0 } : null); }
+  } },
+  // 摊位前面：你给我萝卜，我给你铜板
+  trade: { still: 1.1, draw(d, t, me) {
+    d.floor(['paving_15_a', 'paving_15_b', 'paving_15_c', 'paving_15_a']);
+    d.prop('stall_a', 32, 28); d.prop('lamp', 3, 26); d.prop('crate', 58, 22);
+    d.who(me, 'hold', 'right', t * 2, 12, 42); d.who(PALS[0], 'hold', 'left', t * 2 + 1, 52, 42);
+    const c = seq(t, 3), p = c / 1.4;
+    if (c < 1.6) { d.item('turnip', lerp(16, 34, p), 22 + hop(p, 8)); d.item('coin', lerp(34, 16, p), 27 - hop(p, 4)); }
+    else { d.fx('emote_heart', 46, 1); d.item('coin', 16, 27); d.item('turnip', 34, 24); }
+  } },
+  // 一年四块地，各长各的
+  season: { still: 0, draw(d, t) {
+    const cols = [['grass_15_c', 'tree_oak_a', 'turnip', 'spring', '#CDEBFF'], ['grass_15_a', 'tree_oak_b', 'tomato', 'summer', '#A8DCFF'], ['sand_15_a', 'tree_gold', 'pumpkin', 'autumn', '#FFE2B0'], ['snow_15_a', 'tree_snow', 'cabbage', 'winter', '#DCE8F6']];
+    const g = d.g, now = beat(t, 0.8) % 4;
+    cols.forEach(([gr, tree, crop, ic, sky], i) => {
+      const x = i * 16;
+      g.save(); g.beginPath(); g.rect(x, 0, 16, 44); g.clip();
+      d.rect(x, 0, 16, 20, sky);
+      d.put('terrain', gr, x, 16); d.put('terrain', gr, x, 32);
+      d.prop(tree, x + 8, 28);
+      if (i === 0) for (const [a, b] of [[2, 4], [8, 2], [12, 7], [5, 10], [10, 12]]) { d.rect(x + a, b, 2, 2, '#F6A8C0'); d.rect(x + a, b, 1, 1, CREAM); }
+      if (i === 3) for (let k = 0; k < 4; k++) d.rect(x + (k * 5 + 2) % 16, Math.floor(seq(t * 7 + k * 11, 30)), 1, 1, '#FFFFFF');
+      if (i === 2) for (let k = 0; k < 2; k++) d.rect(x + 4 + k * 7 + Math.round(Math.sin(t * 2 + k)), Math.floor(seq(t * 6 + k * 13, 28)), 2, 1, ORANGE);
+      d.put('terrain', 'soil_wet', x, 28);
+      d.crop(crop, 4, x, 26 - (now === i ? 1 : 0));
+      g.restore();
+      if (i) d.rect(x, 0, 1, 44, INK);
+    });
+    const i = now; d.rect(i * 16 + 1, 42, 15, 2, ORANGE);
+  } },
+  // 甩竿、漂沉、收竿
+  fish: { still: 2.75, draw(d, t, me) {
+    for (let y = 0; y < 48; y += 16) for (let x = 16; x < 64; x += 16) d.put('terrain', 'water_' + ((beat(t, 3) + x / 16) % 4), x, y);
+    d.floor(['grass_15_a', 'grass_15_b'], 0, 0, 16);
+    for (let y = 0; y < 48; y += 16) d.put('terrain', 'sand_15_a', 14, y, { w: 6 });
+    for (let y = 0; y < 44; y += 1) { const e = 20 + ((y >> 2) % 3 === 0 ? 1 : 0); d.rect(e, y, 1, 1, '#FFFFFF'); }
+    d.prop('reeds', 57, 16); d.prop('lilypad', 36, 9);
+    const c = seq(t, 4.6), bite = at(c, 2.4, 3), up = c >= 3;
+    d.who(me, up && c < 3.3 ? 'use' : 'hold', 'right', t * 2, 13, 41);
+    d.item('rod', 18, up ? 10 : 14);
+    const bx = 48, by = 29 + (bite ? 2 : beat(t, 2) % 2);
+    const g = d.g; g.fillStyle = CREAM;
+    const x0 = 33, y0 = up ? 14 : 18;
+    if (c > 0.3 && !up) { for (let k = 0; k <= 14; k++) { const p = k / 14; g.fillRect(Math.round(lerp(x0, bx + 3, p)), Math.round(lerp(y0, by, p) + Math.sin(p * Math.PI) * 4), 1, 1); } d.fx(bite ? 'bobber_bite' : 'bobber_' + (beat(t, 2) % 2), bx - 1, by - 2); }
+    if (bite) { d.fx('emote_exclaim', 7, -1); d.fx('splash_1', bx - 5, by - 9); }
+    if (up) { const p = (c - 3) / 0.7; if (p < 1) { d.item('crucian', lerp(bx - 6, 24, p), lerp(24, 6, p) + hop(p, 6)); if (p < 0.4) d.fx('splash_2', bx - 5, 20); } else { d.item('crucian', 24, 4); d.fx('sparkle_' + (beat(t, 6) % 3), 32, 2); } }
+  } },
+  // 七枚徽章，亮两枚
+  craft: { still: 0.7, draw(d, t, me) {
+    d.grass(); d.floor(['dirt_15_a', 'dirt_15_b', 'dirt_15_d'], 0, 30);
+    d.prop('workbench', 12, 34); d.prop('loom', 53, 35);
+    const K = ['craft_farm', 'craft_fish', 'craft_cook', 'craft_smith', 'craft_tailor', 'craft_mine', 'craft_hunt'];
+    const n = Math.floor(t / 1.6) % K.length, a = K[n], b = K[(n + 3) % K.length], p = seq(t, 1.6);
+    d.who(me, 'use', 'down', 0, 32, 42);
+    const y = 3 + hop(p / 0.4, 4);
+    d.icon(a, 3, y); d.icon(b, 45, y);
+    if (p < 0.5) { d.fx('sparkle_' + (beat(p, 6) % 3), 3, y); d.fx('sparkle_' + (beat(p, 6) % 3), 45, y); }
+  } },
+  // 挥一剑，史莱姆噗的一声
+  hunt: { still: 1.02, draw(d, t, me) {
+    d.floor(['forest_15_a', 'forest_15_b', 'forest_15_a', 'forest_15_c']);
+    d.prop('tree_pine', 58, 27); d.prop('tree_pine', 3, 22); d.prop('mushroom_big', 40, 18);
+    const c = seq(t, 3.4);
+    d.who(me, at(c, 0.8, 1.15) ? 'use' : c < 0.8 ? 'hold' : 'idle', 'right', at(c, 0.8, 1.15) ? (c - 0.8) * 8 : t * 2, 18, 41);
+    const mx = c < 0.8 ? lerp(58, 42, c / 0.8) : c < 1.2 ? lerp(42, 48, (c - 0.8) / 0.3) : 48;
+    if (c < 0.8) d.put('combat', 'slime_hop_' + (beat(t, 8) % 4), mx - 10, 19);
+    else if (c < 1.3) { d.put('combat', c < 0.95 ? 'slime_flash' : 'slime_hit', mx - 10, 19); d.put('combat', 'hit_' + Math.min(2, beat(c - 0.8, 7)), mx - 9, 22); }
+    else if (c < 1.8) d.put('combat', 'poof_' + Math.min(3, beat(c - 1.3, 8)), mx - 10, 20);
+    else { d.item('gel', mx - 8, 27 + hop((c - 1.8) / 0.4, 8)); if (c < 2.5) d.fx('sparkle_' + (beat(c, 6) % 3), mx - 4, 24); }
+    if (at(c, 0.8, 1.2)) d.put('combat', 'slash_copper_right_' + Math.min(2, beat(c - 0.8, 8)), 16, 8);
+    else d.item('sword_copper', 24, 20, null);
+    for (let i = 0; i < 3; i++) d.icon('heart', 1 + i * 11, -1);
+  } },
+  // 叮、叮，矿石蹦出来
+  mine: { still: 0.4, draw(d, t, me) {
+    d.floor(['dirt_15_a', 'dirt_15_b', 'dirt_15_c', 'dirt_15_d']);
+    d.prop('rock_big', 14, 16); d.prop('rock_big', 40, 14); d.prop('rock_b', 60, 17); d.prop('tree_pine', 60, 14);
+    const c = seq(t, 3), hitT = seq(t, 0.6), broke = c >= 1.8;
+    d.put('combat', broke ? 'ore_empty' : 'ore_copper', 34 + (!broke && hitT > 0.3 && hitT < 0.4 ? 1 : 0), 28);
+    d.put('combat', 'ore_gold', 49, 20); d.put('combat', 'ore_iron', 51, 31);
+    d.who(me, 'use', 'right', broke ? 2 : hitT < 0.3 ? 0 : 1, 18, 41);
+    if (!broke) { if (hitT < 0.3) pick(d, 24, 10, 0); else { pick(d, 26, 21, 1); d.put('combat', 'hit_' + Math.min(2, beat(hitT - 0.3, 9)), 33, 24); } }
+    else { const p = (c - 1.8) / 0.5; d.item('ore_copper', 35, 22 + hop(p, 12)); if (p > 1) d.fx('sparkle_' + (beat(t, 6) % 3), 39, 18); }
+  } },
+  // 木头、矿石、小凝胶 → 剑
+  smith: { still: 2.6, draw(d, t, me) {
+    d.grass(); d.floor(['dirt_15_a', 'dirt_15_b', 'dirt_15_d'], 0, 28);
+    d.prop('house_d', 56, 25); d.prop('crate', 9, 22); d.prop('crate', 12, 25);
+    d.prop('workbench', 42, 41);
+    const c = seq(t, 4), n = Math.floor(t / 4) % 3, made = c >= 2;
+    d.who(me, 'use', 'right', made ? 2 : beat(t, 4) % 2, 17, 41);
+    if (!made) {
+      const ing = [['wood', 'wood'], ['ore_copper', 'gel'], ['ore_iron', 'spore']][n];
+      ing.forEach((id, i) => { const p = (c - i * 0.5) / 0.9; if (p > 0 && p < 1) d.item(id, lerp(14, 36, p), 6 + i * 3 + hop(p, 6)); });
+      if (beat(t, 4) % 2) d.put('combat', 'hit_1', 34, 10);
+    } else { d.bubble(42, 21 + hop((c - 2) / 0.35, 3), (x, y) => d.item(['sword_wood', 'sword_copper', 'sword_iron'][n], x, y), 20, 18); d.fx('sparkle_' + (beat(t, 5) % 3), 50, 3); }
+  } },
+  // 屋里：手里的椅子落到地板上
+  furnish: { still: 2, draw(d, t, me) {
+    for (let x = 0; x < 64; x += 16) d.put('terrain', x === 32 ? 'wall_in_window' : 'wall_in', x, 0);
+    d.floor(['floor_wood', 'floor_wood_b'], 0, 16);
+    d.prop('f_painting', 24, 14); d.prop('f_shelf', 8, 24); d.prop('f_lamp', 57, 26);
+    d.put('props', 'f_rug', 16, 18, null);
+    const c = seq(t, 3.6), put = c >= 1.4;
+    d.who(me, put ? 'idle' : 'hold', 'right', t * 2, 20, 41);
+    if (!put) { d.fx('cursor_tile_' + (beat(t, 2) % 2), 37, 27); d.item('f_chair', 24, 6 - (beat(t, 2) % 2)); }
+    else { d.prop('f_chair', 45, 42 + hop((c - 1.4) / 0.3, 5)); if (c < 2) { d.fx('dust_' + Math.min(2, beat(c - 1.4, 6)), 32, 35); d.fx('dust_' + Math.min(2, beat(c - 1.4, 6)), 50, 35); } if (c > 2) d.fx('emote_heart', 13, -1); }
+  } },
+  // 邻居的地干了，帮着浇
+  water: { still: 1.5, draw(d, t, me) {
+    d.grass(); d.prop('house_b', 48, 27); d.prop('fence_h', 6, 14); d.prop('fence_h', 20, 14);
+    const c = seq(t, 4), wet = Math.floor(c / 0.9);
+    for (let i = 0; i < 2; i++) { const x = 30 + i * 16; d.put('terrain', wet > i ? 'soil_wet' : 'soil_dry', x, 27); d.crop('corn', 3, x, 25); }
+    d.who(me, c < 1.9 ? 'use' : 'idle', 'right', c < 1.9 ? 1 : t * 2, 13, 42);
+    if (c < 1.9) { const x = 20 + (c > 0.9 ? 14 : 0); d.item('can', x, 13 + beat(t, 4) % 2, { rot: 0, flip: false }); for (let k = 0; k < 3; k++) d.fx('drop_' + ((beat(t, 8) + k) % 3), x + 12 + k * 3, 24 + ((beat(t, 8) + k * 2) % 4)); }
+    else { d.item('can', 19, 24); d.fx('emote_heart', 40, 0 - (beat(t, 2) % 2)); }
+  } },
+  // 门口信箱上冒出一封信
+  letter: { still: 1.5, draw(d, t, me) {
+    d.grass(); d.floor(['paving_15_a', 'paving_15_b'], 0, 32);
+    d.prop('house_c', 16, 30); d.prop('bush', 58, 24); d.prop('deco_flower_a', 30, 30); d.prop('deco_flower_b', 60, 34);
+    d.prop('mailbox', 40, 40);
+    d.who(me, 'idle', seq(t, 6) < 3 ? 'right' : 'down', t * 2, 20, 42);
+    const c = seq(t, 2.4), y = 5 + hop(seq(c, 0.6) / 0.6, c < 1.2 ? 3 : 0);
+    envelope(d, 33, y);
+    if (c > 1.2) d.fx('emote_exclaim', 50, 3);
+  } },
+  // 电车进站，叮叮
+  tram: { still: 2.4, draw(d, t, me) {
+    d.grass(0, 16); d.floor(['paving_15_a', 'paving_15_b', 'paving_15_c'], 0, 30);
+    for (let x = 0; x < 64; x += 16) d.put('terrain', 'tram_track', x, 14);
+    d.prop('tree_oak_a', 6, 10); d.prop('bush', 30, 12); d.prop('tree_oak_b', 56, 10);
+    const c = seq(t, 5), x = c < 1.6 ? lerp(74, 2, Math.sqrt(Math.max(0, c / 1.6))) : c < 3.6 ? 2 : lerp(2, -80, Math.pow((c - 3.6) / 1.4, 2));
+    d.put('props', 'tram', x, -4 + (c < 1.6 || c > 3.6 ? beat(t, 8) % 2 : 0));
+    d.prop('tram_stop', 53, 44);
+    if (c < 3.6) d.who(me, 'idle', 'up', t * 2, 20, 43);
+    if (at(c, 2, 3.4)) { d.item('coin', 24, 20 + hop((c - 2) / 0.8, 8), c > 2.8 ? { a: 0 } : null); d.item('coin', 28, 22 + hop((c - 2.2) / 0.8, 8), c > 3 ? { a: 0 } : null); }
+  } },
+  // 朋友背着包搬来
+  invite: { still: 2.4, draw(d, t, me) {
+    d.grass(); d.floor(['dirt_15_a', 'dirt_15_b', 'dirt_15_d'], 0, 32);
+    d.prop('house_a', 12, 30); d.prop('house_e', 52, 30);
+    const c = seq(t, 4.4), x = lerp(74, 40, c / 1.8);
+    d.who(me, c > 1.8 ? 'use' : 'idle', c > 1.8 ? 'down' : 'right', c > 1.8 ? 0 : t * 2, 22, 42);
+    d.who(PALS[1], c < 1.8 ? 'walk' : 'use', c < 1.8 ? 'left' : 'down', c < 1.8 ? t * 8 : 0, x, 42);
+    if (c < 1.8) d.item('kit2', x + 3, 25); else { d.item('kit2', 47, 29); d.fx('emote_heart', 25, -1 - (beat(t, 2) % 2)); }
+  } },
+  // 大家搬木头搬石头，钟楼盖起来
+  project: { still: 1.6, draw(d, t, me) {
+    d.rect(0, 0, 64, 16, '#A8DCFF'); d.rect(6, 5, 9, 2, '#FFFFFF'); d.rect(8, 3, 5, 2, '#FFFFFF'); d.rect(50, 8, 8, 2, '#FFFFFF');
+    d.grass(14); d.floor(['paving_15_a', 'paving_15_b'], 0, 30);
+    const c = seq(t, 5), done = c >= 3;
+    if (!done) d.prop('clock_tower_site', 32, 34); else d.put('props', 'clock_tower', 8, 0 + lerp(20, 0, (c - 3) / 0.5), { h: 40 });
+    d.who(me, done ? 'use' : 'hold', done ? 'down' : 'right', done ? 0 : t * 2, 10, 42); d.who(PALS[2], done ? 'use' : 'hold', done ? 'down' : 'left', done ? 0 : t * 2 + 1, 54, 42);
+    if (!done) { const p = seq(c, 1.5) / 1.1; if (p < 1) { d.item('wood', lerp(12, 24, p), 20 + hop(p, 12)); d.item('stone', lerp(38, 26, p), 20 + hop(p, 12)); } }
+    else for (let i = 0; i < 6; i++) d.rect(4 + i * 11, seq(t * 12 + i * 7, 26), 2, 2, ['#D9483B', GOLD, GREEN, '#57A0D3'][i % 4]);
+  } },
+  // 领奖台
+  contest: { still: 0.6, draw(d, t, me) {
+    d.rect(0, 0, 64, 20, '#A8DCFF'); d.grass(18);
+    d.prop('flag_line', 16, 15); d.prop('flag_line', 60, 15);
+    const box = (x, y, w, c, n) => { d.rect(x, y, w, 44 - y, INK); d.rect(x + 1, y + 1, w - 2, 43 - y, c); d.rect(x + 1, y + 1, w - 2, 2, CREAM); digit(d, n, x + Math.floor(w / 2) - 1, y + 5); };
+    box(1, 38, 20, '#C9D3DE', 2); box(43, 40, 20, WOOD_L, 3);
+    d.who(PALS[1], 'idle', 'down', t * 2 + 1, 11, 39); d.who(PALS[0], 'idle', 'down', t * 2, 53, 41);
+    box(21, 34, 22, GOLD, 1);
+    d.who(me, 'use', 'down', 0, 32, 35 + (beat(t, 3) % 2 ? -1 : 0));
+    d.icon('trophy', 41, 2 + (beat(t, 3) % 2 ? -1 : 0));
+    for (let i = 0; i < 8; i++) d.rect((i * 9 + 3) % 64, seq(t * 14 + i * 9, 40), 2, 2, ['#D9483B', GOLD, GREEN, '#57A0D3', '#8A6FB0'][i % 5]);
+  } },
+};
+
+const ENV = ['################', '#cccccccccccccc#', '##cccccccccccc##', '#c##cccccccc##c#', '#ccc##cccc##ccc#', '#ccccc#rr#ccccc#', '#cccc#rRrr#cccc#', '#ccc#crrrrc#ccc#', '#cc#cccrrccc#cc#', '#c#cccccccccc#c#', '#dddddddddddddd#', '################'];
+const ENV_COL = { '#': INK, c: CREAM, d: SHADE, r: '#D9483B', R: '#F58A6E' };
+function envelope(d, x, y) { x = Math.round(x); y = Math.round(y); ENV.forEach((row, j) => { for (let i = 0; i < row.length; i++) d.rect(x + i, y + j, 1, 1, ENV_COL[row[i]]); }); }
+// 镐子（图集里没有，就地画）：r=0 举着，r=1 砸下去
+const PICK = ['..#####...', '.#gGGgg##.', '#gg##hgGg#', '###..#hhg#', '....#k#gg#', '...#kh##g#', '..#kh#.#g#', '.#kh#...##', '#kh#......', '##........'];
+const PICK_COL = { '#': INK, g: '#8C97A8', G: '#C9D3DE', h: WOOD_D, k: WOOD_L };
+function pick(d, x, y, r) { const n = PICK.length; PICK.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const c = PICK_COL[row[i]]; if (!c) continue; if (r) d.rect(x + n - 1 - j, y + i, 1, 1, c); else d.rect(x + i, y + j, 1, 1, c); } }); }
+const DIG = { 1: ['.#', '##', '.#', '.#', '.#'], 2: ['###', '..#', '###', '#..', '###'], 3: ['###', '..#', '###', '..#', '###'] };
+function digit(d, n, x, y) { DIG[n].forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') d.rect(x + i, y + j, 1, 1, INK); }); }
+
+/* 一天：一条长画，五块地从左到右正好是五步；主角从头走到尾，走到哪块就做哪件事。 */
+export const DAY_STOPS = [30, 86, 142, 198, 254]; // 五步的中点（画里的横坐标），下面的小字对着它
+const DAY_TOOLS = ['hoe', 'seed_turnip', 'can', 'turnip', 'coin'];
+const DAY = { still: 8.2, draw(d, t, me) {
+  d.grass();
+  for (let x = 0; x < DAY_W; x += 16) d.put('terrain', x % 48 === 0 ? 'dirt_15_b' : 'dirt_15_a', x, 32, { h: 12 });
+  for (let x = 0; x < DAY_W; x += 1) { d.rect(x, 31 + ((x * 7) % 11 < 5 ? 1 : 0), 1, 1, '#5BA85A'); d.rect(x, 44 - ((x * 5) % 13 < 6 ? 1 : 0), 1, 1, '#A8784A'); }
+  const back = [['tree_oak_a', 6], ['house_a', 48], ['bush', 80], ['tree_oak_b', 104], ['well', 132], ['bush_berry', 156], ['house_b', 188], ['tree_oak_a', 222]];
+  for (const [n, x] of back) d.prop(n, x, 31);
+  for (const [n, x, y] of [['deco_flower_a', 12, 62], ['deco_flower_b', 60, 58], ['deco_grass_a', 116, 63], ['deco_flower_c', 172, 60], ['deco_grass_b', 226, 62], ['fence_h', 28, 30]]) if (n !== 'fence_h') d.prop(n, x, y);
+  d.put('props', 'station', DAY_W - 60, -14, { h: 48 });
+  // 走到第几步：每步 2.4 秒，前 0.9 秒走路
+  const c = seq(t, 13), step = Math.min(5, Math.floor(c / 2.4)), p = c - step * 2.4;
+  const from = step === 0 ? -14 : DAY_STOPS[step - 1], goal = step < 5 ? DAY_STOPS[step] : DAY_W + 16;
+  const walking = p < 0.9 || step === 5, x = lerp(from, goal, p / 0.9), did = (i) => step > i || (step === i && p > 1.6);
+  // 五块地：没锄 → 锄好；撒种；干土变湿；熟萝卜；一筐
+  DAY_STOPS.forEach((cx, i) => {
+    if (i === 4) return;
+    for (let k = -1; k < 1; k++) {
+      const x0 = cx + k * 16;
+      if (i === 0 && !did(0)) { d.prop('deco_grass_a', x0 + 8, 58); continue; }
+      d.put('terrain', i === 2 ? (did(2) ? 'soil_wet' : 'soil_dry') : i === 3 ? 'soil_wet' : 'soil_dry', x0, 47);
+      if (i === 1 && did(1)) d.crop('turnip', 0, x0, 46);
+      if (i === 2) d.crop('turnip', did(2) ? 3 : 2, x0, 46);
+      if (i === 3 && !(did(3))) d.crop('turnip', 4, x0, 46);
+    }
+  });
+  d.prop('crate', 270, 62); if (did(4)) { d.item('turnip', 262, 36); d.item('turnip', 268, 40); }
+  const act = step < 5 && !walking;
+  d.who(me, walking ? 'walk' : 'use', walking ? 'right' : 'down', walking ? t * 8 : beat(p, 5) % 2 ? 1 : 0, x, 45);
+  if (act) {
+    if (step === 0) { d.item('hoe', x + 6, beat(p, 5) % 2 ? 34 : 22, beat(p, 5) % 2 ? { rot: 1 } : null); if (p > 1.4) d.fx('dust_' + (beat(p, 6) % 3), x - 6, 44); }
+    if (step === 1) for (let k = 0; k < 4; k++) d.rect(x - 10 + k * 6, 40 + (beat(p, 8) * 2 + k * 3) % 10, 1, 2, WOOD_D);
+    if (step === 2) { d.item('can', x + 6, 26, { flip: false }); for (let k = 0; k < 4; k++) d.fx('drop_' + ((beat(p, 8) + k) % 3), x - 12 + k * 7, 42 + (beat(p, 8) + k * 2) % 5); }
+    if (step === 3 && p > 1.6) d.item('turnip', x - 8, lerp(38, 0, (p - 1.6) / 0.4));
+    if (step === 4) { const q = (p - 0.9) / 0.8; d.item('coin', x - 8, lerp(24, -1, q)); }
+  }
+  // 每一步头上一个气泡：现在做的这一步是黄油色
+  DAY_STOPS.forEach((cx, i) => { if (step === i && !walking && i >= 3 && p > 1.5) return; d.bubble(cx + (i === 4 ? -14 : 14), 22, (bx, by) => d.item(DAY_TOOLS[i], bx, by), 20, 18, step === i ? '#FFE9BF' : CREAM); });
+} };
+
+// ---------------------------------------------------------------- 小剧场：一只钟带着所有画走
+export function createScenes(game) {
+  const live = new Set();
+  let timer = 0, sheets = null, t0 = 0, stopped = false;
+  const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const me = () => (game.state && game.state.look) || {};
+
+  function paint(c, t) {
+    const { cv, def, W, H } = c, g = cv.getContext && cv.getContext('2d');
+    if (!g) return;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, W + 2, H + 2);
+    g.fillStyle = PAPER; g.fillRect(1, 1, W, H);
+    if (sheets) {
+      g.save(); g.beginPath(); g.rect(1, 1, W, H); g.clip(); g.translate(1, 1);
+      try { def.draw(new Brush(g, sheets, game, W, H), t, me()); } catch (e) { /* 少一张图就少画一样，不影响玩 */ }
+      g.restore();
+    }
+    // 一圈墨线，四个角各少一个点
+    g.fillStyle = INK; g.fillRect(1, 0, W, 1); g.fillRect(1, H + 1, W, 1); g.fillRect(0, 1, 1, H); g.fillRect(W + 1, 1, 1, H);
+    for (const [x, y] of [[1, 1], [W, 1], [1, H], [W, H]]) g.fillRect(x, y, 1, 1);
+  }
+  function tick() {
+    const t = (performance.now() - t0) / 1000;
+    for (const c of live) { if (!c.cv.isConnected) { if (c.seen) live.delete(c); continue; } c.seen = true; paint(c, calm ? c.def.still : t + c.shift); }
+    if (!live.size && timer) { clearInterval(timer); timer = 0; }
+  }
+  function run() { if (stopped || timer) return; t0 = t0 || performance.now(); timer = setInterval(tick, calm ? 1000 : 110); }
+
+  return {
+    /** 要一张画。id：'day' 或上面 SCENES 的名字；k：一个像素点占几个 --u */
+    canvas(id, k = 1, cls) {
+      const def = id === 'day' ? DAY : SCENES[id];
+      const W = id === 'day' ? DAY_W : SCENE_W, H = id === 'day' ? DAY_H : SCENE_H;
+      const cv = h('canvas', { class: ['tn-v-pic', cls], width: W + 2, height: H + 2, 'aria-hidden': 'true', style: { width: 'calc(' + (W + 2) * k + ' * var(--u))', height: 'calc(' + (H + 2) * k + ' * var(--u))' } });
+      if (!def) return cv;
+      const c = { cv, def, W, H, seen: false, shift: def.still }; // 从好看的那一帧开始动
+      live.add(c); paint(c, def.still);
+      loadAll().then((s) => { sheets = s; paint(c, def.still); run(); });
+      return cv;
+    },
+    /** 图集里的一帧，单独一张不动的小图（鱼漂、矿石这些别的图标里没有的） */
+    sprite(sheet, name, k = 2) {
+      const cv = h('canvas', { class: 'tn-v-pspr', width: 16, height: 16, 'aria-hidden': 'true' });
+      loadAll().then((s) => {
+        const sh = s[sheet], f = sh && sh.f[name];
+        if (!f || !cv.getContext) return;
+        cv.width = f.w; cv.height = f.h; const g = cv.getContext('2d'); if (!g) return;
+        cv.style.width = 'calc(' + f.w * k + ' * var(--u))'; cv.style.height = 'calc(' + f.h * k + ' * var(--u))';
+        g.imageSmoothingEnabled = false; g.drawImage(sh.img, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
+      });
+      return cv;
+    },
+    stop() { stopped = true; live.clear(); if (timer) { clearInterval(timer); timer = 0; } },
+  };
+}

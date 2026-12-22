@@ -2,102 +2,14 @@
    - 'invite' 面板：三步小画（发链接 → 朋友登录 → 搬来做邻居）、我的邀请链接（复制 / 系统分享）、从我的链接搬来的朋友。
      game.backend.invite：{ on, link() → 链接或 '', list() → [{ uid, name, look, town, online }] }
      没登录（单机试玩）时没有链接：只说一句“登录以后才有”，不摆按不动的按钮。
-   - 给别的面板和 HUD 用的小件：pix（就地画的像素小图标）、inviteIcon、canInvite、inviteButton、aloneBox。
+   - 给别的面板和 HUD 用的小件：inviteIcon、canInvite、inviteButton、aloneBox。
    别的玩家的名字、链接里的字都当不可信的：只当文字节点放进页面。 */
 import { h, px, openPanel, openByName, uiIcon, button, iconButton, divider, sfx, currentPanel, loadingState, avatar, toast } from './core.js';
 import { cssV2 } from './info.js';
+import { pix } from './pix.js';
+export { pix };
 
-// ---------------------------------------------------------------------------
-// 就地画的像素小图标：图集里没有的几个。16×16，1 格深色描边，颜色用界面那套暖色。
-// 画成一张小 SVG（同色横着连着的格子并成一条），大小跟 .tn-ico 一个规矩：16 × --s。
-// ---------------------------------------------------------------------------
-const SVG_NS = 'http://www.w3.org/2000/svg';
-const INK = { '#': '#2B2228', w: '#FFF4DF', s: '#E8D7B0', o: '#F0A04B', k: '#D29A68', b: '#57A0D3', r: '#D9483B', h: '#F58A6E' };
-const ART = {
-  // 一个小人 + 一个加号：请一个人来
-  invite: [
-    '................',
-    '................',
-    '..........####..',
-    '...##.....#oo#..',
-    '..#kk#..###oo###',
-    '.#kkkk#.#oooooo#',
-    '.#kkkk#.#oooooo#',
-    '..#kk#..###oo###',
-    '..####....#oo#..',
-    '.#bbbb#...####..',
-    '#bbbbbb#........',
-    '#bbbbbb#........',
-    '.######.........',
-    '................',
-    '................',
-    '................',
-  ],
-  // 纸飞机：把链接发出去
-  plane: [
-    '................',
-    '................',
-    '............###.',
-    '..........##ww#.',
-    '........##wwww#.',
-    '......##wwwwsw#.',
-    '....##wwwwwsww#.',
-    '..##wwwwwwsww#..',
-    '.#sssssswswww#..',
-    '..######wswww#..',
-    '.......#sswww#..',
-    '.......#s#sww#..',
-    '.......##.#sw#..',
-    '...........###..',
-    '................',
-    '................',
-  ],
-  // 两节链环：链接
-  link: [
-    '................',
-    '................',
-    '.........#####..',
-    '........#ooooo#.',
-    '.......#oo###oo#',
-    '......#oo#..#oo#',
-    '...####o#..#oo#.',
-    '..#ooo#...#oo#..',
-    '.#oo#...#ooo#...',
-    '#oo#..#o####....',
-    '#oo#..#oo#......',
-    '#oo###oo#.......',
-    '.#ooooo#........',
-    '..#####.........',
-    '................',
-    '................',
-  ],
-};
-/** pix('invite') → 一张像素小图（<svg class="tn-ico tn-pix">）。不认识的名字画一块空的 */
-export function pix(name, cls) {
-  const rows = ART[name] || [];
-  const H = rows.length || 16, W = rows[0] ? rows[0].length : 16;
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-  svg.setAttribute('class', 'tn-ico tn-pix' + (cls ? ' ' + cls : ''));
-  svg.setAttribute('shape-rendering', 'crispEdges');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  svg.setAttribute('style', '--fw:' + W + ';--fh:' + H);
-  rows.forEach((row, y) => {
-    for (let x = 0; x < W;) {
-      const ch = row[x];
-      let n = 1;
-      while (x + n < W && row[x + n] === ch) n++;
-      if (INK[ch]) {
-        const r = document.createElementNS(SVG_NS, 'rect');
-        r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', n); r.setAttribute('height', 1); r.setAttribute('fill', INK[ch]);
-        svg.appendChild(r);
-      }
-      x += n;
-    }
-  });
-  return svg;
-}
+
 export function inviteIcon(cls) { return pix('invite', cls); }
 
 // ---------------------------------------------------------------------------

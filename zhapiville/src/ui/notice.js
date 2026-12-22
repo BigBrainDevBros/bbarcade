@@ -1,4 +1,4 @@
-/* 留言板：小城公告（今天是哪一季第几天、离换季还有几天、这一季能种什么）+ 两页：
+/* 留言板：小镇公告（今天是哪一季第几天、离换季还有几天、这一季能种什么）+ 两页：
    - 留言：最近 30 条（小头像、名字、多久以前、一句话；自己的能删），上面能贴一条（60 字，一分钟一条）。game.backend.notes.*
    - 同城的人：住在这座城的玩家（都是真人；小头像、名字、住几号地、在不在线）。game.backend.town.members() → [我, …别的玩家]
      城里只有自己时照实说，并给一个“邀请朋友”的按钮。
@@ -18,7 +18,7 @@ export default function register(ui, game) {
 
   ui.registerPanel('notice', (params = {}) => {
     if (params.tab) tab = params.tab;
-    const p = openPanel({ name: 'notice', title: '留言板', icon: 'note', width: 260, cls: 'tn-b-notice', render });
+    const p = openPanel({ name: 'notice', title: '留言板', icon: 'pix:board', width: 260, cls: 'tn-b-notice', render });
     load(); loadNotes();
     return p;
   });
@@ -94,7 +94,7 @@ export default function register(ui, game) {
     box.appendChild(h('p', { class: 'tn-muted tn-small tn-v-under' }, '一分钟能贴一条，自己的可以撕掉。'));
     if (nt.status === 'loading' || nt.status === 'idle') { box.appendChild(loadingState('正在看板子上贴了什么…')); return; }
     if (nt.status === 'err') { box.appendChild(errorState('没看清留言，等会儿再试', () => loadNotes())); return; }
-    if (!nt.rows.length) { box.appendChild(emptyState('板子上还空着，贴第一条吧', 'note')); return; }
+    if (!nt.rows.length) { box.appendChild(emptyState('板子上还空着，贴第一条吧', 'pix:board')); return; }
     const list = h('div', { class: 'tn-v-notes' });
     for (const n of nt.rows) {
       const del = n.mine ? iconButton({ icon: 'close', title: '撕掉', class: 'tn-v-del', onClick: () => remove(n) }) : null;

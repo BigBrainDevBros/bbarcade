@@ -7,6 +7,8 @@
    - 框、按钮、格子一律用 assets/ui/*.png 做 border-image，类名见 ui.css（.tn-panel .tn-card .tn-inset .tn-btn .tn-slot …）。
    - 图集 JSON 运行时 fetch，坐标不抄进代码；图没到 / 缺帧时画带问号的纸色方块，不报错。 */
 
+import { pix } from './pix.js';
+
 const ASSETS = new URL('../../assets/', import.meta.url);
 const ROOT_ID = 'ui';
 
@@ -144,8 +146,11 @@ function iconEl(key, frame, scale, extraClass) {
 
 /** 物品图标（16×16 × scale；不传 scale 就跟着 --px）。id 是物品 id（'turnip'、'seed_corn'），'hand' 是空手 */
 export function itemIcon(id, scale) { return id === 'hand' ? iconEl('icons', 'icon_hand', scale, 'tn-item') : iconEl('items', 'item_' + id, scale, 'tn-item'); }
-/** 界面图标：'bag' 'coin' 'close' …（帧名 icon_<名>） */
-export function uiIcon(name, scale) { return iconEl('icons', 'icon_' + name, scale, 'tn-uiico'); }
+/** 界面图标：'bag' 'coin' 'close' …（帧名 icon_<名>）；'pix:dice' 这种是 pix.js 里就地画的 */
+export function uiIcon(name, scale) {
+  if (typeof name === 'string' && name.startsWith('pix:')) { const p = pix(name.slice(4), 'tn-uiico'); if (scale) p.style.setProperty('--s', scale); return p; }
+  return iconEl('icons', 'icon_' + name, scale, 'tn-uiico');
+}
 /** 场景物件的整张图（props.png 里的帧，比如 'clock_tower' 'tram' 'stall_a'），按帧的真实大小 × scale */
 export function propIcon(frame, scale) { return iconEl('props', frame, scale, 'tn-prop'); }
 /** 图集里的一帧单独抠成一张小图（dataURL），给要横向平铺的东西用（比如铁轨）。读不到就兑现成 '' */

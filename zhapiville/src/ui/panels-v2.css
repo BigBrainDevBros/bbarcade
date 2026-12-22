@@ -359,16 +359,6 @@
 .tn-v-locktag.tn-v-trialtag { color: var(--good); }
 .tn-bag-side .tn-v-locktag { justify-content: center; }
 .tn-b-fishing[data-phase="bite"] .tn-b-flock, .tn-b-fishing[data-phase="reel"] .tn-b-flock, .tn-b-fishing[data-phase="done"] .tn-b-flock { display: none; }
-/* 选专精：每张卡两行，“精通后”绿、“没精通”灰；右下角的勾别压着字 */
-.tn-v-crow { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: calc(1 * var(--u)); font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--text); }
-.tn-v-crow .tn-ico { --s: 1; margin-top: 1px; }
-.tn-v-crow b { font-weight: 800; }
-.tn-v-crow.yes b { color: var(--good); }
-.tn-v-crow.no { color: var(--muted); padding-right: calc(10 * var(--u)); }
-.tn-v-crow.no .tn-ico { opacity: .75; }
-/* 左上角手艺入口：体验日里是一把手艺扇子 + “体验日” */
-.tn-v-craftsb.tn-v-trialb { gap: calc(2 * var(--u)); padding: 0 calc(1 * var(--u)); }
-.tn-v-craftsb.tn-v-trialb .tn-v-ctext { color: var(--orange2); }
 
 /* ================================================================ 左上角的小信：体验日的这一件 / 平时一个小信封 */
 .tn-v-trialcard { pointer-events: auto; position: relative; display: inline-grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: calc(2 * var(--u));
@@ -393,10 +383,11 @@
 .tn-v-trialcard.ok .tn-v-tctag { color: var(--good); }
 .tn-v-tctext { font-size: 14px; font-weight: 800; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tn-v-trialcard.ok .tn-v-tctext { color: var(--good); }
-.tn-v-tcpips { display: flex; gap: var(--u); }
-.tn-v-tcpips i { width: calc(2 * var(--u)); height: calc(2 * var(--u)); background: var(--paper2); outline: var(--u) solid var(--ink); }
-.tn-v-tcpips i.on { background: #7CC576; }
-.tn-v-tcpips i.cur { background: var(--orange); }
+.tn-v-tcpips { display: flex; gap: calc(1 * var(--u)); }
+.tn-v-tcpips i { line-height: 0; opacity: .35; filter: grayscale(1); }
+.tn-v-tcpips i .tn-ico { --s: 1; }
+.tn-v-tcpips i.on { opacity: 1; filter: none; }
+.tn-v-tcpips i.cur { opacity: 1; filter: none; outline: 2px solid var(--orange); outline-offset: 0; }
 
 /* ================================================================ 镇长的信 */
 .tn-v-paper.tn-inset { position: relative; display: block; margin-top: calc(4 * var(--u)); padding: calc(3 * var(--u)) calc(3 * var(--u)) calc(2 * var(--u)); }
@@ -518,3 +509,91 @@ svg.tn-pix { background: none; overflow: visible; }
   .tn-v-invcta > .tn-btn, .tn-v-alone .tn-btn, .tn-v-invbar .tn-btn, .tn-v-invurl.tn-b-input { min-height: calc(20 * var(--u)); }
   .tn-v-invrow .tn-v-visit.tn-ibtn { width: calc(20 * var(--u)); height: calc(20 * var(--u)); }
 }
+
+/* ================================================================ 怎么玩：画册 */
+.tn-v-pic { display: block; flex: none; max-width: 100%; image-rendering: pixelated; }
+.tn-v-day { position: relative; margin: 0 auto calc(3 * var(--u)); width: calc(286 * var(--u)); max-width: 100%; }
+.tn-v-daycap { position: relative; height: calc(9 * var(--u)); margin-top: calc(1 * var(--u)); }
+.tn-v-daycap > span { position: absolute; transform: translateX(-50%); display: inline-flex; align-items: center; gap: calc(1 * var(--u)); font-size: 15px; font-weight: 800; line-height: calc(9 * var(--u)); white-space: nowrap; }
+.tn-v-daycap b, .tn-v-pno { display: inline-grid; place-items: center; flex: none; width: calc(8 * var(--u)); height: calc(8 * var(--u)); font-size: 13px; font-weight: 800; line-height: 1; color: var(--cream);
+  background: var(--orange2); outline: var(--u) solid var(--ink); outline-offset: calc(-1 * var(--u)); }
+.tn-v-kstrip { display: flex; align-items: flex-end; justify-content: space-between; gap: calc(2 * var(--u)); padding: calc(1 * var(--u)) calc(3 * var(--u)); margin-bottom: calc(3 * var(--u)); }
+.tn-v-kgroup { display: grid; justify-items: center; gap: calc(1 * var(--u)); }
+.tn-v-kgroup > b { font-size: 14px; font-weight: 800; line-height: 1.2; white-space: nowrap; }
+.tn-v-kkeys { display: flex; align-items: flex-end; gap: calc(1 * var(--u)); }
+.tn-v-kkeys .tn-b-cluster + .tn-b-cluster { margin-left: calc(2 * var(--u)); }
+.tn-v-kstrip .tn-b-kc { min-width: calc(13 * var(--u)); height: calc(13 * var(--u)); padding: 0; border-width: calc(2 * var(--u)) calc(2 * var(--u)) calc(3 * var(--u)); }
+.tn-v-kstrip .tn-b-kc.wide { min-width: calc(20 * var(--u)); }
+.tn-v-kstrip .tn-b-kc .tn-ico { --s: 1; }
+.tn-v-kto { width: calc(5 * var(--u)); height: calc(1 * var(--u)); margin-bottom: calc(6 * var(--u)); background: var(--muted); }
+.tn-v-pics { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: calc(3 * var(--u)) 0; }
+.tn-v-pict { display: grid; justify-items: center; gap: calc(1 * var(--u)); padding: 0; border: 0; background: none; font: inherit; color: var(--text); cursor: pointer; }
+.tn-v-pict > b { font-size: 16px; font-weight: 800; line-height: calc(8 * var(--u)); padding: 0 calc(3 * var(--u)); }
+.tn-v-pict:hover .tn-v-pic, .tn-v-pict:focus-visible .tn-v-pic { outline: calc(1 * var(--u)) solid var(--orange); }
+.tn-v-pict:hover > b, .tn-v-pict:focus-visible > b { background: var(--orange); }
+.tn-v-pict:active { transform: translateY(var(--u)); }
+/* 点开一张：左边大图，右边几步 */
+.tn-v-page { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: calc(6 * var(--u)); align-items: center; min-height: calc(112 * var(--u)); }
+.tn-v-ptitle { margin: 0 0 calc(3 * var(--u)); font-size: 22px; font-weight: 800; line-height: 1.2; }
+.tn-v-ptitle .tn-divider { margin-top: calc(2 * var(--u)); }
+.tn-v-psteps { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(3 * var(--u)); }
+.tn-v-pstep { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: calc(1 * var(--u)) calc(3 * var(--u)); }
+.tn-v-pno { grid-row: 1 / span 2; }
+.tn-v-picos { display: flex; align-items: center; flex-wrap: wrap; gap: calc(1 * var(--u)); min-height: calc(16 * var(--u)); }
+.tn-v-picos > .tn-ico { --s: var(--px); }
+.tn-v-picos.many > .tn-ico { --s: calc(var(--px) - 1); }
+.tn-v-pgo .tn-ico { --s: 1; opacity: .7; }
+.tn-v-pprop { line-height: 0; }
+.tn-v-pspr { display: block; image-rendering: pixelated; }
+.tn-v-pt { grid-column: 2; font-size: 15px; font-weight: 700; line-height: 1.35; }
+.tn-v-pgauge { position: relative; width: calc(56 * var(--u)); height: calc(8 * var(--u)); background: var(--paper2); outline: var(--u) solid var(--ink); outline-offset: calc(-1 * var(--u)); }
+.tn-v-pgauge i { position: absolute; left: calc(22 * var(--u)); width: calc(14 * var(--u)); top: var(--u); bottom: var(--u); background: #7CC576; }
+.tn-v-pgauge u { position: absolute; left: calc(28 * var(--u)); width: calc(2 * var(--u)); top: calc(-2 * var(--u)); bottom: calc(-2 * var(--u)); background: var(--ink); }
+.tn-v-pfoot { display: flex; align-items: center; justify-content: space-between; gap: calc(3 * var(--u)); margin-top: calc(4 * var(--u)); }
+.tn-v-pdots { display: flex; gap: calc(2 * var(--u)); }
+.tn-v-pdots i { width: calc(2 * var(--u)); height: calc(2 * var(--u)); background: #D9BE93; }
+.tn-v-pdots i.on { background: var(--orange2); outline: var(--u) solid var(--ink); }
+@media (max-width: 719px) {
+  .tn-v-day { width: 100%; }
+  .tn-v-day .tn-v-pic { height: auto !important; }
+  .tn-v-daycap > span { font-size: 12px; }
+  .tn-v-daycap b { display: none; }
+  .tn-v-pics { grid-template-columns: repeat(auto-fit, minmax(calc(72 * var(--u)), auto)); }
+  .tn-v-kgroup > b { font-size: 12px; }
+  .tn-v-page { grid-template-columns: 1fr; justify-items: center; }
+  .tn-v-pagecol { width: 100%; }
+}
+
+/* 手艺卡：两排图。精通 = 绿标签，平时 = 灰标签 */
+.tn-v-cgoods { display: flex; align-items: center; gap: calc(2 * var(--u)); min-height: calc(12 * var(--u)); }
+.tn-v-ctag { flex: none; padding: 0 calc(2 * var(--u)); font-size: 13px; font-weight: 800; line-height: calc(7 * var(--u)); color: var(--cream); background: var(--good); }
+.tn-v-cgoods.no .tn-v-ctag { background: var(--muted); }
+.tn-v-cgoods .tn-small { font-weight: 700; }
+.tn-v-rank.none { color: var(--muted); }
+/* 工作台：小标题旁边一句话、剑的力气、穿上的样子 */
+.tn-v-subnote { font-size: 13px; font-weight: 700; color: var(--muted); }
+.tn-v-power { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); }
+.tn-v-power .tn-ico { --s: 1; margin-right: calc(1 * var(--u)); }
+.tn-v-power i { width: calc(4 * var(--u)); height: calc(5 * var(--u)); background: var(--paper2); outline: var(--u) solid var(--ink); outline-offset: calc(-1 * var(--u)); margin-right: calc(-1 * var(--u)); }
+.tn-v-power i.on { background: var(--bad); }
+.tn-v-power b { margin-left: calc(3 * var(--u)); font-size: 15px; }
+.tn-v-worn .tn-ava { --as: calc((var(--px) - 1) * 1px); }
+.tn-v-pprop, .tn-v-pt { font-size: 17px; }
+.tn-v-page { min-height: calc(134 * var(--u)); }
+
+/* 声音小卡：两排台阶 */
+.tn-v-volw { position: relative; display: inline-block; line-height: 0; }
+.tn-v-volpop { position: absolute; right: 0; top: calc(100% + 2 * var(--u)); display: none; gap: calc(2 * var(--u)); z-index: 4; padding: calc(1 * var(--u));
+  border-style: solid; border-color: transparent; border-image: url(../../assets/ui/card.png) 8 fill / calc(8 * var(--u)) stretch; border-width: calc(3 * var(--u)); image-rendering: pixelated; pointer-events: auto; }
+.tn-v-volpop.on { display: grid; animation: tn-pop 120ms steps(4) both; }
+.tn-v-volrow { display: flex; align-items: flex-end; gap: calc(2 * var(--u)); }
+.tn-v-volico { padding: 0; border: 0; background: none; line-height: 0; cursor: pointer; }
+.tn-v-volrow.off .tn-v-volico { opacity: .4; }
+.tn-v-volbars { display: flex; align-items: flex-end; height: calc(16 * var(--u)); }
+.tn-v-volbar { display: flex; align-items: flex-end; height: 100%; padding: 0 calc(1 * var(--u)) 0 0; border: 0; background: none; cursor: pointer; }
+.tn-v-volbar i { display: block; width: calc(7 * var(--u)); height: calc((4 + var(--n) * 2) * var(--u)); background: var(--paper2); outline: var(--u) solid var(--ink); outline-offset: calc(-1 * var(--u)); }
+.tn-v-volbar.on i { background: var(--orange); }
+.tn-v-volbar:hover i { background: var(--butter); }
+.tn-v-morepop .tn-v-volpop { right: calc(100% + 2 * var(--u)); top: 0; }
+/* 捏人：第一次来没有叉，做完按“进镇” */
+.tn-v-first .tn-pclose { display: none; }

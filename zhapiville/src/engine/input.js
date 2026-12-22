@@ -11,7 +11,7 @@ export function createInput(canvas) {
     if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!down.has(e.code)) hit.add(e.code);
     down.add(e.code);
-    if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Tab') e.preventDefault();
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   });
   window.addEventListener('keyup', (e) => down.delete(e.code));
   window.addEventListener('blur', () => down.clear());

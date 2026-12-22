@@ -123,8 +123,10 @@
       var f1 = el('label', 'cz-field'); f1.appendChild(icon('user')); f1.appendChild(user);
       var f2 = el('label', 'cz-field'); f2.appendChild(icon('lock')); f2.appendChild(pass);
       var err = el('p', 'cz-err'); err.setAttribute('role', 'alert');
-      var up = el('button', 'cz-btn plain'); up.type = 'button'; up.appendChild(el('span', '', '注册'));
-      var inn = el('button', 'cz-btn'); inn.type = 'submit'; inn.appendChild(icon('door')); var innT = el('span', '', '登录'); inn.appendChild(innT);
+      /* 被请来的多半是新人：亮着的、回车按到的是“注册”；平常是“登录” */
+      var fresh = !!inv;
+      var up = el('button', fresh ? 'cz-btn' : 'cz-btn plain'); up.type = fresh ? 'submit' : 'button'; up.appendChild(el('span', '', '注册'));
+      var inn = el('button', fresh ? 'cz-btn plain' : 'cz-btn'); inn.type = fresh ? 'button' : 'submit'; inn.appendChild(icon('door')); var innT = el('span', '', '登录'); inn.appendChild(innT);
       var btns = el('div', 'cz-btns'); btns.appendChild(up); btns.appendChild(inn);
       card.appendChild(f1); card.appendChild(f2); card.appendChild(err); card.appendChild(btns); card.appendChild(home());
       var busy = false;
@@ -147,8 +149,8 @@
           err.textContent = msg;
         });
       }
-      card.addEventListener('submit', function (e) { e.preventDefault(); go('in'); });
-      up.addEventListener('click', function () { go('up'); });
+      card.addEventListener('submit', function (e) { e.preventDefault(); go(fresh ? 'up' : 'in'); });
+      (fresh ? inn : up).addEventListener('click', function () { go(fresh ? 'in' : 'up'); });
       [user, pass].forEach(function (i) { i.addEventListener('keydown', function (e) { e.stopPropagation(); }); });
       mount(card);
       try { if (!root.matchMedia || !root.matchMedia('(pointer: coarse)').matches) user.focus(); } catch (e) { /* 不管 */ }

@@ -3,14 +3,15 @@
    - 画布的内部分辨率就是美术像素数，再由浏览器整数倍放大（image-rendering: pixelated），所以每个像素都是锐利的方块。
    - 前后遮挡不靠排序，靠深度缓冲：物件的 z = 它脚底的 y × 0.001，越靠下（越靠近镜头）z 越大。
      像素画的透明度只有 0 和 1，用 alphaTest 裁掉透明像素就行。半透明的东西（影子）单独一层、不写深度。 */
-const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js').catch(() => import('https://unpkg.com/three@0.187.0/build/three.module.js'));
+/* 图形库就放在自己站里（vendor/），不用等外面的网站；万一没取到再去外面拿 */
+const THREE = await import('../../vendor/three.module.min.js').catch(() => import('https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js')).catch(() => import('https://unpkg.com/three@0.187.0/build/three.module.js'));
 export { THREE };
 
 export const TILE = 16;
 /* 竖着大约看到几格 */
 export const VIEW_TILES = 16.5;
 /* 图片的版本号：换了图就改一下，浏览器缓存的老图不会和新的 json 对不上 */
-export const ASSET_V = 'xc4';
+export const ASSET_V = 'xc5';
 export const Z = { water: -50, sand: -40, dirt: -30, grass: -20, forest: -17, snow: -14, paving: -10, decal: -5, ground: -2, shadow: -1, fx: 5, top: 9 };
 export const zOf = (footY) => footY * 0.001;
 
