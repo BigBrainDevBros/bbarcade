@@ -67,6 +67,7 @@ export default function register(ui, game) {
     body.appendChild(h('figure', { class: 'tn-v-day' }, stage.canvas('day'),
       h('figcaption', { class: 'tn-v-daycap' }, DAY.map((t, i) => h('span', { style: { left: (DAY_STOPS[i] / DAY_W * 100).toFixed(2) + '%' } }, h('b', { class: 'tn-num' }, String(i + 1)), t)))));
     body.appendChild(coarse() ? fingers() : keys());
+    if (ui.lessons) body.appendChild(h('div', { class: 'tn-l-again' }, button({ label: '一步一步教我', icon: 'pix:point', class: 'tn-l-againb', onClick: () => ui.lessons.begin(true) })));
     const grid = h('div', { class: 'tn-v-pics' });
     PAGES.forEach((p, i) => {
       const b = h('button', { type: 'button', class: 'tn-v-pict', dataset: { key: 'help:' + p.id }, 'aria-label': p.t }, stage.canvas(p.id), h('b', null, p.t));

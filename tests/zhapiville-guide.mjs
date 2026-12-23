@@ -35,6 +35,7 @@ function player(st, now, o = {}) {
   /** 按这一步做一下。返回 '' = 规则答应了 */
   function step(g) {
     const s = g.step, row = s.row || '', key = row.split(':').slice(1).join(':');
+    if (g.id === 'star') return act({ type: 'craft_up', craft: key || R.canUpgrade(p.st)[0] });
     if (s.panel === 'crafts') return act({ type: 'set_crafts', crafts: p.crafts });
     if (s.panel === 'bag') return g.id === 'rest' ? 'rest' : act({ type: 'eat', item: s.params.item });
     if (s.scene !== p.scene) {                              // 走过去：一道门十来秒；去得了才算数
