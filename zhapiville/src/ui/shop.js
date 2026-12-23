@@ -37,7 +37,7 @@ function registerSeedShop(ui, game) {
     if (locked.length) {
       body.appendChild(h('div', { class: 'tn-shop-sub' }, uiIcon('lock'), '要精通种地', divider()));
       body.appendChild(h('div', { class: 'tn-v-lockline' }, uiIcon('craft_farm'), h('span', null, '这几样要精通种地才能种。'),
-        h('span', { class: 'tn-gap' }), button({ label: '去选专精', small: true, kind: 'plain', onClick: () => ui.open('crafts') })));
+        h('span', { class: 'tn-gap' }), button({ label: '去学手艺', small: true, kind: 'plain', onClick: () => ui.open('crafts') })));
       const lg = h('div', { class: 'tn-grid2' });
       for (const id of locked) lg.appendChild(card(id, true));
       body.appendChild(lg);

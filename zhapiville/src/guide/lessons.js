@@ -67,7 +67,7 @@ export function known(id, st, now, env = {}) {
     case 'slime': return !t || did('hunt');
     case 'harvest': return s.harvested > 0;
     case 'crafts': return (st.crafts || []).length >= rules.CONTENT.MASTERY.max;
-    case 'star': return Object.keys(rules.CONTENT.CRAFT_KINDS).some((k) => rules.keptStars(st, k) > 0);
+    case 'star': return rules.upPoints(st).used > 0;
     default: return true;
   }
 }

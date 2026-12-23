@@ -9,7 +9,7 @@ import * as time from './time.js';
 import { hashStr } from './rng.js';
 import {
   RuleError, fail, clone, MSG, needQty, needItem, count, give, take, coinsMut,
-  staminaNow, staminaMax, levelOf, levelInfo, craftStars, keptStars, upPoints, canUpgrade, has, masters, hasGear, weekOf,
+  staminaNow, staminaMax, levelOf, levelInfo, craftStars, keptStars, upPoints, canUpgrade, ownsCraft, ownCrafts, craftLevel, craftNext, has, masters, hasGear, weekOf,
   trialOn, newTrial, endTrialMut, expireTrialMut, trackTrialMut, deny,
 } from './core.js';
 import { cellView, plantable, cropInfo, till, plant, water, harvest, clear, canPlant, wetMsFor } from './farm.js';
@@ -31,7 +31,7 @@ export { staminaNow, staminaMax, levelOf, cellView, plantable, cropInfo, nodeVie
 // 完整版
 export { masters, trialOn, hasGear, canPlant, canMakeRecipe, canCraft, wardrobeOf, wildQuota, wetMsFor, placeError, currentProject, marketFee, contestView, cleanText, weekOf };
 // 等级、职业升级
-export { levelInfo, craftStars, keptStars, upPoints, canUpgrade, needOf };
+export { levelInfo, craftStars, keptStars, upPoints, canUpgrade, ownsCraft, ownCrafts, craftLevel, craftNext, needOf };
 // 采矿、打怪
 export { parseMob, allMobs, mobView, weaponOf, hitDamage, huntQuota };
 // 跑鞋
@@ -105,7 +105,7 @@ export function newState({ uid, name, look, town, slot, now } = {}) {
     rng: { s: hashStr(uid + ':' + now), n: 0 },
     createdAt: now,
     // 完整版
-    crafts: [], craftsDay: null, craftUp: {},
+    crafts: [], craftsDay: null, craftUp: {}, learned: [],
     wardrobe: { shirt: WARDROBE_FREE.shirt.slice(), pants: WARDROBE_FREE.pants.slice(), hat: [] },
     home: defaultHome(),
     season: { id: weekOf(now), score: 0, last: null, claimed: null },
@@ -166,7 +166,11 @@ export function normalize(st) {
   if (!out.rng || typeof out.rng.s !== 'number' || !Number.isSafeInteger(out.rng.n)) out.rng = { s: hashStr(String(out.uid)), n: 0 };
   if (!Number.isFinite(out.xp)) out.xp = 0;
   // ---- 完整版字段（老存档没有）
-  out.crafts = Array.isArray(out.crafts) ? out.crafts.filter((k, i, a) => typeof k === 'string' && has(CRAFT_KINDS, k) && a.indexOf(k) === i).slice(0, MASTERY.max) : [];
+  const kinds = (l) => (Array.isArray(l) ? l.filter((k, i, a) => typeof k === 'string' && has(CRAFT_KINDS, k) && a.indexOf(k) === i) : []);
+  // 花升级机会学会的手艺（以前的存档没有这一栏）：一次机会一门，不会比等级给得起的多
+  out.learned = kinds(out.learned).slice(0, Math.floor(levelOf(out.xp) / CRAFT_UP.every));
+  // 免费选的两门。以前的版本不知道哪些是学会的，可能又花铜板把它换进了这两门：学会的留着，这个位子空出来，再免费挑一门
+  out.crafts = kinds(out.crafts).slice(0, MASTERY.max).filter((k) => !out.learned.includes(k));
   if (!Number.isInteger(out.craftsDay)) out.craftsDay = null;
   out.craftUp = goodUp(out.craftUp, out.xp);
   // 衣柜：人人都有的 + 穿过的 + 第一版时已经选过的颜色（老号不能因为升级被扒了衣服）

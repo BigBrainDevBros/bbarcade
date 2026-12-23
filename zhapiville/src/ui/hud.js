@@ -66,7 +66,7 @@ export function initHud(ui, game) {
   // 手艺入口：没选够两门时是一张醒目的小卡，选好了是一枚小徽章（点开都是选专精）
   const craftsB = h('button', { type: 'button', class: 'tn-v-craftsb' });
   craftsB.addEventListener('click', () => { sfx('click'); craftsB.classList.remove('nag'); toggle('crafts'); });
-  tooltip(craftsB, () => { const c = (game.state && game.state.crafts) || []; if (ups()) return '可以升级一门手艺，点开选'; return c.length >= 2 ? '我的手艺：' + c.map((k) => game.content.CRAFT_KINDS[k].name).join('、') : '每人能精通两门手艺，点这里选'; });
+  tooltip(craftsB, () => { const c = R.ownCrafts(game.state); if (ups()) return '可以升级一门手艺，没学过的也能学'; return ((game.state && game.state.crafts) || []).length >= 2 ? c.map((k) => game.content.CRAFT_KINDS[k].name + ' ' + R.craftLevel(game.state, k) + ' 级').join('，') : '每人能精通两门手艺，点这里选'; });
   // 邀请朋友：只有图标。登录了、拿得到邀请链接才露出来；城里只有自己时换成醒目的黄油色
   const inviteB = h('button', { type: 'button', class: 'tn-v-inviteb', 'aria-label': '邀请朋友' }, inviteIcon());
   inviteB.addEventListener('click', () => { sfx('click'); toggle('invite'); });
@@ -154,25 +154,22 @@ export function initHud(ui, game) {
   /** 有几次职业升级能用（体验日里先不提） */
   function ups() { return !trialOn(game) && R.canUpgrade(game.state).length ? R.upPoints(game.state).left : 0; }
   function drawCrafts() {
-    const c = (game.state && game.state.crafts) || [];
+    const picks = (game.state && game.state.crafts) || [], c = R.ownCrafts(game.state);
     const trial = trialOn(game);
     const up = ups();
-    const k = c.join(',') + (trial ? '|trial' : '') + '|' + up + '|' + c.map((x) => R.craftStars(game.state, x)).join('');
+    const k = c.join(',') + (trial ? '|trial' : '') + '|' + up + '|' + c.map((x) => R.craftLevel(game.state, x)).join('');
     if (k === lastCrafts) return;
     lastCrafts = k;
     craftsB.textContent = '';
-    const need = c.length < 2 && !trial;
+    const need = picks.length < 2 && !trial;
     craftsB.style.display = trial ? 'none' : ''; // 体验日里七门手艺画在下面那张信卡上，不摆两张
     craftsB.classList.toggle('need', need);
     craftsB.classList.toggle('up', !!up);
     craftsB.setAttribute('aria-label', up ? '可以升级一门手艺' : need ? '选两门手艺' : '我的手艺');
     if (need) {
       craftsB.append(h('span', { class: 'tn-v-cfan' }, ['farm', 'cook', 'wood'].map((x) => uiIcon(craftInfo(x).icon))),
-        h('span', { class: 'tn-v-ctext' }, c.length ? '再选一门手艺' : '选两门手艺'), h('b', { class: 'tn-v-bang' }, '!'));
-    } else craftsB.append(...c.map((x) => {
-      const n = R.craftStars(game.state, x);
-      return h('span', { class: 'tn-lv-cic' }, uiIcon(craftInfo(x).icon), n ? h('span', { class: 'tn-lv-dots', 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i'))) : null);
-    }));
+        h('span', { class: 'tn-v-ctext' }, picks.length ? '再选一门手艺' : '选两门手艺'), h('b', { class: 'tn-v-bang' }, '!'));
+    } else craftsB.append(...c.map((x) => h('span', { class: 'tn-lv-cic' }, uiIcon(craftInfo(x).icon), h('b', { class: 'tn-num', 'aria-hidden': 'true' }, R.craftLevel(game.state, x)))));
     if (up) craftsB.append(h('span', { class: 'tn-lv-hop', 'aria-hidden': 'true' }, uiIcon('pix:up'), up > 1 ? h('b', { class: 'tn-num' }, up) : null));
   }
   // 老号第一次见到完整版：提醒一次（不弹面板，免得挡路）
@@ -184,7 +181,7 @@ export function initHud(ui, game) {
     if (seen) return;
     const old = (s.xp || 0) > 0 || Object.keys((s.plot && s.plot.cells) || {}).length > 0;
     craftsB.classList.add('nag');
-    if (old) setTimeout(() => toast('扎啤小镇更新了：每人能精通两门手艺，点左上角选一选', 'good'), 1200);
+    if (old) setTimeout(() => toast('扎啤小镇更新了：可以免费挑两门手艺，点左上角选一选', 'good'), 1200);
   }
 
   // ------------------------------------------------------------ 右上角
@@ -291,7 +288,7 @@ export function initHud(ui, game) {
     const ids = hotbarIds();
     // 离开自己家时手里还拿着家具 / 在别处拿着种子：换回空手
     if (!ids.includes(game.tool) && (isFurn(game.tool) || (game.tool.startsWith('seed_') && mode() !== 'farm'))) { game.setTool('hand'); return; }
-    const newSig = mode() + '|' + ids.map((id) => id + ':' + (s && s.inv ? s.inv[id] || 0 : 0)).join(',') + '|' + game.tool + '|' + ((s && s.crafts) || []).join() + (trialOn(game) ? '|trial' : '');
+    const newSig = mode() + '|' + ids.map((id) => id + ':' + (s && s.inv ? s.inv[id] || 0 : 0)).join(',') + '|' + game.tool + '|' + (s ? R.ownCrafts(s) : []).join() + (trialOn(game) ? '|trial' : '');
     if (newSig === sig) return;
     sig = newSig;
     slots = ids;

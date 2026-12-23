@@ -6,7 +6,7 @@ import { cssV2, trialLine } from './info.js';
 
 function useCss() {
   if (document.getElementById('tn-b-css')) return;
-  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=d723d45350e8', import.meta.url).href }));
+  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=635e3f526730', import.meta.url).href }));
 }
 
 export default function register(ui, game) {
@@ -67,7 +67,7 @@ export default function register(ui, game) {
     if (locked.length) {
       body.appendChild(h('div', { class: 'tn-shop-sub' }, uiIcon('lock'), '要精通做饭', divider()));
       body.appendChild(h('div', { class: 'tn-v-lockline' }, uiIcon('craft_cook'), h('span', null, '这几道要精通做饭才会。'),
-        h('span', { class: 'tn-gap' }), button({ label: '去选专精', small: true, kind: 'plain', onClick: () => ui.open('crafts') })));
+        h('span', { class: 'tn-gap' }), button({ label: '去学手艺', small: true, kind: 'plain', onClick: () => ui.open('crafts') })));
       const grid = h('div', { class: 'tn-grid2' });
       for (const id of locked) grid.appendChild(card(id, false, true));
       body.appendChild(grid);

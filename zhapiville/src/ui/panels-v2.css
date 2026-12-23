@@ -36,7 +36,6 @@
 .tn-v-ccard:hover { filter: brightness(1.03); }
 .tn-v-ccard:active { transform: translateY(var(--u)); }
 .tn-v-ccard.on { border-image-source: url(../../assets/ui/slot_selected.png); }
-.tn-v-chead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: calc(3 * var(--u)); align-items: center; }
 .tn-v-cbadge { width: calc(22 * var(--u)); height: calc(22 * var(--u)); }
 .tn-v-cbadge .tn-ico { --s: var(--px); }
 .tn-v-chead .tn-col { gap: calc(1 * var(--u)); }
@@ -296,10 +295,10 @@
 .tn-lv-row.up .tn-lv-bar { animation: tn-flash 500ms steps(4) 3; }
 .tn-lv-row.up .tn-lv-badge { animation: tn-lv-bounce 700ms steps(9); }
 @keyframes tn-lv-bounce { 0%, 100% { transform: none; } 20% { transform: translateY(calc(-5 * var(--u))) scale(1.25); } 45% { transform: translateY(var(--u)); } 65% { transform: translateY(calc(-2 * var(--u))); } }
-/* 手艺小徽章：图标底下一排小金点是几颗星；有机会升级时换成黄油色，后面跟一枚跳动的箭头 */
+/* 手艺小徽章：角上的数字是几级；有机会升级时换成黄油色，后面跟一枚跳动的箭头 */
 .tn-lv-cic { position: relative; display: inline-grid; line-height: 0; }
-.tn-lv-dots { position: absolute; left: 0; right: 0; bottom: calc(-1 * var(--u)); display: flex; justify-content: center; gap: var(--u); }
-.tn-lv-dots i { width: calc(2 * var(--u)); height: calc(2 * var(--u)); background: #F7C948; outline: calc(var(--u) - 1px) solid var(--ink); }
+.tn-lv-cic > b { position: absolute; right: calc(-1 * var(--u)); bottom: calc(-2 * var(--u)); font-size: 14px; font-weight: 900; line-height: 1; color: var(--cream); text-shadow: var(--tn-numedge); }
+.tn-v-craftsb:has(.tn-lv-cic) { gap: calc(3 * var(--u)); padding-right: calc(1 * var(--u)); }
 .tn-v-craftsb.up { border-image-source: url(../../assets/ui/button.png); border-width: calc(3 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u)); gap: calc(2 * var(--u)); }
 .tn-v-craftsb.up:hover { border-image-source: url(../../assets/ui/button_hover.png); }
 .tn-lv-hop { position: relative; line-height: 0; animation: tn-lv-hop 800ms steps(4) infinite; }
@@ -335,16 +334,32 @@
 .tn-lv-left.on { color: var(--orange2); font-size: 15px; }
 .tn-lv-left.on .tn-ico { filter: none; opacity: 1; animation: tn-lv-hop 800ms steps(4) infinite; }
 .tn-lv-ups { display: grid; grid-template-columns: 1fr 1fr; gap: calc(3 * var(--u)); }
-.tn-lv-ups > .tn-lv-up { display: flex; flex-direction: column; align-items: stretch; justify-items: stretch; gap: calc(2 * var(--u)); padding: calc(1 * var(--u)) calc(2 * var(--u)); min-width: 0; text-align: left; }
-.tn-lv-up > .tn-row > .tn-ico { --s: calc(var(--px) - 1); }
+.tn-lv-up { display: flex; flex-direction: column; gap: calc(2 * var(--u)); min-width: 0; text-align: left; }
+.tn-lv-up.zero { border-image-source: url(../../assets/ui/inset.png); }
+.tn-lv-up.zero .tn-v-cbadge .tn-ico { filter: grayscale(.85); opacity: .7; }
+.tn-lv-uh, .tn-v-chead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: calc(3 * var(--u)); align-items: center; }
+.tn-lv-un { display: grid; gap: calc(2 * var(--u)); justify-items: start; }
+.tn-lv-big { align-self: start; font-size: 14px; font-weight: 800; line-height: 1; color: var(--orange2); white-space: nowrap; padding: calc(2 * var(--u)) calc(1 * var(--u)) 0 0; }
+.tn-lv-big .tn-num { font-size: 26px; font-weight: 900; margin-right: calc(1 * var(--u)); }
+.tn-lv-big.zero { color: var(--muted); }
 .tn-lv-stars { display: inline-flex; gap: calc(1 * var(--u)); line-height: 0; }
 .tn-lv-stars .tn-ico { --s: calc(var(--px) - 1); }
-.tn-lv-now, .tn-lv-next { display: flex; align-items: center; gap: calc(2 * var(--u)); font-size: 13px; line-height: 1.25; }
-.tn-lv-now { color: var(--muted); }
-.tn-lv-next { color: var(--text); }
-.tn-lv-now .tn-ico, .tn-lv-next .tn-ico { --s: 1; width: 16px; flex: none; }
-.tn-lv-go { margin-top: auto; display: grid; }
-.tn-lv-go .tn-btn { justify-content: center; }
+/* 「2 级」小牌子：绿的是现在，黄的是升了就有，灰的是没学会 */
+.tn-lv-line { display: flex; align-items: center; gap: calc(2 * var(--u)); min-height: calc(12 * var(--u)); font-size: 13px; line-height: 1.25; }
+.tn-lv-tag { flex: none; padding: 0 calc(2 * var(--u)); font-size: 13px; font-weight: 800; line-height: calc(7 * var(--u)); color: var(--cream); background: var(--muted); white-space: nowrap; }
+.tn-lv-tag.on { background: var(--good); }
+.tn-lv-tag.next { background: #F7C948; color: var(--text); }
+.tn-lv-say { font-weight: 700; }
+.tn-lv-line.on .tn-lv-say { color: var(--muted); }
+.tn-lv-pics { display: inline-flex; align-items: center; gap: calc(2 * var(--u)); }
+.tn-lv-pics .tn-small { font-weight: 700; }
+.tn-lv-swap { justify-items: center; }
+.tn-lv-pair { display: flex; gap: calc(2 * var(--u)); }
+.tn-v-ccard.kept { cursor: default; opacity: .75; }
+.tn-v-ccard.kept:hover { filter: none; }
+.tn-lv-ub { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: calc(2 * var(--u)); align-items: end; }
+.tn-lv-lines { display: grid; gap: calc(1 * var(--u)); }
+.tn-lv-go .tn-btn { white-space: nowrap; }
 .tn-lv-save .tn-ico { --s: 1; }
 /* 右上角：窄屏的“更多” */
 .tn-topright { position: absolute; z-index: 16; }
@@ -642,10 +657,6 @@ svg.tn-pix { background: none; overflow: visible; }
 }
 
 /* 手艺卡：两排图。精通 = 绿标签，平时 = 灰标签 */
-.tn-v-cgoods { display: flex; align-items: center; gap: calc(2 * var(--u)); min-height: calc(12 * var(--u)); }
-.tn-v-ctag { flex: none; padding: 0 calc(2 * var(--u)); font-size: 13px; font-weight: 800; line-height: calc(7 * var(--u)); color: var(--cream); background: var(--good); }
-.tn-v-cgoods.no .tn-v-ctag { background: var(--muted); }
-.tn-v-cgoods .tn-small { font-weight: 700; }
 .tn-v-rank.none { color: var(--muted); }
 /* 工作台：小标题旁边一句话、剑的力气、穿上的样子 */
 .tn-v-subnote { font-size: 13px; font-weight: 700; color: var(--muted); }
