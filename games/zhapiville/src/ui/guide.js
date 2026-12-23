@@ -60,6 +60,7 @@ export default function register(ui, game) {
   const doneIds = () => ((trialOf() || {}).done || []);
   const curIndex = () => TRIAL.steps.findIndex((st) => !doneIds().includes(st.id));
   const crafts = () => (game.state && game.state.crafts) || [];
+  const own = () => game.rules.ownCrafts(game.state);
   const max = (C.MASTERY && C.MASTERY.max) || 2;
 
   // ================================================================ 信
@@ -84,12 +85,12 @@ export default function register(ui, game) {
       p(h('span', { class: 'tn-v-lmuted' }, '镇外的野外到处有小怪，被碰到会掉心；心掉光了会晕倒，醒来在镇门口，东西一样不丢。想买卖东西，也可以去交易行看看。'));
     } else if (crafts().length < max) {
       if (t) p('体验日过完啦，每门手艺你都摸过了。');
-      else p('欢迎来扎啤小镇！这儿每人能精通两门手艺。');
+      else p('欢迎来扎啤小镇！先免费挑两门手艺，升级了还能学更多。');
       p('精通了能做那一行的好东西，没精通的也能做点简单的。第一次选', h('b', { class: 'tn-v-hl' }, '免费'), '。');
       ruled.appendChild(craftRows());
     } else {
-      p('你精通了', h('b', { class: 'tn-v-hl' }, crafts().map((k) => C.CRAFT_KINDS[k].name).join('和')), '，往后就靠这两门手艺过日子啦。');
-      ruled.appendChild(craftRows(crafts()));
+      p('你精通了', h('b', { class: 'tn-v-hl' }, own().map((k) => C.CRAFT_KINDS[k].name).join('、')), '，往后就靠这几门手艺过日子啦。');
+      ruled.appendChild(craftRows(own()));
       p(h('span', { class: 'tn-v-lmuted' }, '缺什么可以去交易行看看，那儿的货都是别的玩家挂的。'));
     }
     ruled.appendChild(h('div', { class: 'tn-v-sign' }, h('span', null, '扎啤小镇镇长'), h('span', { class: 'tn-v-stamp', 'aria-hidden': 'true' }, '镇')));

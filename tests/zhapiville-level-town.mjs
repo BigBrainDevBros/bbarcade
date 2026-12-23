@@ -82,9 +82,18 @@ export default async function town({ GAME, modules, ok, section, mk, C, R, NOW }
 
   section('选一门升级');
   press(row); await go(400);
-  const btns = [...doc.querySelectorAll('.tn-lv-strip .tn-lv-go button')]; ok(game.ui.isOpen() && btns.length === 2 && btns.every((b) => !b.disabled), '点左上角：打开手艺面板，两门都能升');
-  press(btns[1]); await go(500); ok(game.state.craftUp.wood === 1 && R.upPoints(game.state).left === 0, '点锻造师的升级：一颗星');
-  const after = [...doc.querySelectorAll('.tn-lv-strip .tn-lv-go button')]; ok(after.length === 2 && after.every((b) => b.disabled) && $('.tn-lv-strip').textContent.includes('10 级再升一次'), '机会用完：按钮灰了，写着 10 级再升一次');
+  const card = (k) => $('[data-key="up:' + k + '"]'), go1 = (k) => card(k).querySelector('.tn-lv-go button'), big = (k) => card(k).querySelector('.tn-lv-big').textContent;
+  const kinds = Object.keys(C.CRAFT_KINDS);
+  ok(game.ui.isOpen() && kinds.every((k) => card(k) && go1(k)) && big('farm') === '1级' && big('fish') === '0级' && go1('fish').textContent === '升到 1 级' && go1('wood').textContent === '升到 2 级', '点左上角：七门都写着几级，没学过的是 0 级，都能升');
+  press(go1('wood')); await go(500); ok(game.state.craftUp.wood === 1 && R.upPoints(game.state).left === 0 && big('wood') === '2级' && card('wood').querySelectorAll('.tn-lv-line').length === 2, '点锻造师：1 级到 2 级');
+  ok(!$('.tn-lv-go') && $('.tn-lv-strip').textContent.includes('10 级再升一次'), '机会用完：按钮收走，写着 10 级再升一次');
+  game.state.xp = C.LEVELS[14]; game.emit('state', game.state); await go(400); game.ui.close(); await go(400); press(row); await go(400);
+  const twice = go1('fish'); press(twice); press(twice); await go(900);
+  ok(game.state.learned.join() === 'fish' && R.upPoints(game.state).left === 1 && big('fish') === '1级' && game.state.crafts.join() === 'farm,wood', '点钓鱼：0 级到 1 级，原来两门不动；手快连点两下只花一次');
+  ok($('.tn-v-craftsb').querySelectorAll('.tn-lv-cic').length === 3 && $('.tn-v-craftsb').textContent.startsWith('121'), '左上角的小徽章多了一枚，角上写着各几级');
+  press($('.tn-lv-swap button')); await go(400);
+  const kept = $('[data-key="craft:fish"]'); ok(kept && kept.disabled && doc.querySelectorAll('.tn-v-ccard.on').length === 2, '换手艺：学会的那门不占位子，点不了');
+  press([...doc.querySelectorAll('.tn-v-foot button')][0]); await go(300); ok(card('fish'), '不换了：回到每门几级');
   game.ui.close(); await go(400); game.ui.open('craft', { by: 'wood' }); await go(400);
   const q = C.CRAFTS.shoe_wood.in[0], want = R.needOf(game.state, C.CRAFTS.shoe_wood, q); ok(want < q.n && $('.tn-panel, [role=dialog]').textContent.includes('/' + want), `锻造台上写的是打过折的数（${q.n} → ${want}）`);
   game.ui.close(); await go(3000);

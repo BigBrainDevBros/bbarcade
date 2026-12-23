@@ -1,10 +1,11 @@
 /* 专精和工作台。
-   - 'crafts' 选专精：七门手艺七张徽章卡，选两门。第一次免费；以后每换掉一门 500 铜板，一天一次（动作 set_crafts）。
+   - 'crafts' 我的手艺：没选满两门时是挑两门（第一次免费；以后每换掉一门 500 铜板，一天一次，动作 set_crafts）；
+     选满以后是七门各几级，有升级机会就在卡上按（动作 craft_up，0 级到 1 级 = 学会一门新的，不占那两门）。
    - 'craft' 工作台（参数 { by: 'wood' | 'tailor' }）：和灶台一套样子。没精通这门时整页锁着，告诉玩家去选专精或者去交易行买。
    - 体验日里：选专精顶上说“今天都开着，现在选就提前结束体验日”；工作台顶上一行“体验日”。
-   每张手艺卡画两排东西：精通后做得出什么、没精通也做得出什么；鼠标停上去有一句话（文字在 info.js 的 CRAFT_INFO）。 */
+   每张手艺卡画两排东西：0 级做得出什么、1 级做得出什么；鼠标停上去有一句话（文字在 info.js 的 CRAFT_INFO）。 */
 import { h, openPanel, itemIcon, uiIcon, propIcon, button, stepper, badge, divider, itemName, tooltip, coins, num, sfx, currentPanel, avatar } from './core.js';
-import { upgradeStrip } from './level.js';
+import { levelHead, craftLevels, levelStars, lvTag } from './level.js';
 import { cssV2, KINDS, craftInfo, BENCH, itemUse, runText, trialOn, trialLine } from './info.js';
 
 export default function register(ui, game) {
@@ -13,40 +14,65 @@ export default function register(ui, game) {
   registerBench(ui, game);
 }
 
-// ===================================================================== 选专精
+// ===================================================================== 我的手艺：每门几级 / 选两门、换手艺
 function registerCrafts(ui, game) {
   let draft = [];
   let busy = false;
+  let order = [];     // 会的排前面；开着面板的时候不挪位置，免得刚按完底下换了一张卡
+  let swap = false;   // 选满两门以后，平时看的是“每门几级”；按了“换手艺”才是挑两门的样子
+  const picked = () => game.state.crafts || [];
+  const full = () => picked().length >= ((game.content.MASTERY && game.content.MASTERY.max) || 2);
 
   ui.registerPanel('crafts', () => {
-    draft = (game.state.crafts || []).slice();
-    return openPanel({ name: 'crafts', title: (game.state.crafts || []).length >= 2 ? '我的手艺' : '选两门手艺', icon: 'star', width: 300, live: true, cls: 'tn-v-crafts', render });
+    draft = picked().slice();
+    swap = false;
+    const mine = game.rules.ownCrafts(game.state);
+    order = mine.concat(KINDS.filter((k) => !mine.includes(k)));
+    return openPanel({ name: 'crafts', title: full() ? '我的手艺' : '选两门手艺', icon: 'star', width: 300, live: true, cls: 'tn-v-crafts', render });
   });
 
   function render(body) {
+    if (full() && !swap) renderLevels(body); else renderPick(body);
+  }
+
+  // ---------------- 每门几级：有升级机会就在卡上按，没学过的也能按（0 级到 1 级）
+  function renderLevels(body) {
+    const C = game.content, s = game.state, fee = C.MASTERY.changeFee;
+    body.appendChild(levelHead(game));
+    const today = s.craftsDay === game.rules.time.dayIndex(game.now());
+    const change = button({ label: '', kind: 'plain', disabled: today, onClick: () => { draft = picked().slice(); turn(true); } });
+    change.textContent = '';
+    if (today) change.append(uiIcon('clock'), h('span', { class: 'tn-btn-t' }, '今天换过了')); else change.append(h('span', { class: 'tn-btn-t' }, '换一门'), coins(fee));
+    const cell = h('div', { class: 'tn-card tn-v-crule tn-lv-swap' },
+      h('div', { class: 'tn-lv-pair' }, picked().map((k) => { const el = h('span', { class: 'tn-slot tn-v-pick' }, uiIcon(craftInfo(k).icon)); tooltip(el, C.CRAFT_KINDS[k].name); return el; })),
+      change);
+    tooltip(cell.firstChild, '免费选的两门，能花铜板换成别的。升级学会的不占位子，也换不掉');
+    body.appendChild(craftLevels(game, order, (k, yes) => pics(yes ? craftInfo(k).show : craftInfo(k).basic || [], (yes ? '' : '没学会：') + (yes ? craftInfo(k).yes : craftInfo(k).no)), rerender, cell));
+  }
+
+  // ---------------- 挑两门
+  function renderPick(body) {
     const C = game.content, s = game.state, R = game.rules;
-    const old = s.crafts || [];
+    const old = picked();
     const max = (C.MASTERY && C.MASTERY.max) || 2;
     const fee = (C.MASTERY && C.MASTERY.changeFee) || 500;
     const today = R.time.dayIndex(game.now());
 
     const trial = trialOn(game);
-    if (trial) body.appendChild(trialLine(game, '今天每门都算你精通。选好两门，体验日就提前结束。'));
+    if (trial) body.appendChild(trialLine(game, '今天每门都算你会。选好两门，体验日就提前结束。'));
     else body.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('star'),
-      old.length < max ? '每人精通两门。精通了能做那一行的好东西，没精通的也能做点简单的。' : '你精通 ' + old.map((k) => C.CRAFT_KINDS[k].name).join('、') + '。想换的话，每换一门 ' + num(fee) + ' 铜板。'));
-
-    // 职业升级：选好了手艺才有得升；体验日里先不提
-    if (!trial && (old.length || R.upPoints(s).left)) body.appendChild(upgradeStrip(ui, game, rerender));
+      old.length < max ? '免费挑两门，直接到 1 级，就能做那一行的好东西。' : '换掉的那门，升过的级先收着，换回来接着算。'));
+    if (!trial && R.upPoints(s).left && old.length < max) body.appendChild(levelHead(game));
 
     const grid = h('div', { class: 'tn-v-cgrid' });
     for (const k of KINDS) grid.appendChild(card(k, old));
-    // 第六格：规矩说明，顺便把两列排满
+    // 第八格：规矩说明，顺便把两列排满
     grid.appendChild(h('div', { class: 'tn-card tn-v-crule' },
       h('div', { class: 'tn-v-crule-row' }, uiIcon('gift'), h('span', null, '第一次选', h('b', { class: 'tn-good' }, '免费'))),
       trial ? h('div', { class: 'tn-v-crule-row' }, uiIcon('star'), h('span', null, '体验日在 ', h('b', { class: 'tn-num' }, '04:00'), ' 结束')) : null,
       h('div', { class: 'tn-v-crule-row' }, uiIcon('coin'), h('span', null, '以后换一门 ', h('b', { class: 'tn-num' }, num(fee)), ' 铜板')),
       h('div', { class: 'tn-v-crule-row' }, uiIcon('clock'), h('span', null, '一天只能换一次')),
-      h('div', { class: 'tn-v-crule-row' }, uiIcon('sprout'), h('span', null, '种下去的照样能收')),
+      h('div', { class: 'tn-v-crule-row' }, uiIcon('pix:up'), h('span', null, '别的手艺，升级了也能学')),
     ));
     body.appendChild(grid);
 
@@ -74,7 +100,8 @@ function registerCrafts(ui, game) {
     if (dis) go.append(h('span', { class: 'tn-btn-t' }, label));
     else if (cost) go.append(h('span', { class: 'tn-btn-t' }, '就换这两门 ·'), coins(cost));
     else go.append(uiIcon('check'), h('span', { class: 'tn-btn-t' }, '就这两门 · 免费'));
-    body.appendChild(h('div', { class: 'tn-v-foot' }, h('span', { class: 'tn-muted tn-small tn-v-footl' }, '选好了'), picks, h('span', { class: 'tn-gap' }), go));
+    body.appendChild(h('div', { class: 'tn-v-foot' }, h('span', { class: 'tn-muted tn-small tn-v-footl' }, '选好了'), picks, h('span', { class: 'tn-gap' }),
+      swap ? button({ label: '不换了', kind: 'plain', onClick: () => turn(false) }) : null, go));
 
     async function confirm() {
       if (busy) return;
@@ -83,24 +110,26 @@ function registerCrafts(ui, game) {
       busy = false;
       if (r.ok) {
         sfx('coin');
-        ui.toast('精通了' + draft.map((k) => C.CRAFT_KINDS[k].name).join('和') + '！' + (trial ? '体验日结束，好好干' : ''), 'good');
+        ui.toast('学会了' + draft.map((k) => C.CRAFT_KINDS[k].name).join('和') + '！' + (trial ? '体验日结束，好好干' : ''), 'good');
         ui.close();
       } else rerender();
     }
   }
 
   function card(k, old) {
-    const C = game.content, info = craftInfo(k);
-    const on = draft.includes(k), had = old.includes(k);
-    const el = h('button', { type: 'button', class: ['tn-card', 'tn-v-ccard', on && 'on'], 'aria-pressed': on ? 'true' : 'false', dataset: { key: 'craft:' + k } },
+    const C = game.content, R = game.rules, info = craftInfo(k), n = R.craftLevel(game.state, k), to = n || R.craftNext(game.state, k);
+    const on = draft.includes(k), kept = n > 0 && !old.includes(k); // kept：花升级机会学会的，不占这两个位子
+    const el = h('button', { type: 'button', class: ['tn-card', 'tn-v-ccard', on && 'on', kept && 'kept'], disabled: kept, 'aria-pressed': on ? 'true' : 'false', dataset: { key: 'craft:' + k } },
       h('div', { class: 'tn-v-chead' },
         h('span', { class: 'tn-inset tn-v-cbadge' }, uiIcon(info.icon)),
-        h('div', { class: 'tn-row' }, h('span', { class: 'tn-name' }, C.CRAFT_KINDS[k].name), h('span', { class: 'tn-gap' }), had ? badge('已精通') : null)),
-      // 精通了做得出什么 / 没精通也做得出什么：各一排图，一句话在提示里
-      goods('yes', '精通', info.show, info.yes),
-      goods('no', '平时', info.basic || [], info.no),
-      h('span', { class: 'tn-v-ctick', 'aria-hidden': 'true' }, uiIcon(on ? 'check' : 'plus')),
+        h('div', { class: 'tn-lv-un' }, h('span', { class: 'tn-name' }, C.CRAFT_KINDS[k].name), levelStars(C, n)),
+        h('b', { class: ['tn-lv-big', !n && 'zero'] }, h('span', { class: 'tn-num' }, n), '级')),
+      // 没学会做得出什么 / 选了它是几级、做得出什么：各一排图，一句话在提示里
+      h('div', { class: 'tn-lv-line off' }, lvTag(0, 'off'), pics(info.basic || [], '没学会：' + info.no)),
+      h('div', { class: ['tn-lv-line', n ? 'on' : 'next'] }, lvTag(to, n ? 'on' : 'next'), pics(info.show, info.yes)),
+      kept ? null : h('span', { class: 'tn-v-ctick', 'aria-hidden': 'true' }, uiIcon(on ? 'check' : 'plus')),
     );
+    if (kept) return el;
     el.addEventListener('click', () => {
       sfx('click');
       if (on) draft = draft.filter((x) => x !== k);
@@ -109,12 +138,15 @@ function registerCrafts(ui, game) {
     });
     return el;
   }
-  function goods(cls, word, ids, tip) {
-    const row = h('div', { class: ['tn-v-cgoods', cls] }, h('b', { class: 'tn-v-ctag' }, word),
+  /** 一排图：做得出什么 */
+  function pics(ids, tip) {
+    const row = h('span', { class: 'tn-lv-pics' },
       ids.length ? ids.map((id) => h('span', { class: 'tn-v-cshowi' }, itemIcon(id))) : [h('span', { class: 'tn-v-cshowi' }, uiIcon('market')), h('span', { class: 'tn-small' }, '找人买')]);
-    tooltip(row, (cls === 'yes' ? '精通后：' : '没精通：') + tip);
+    tooltip(row, tip);
     return row;
   }
+  /** 看几级 / 换手艺，换一面就从头看起 */
+  function turn(on) { swap = on; rerender(); const p = currentPanel(), b = p && p.el && p.el.querySelector('.tn-pbody'); if (b) b.scrollTop = 0; }
   function rerender() { const p = currentPanel(); if (p && p.name === 'crafts') p.rerender(); }
 }
 
@@ -169,7 +201,7 @@ function registerBench(ui, game) {
         h('b', { class: 'tn-v-locktitle' }, '要精通' + kname + '才能做'),
         h('span', { class: 'tn-muted' }, '或者去交易行找' + C.CRAFT_KINDS[by].name.replace(/师$/, '') + '师傅买现成的。'),
         h('div', { class: 'tn-row tn-v-lockbtns' },
-          button({ label: '去选专精', icon: craftInfo(by).icon, onClick: () => ui.open('crafts') }),
+          button({ label: '去学手艺', icon: craftInfo(by).icon, onClick: () => ui.open('crafts') }),
           button({ label: '去交易行', icon: 'market', kind: 'plain', onClick: () => ui.open('market', { tab: 'buy', cat: by === 'wood' ? 'gear' : 'cloth' }) }))),
     ));
     body.appendChild(h('div', { class: 'tn-shop-sub' }, C.CRAFT_KINDS[by].name.replace(/师$/, '') + '师傅能做这些', divider()));

@@ -1,11 +1,11 @@
-/* 等级的界面：左上角的等级徽章和经验条、升级时跳出来的横幅、选手艺面板顶上的“职业升级”那一排。
+/* 等级的界面：左上角的等级徽章和经验条、升级时跳出来的横幅、手艺面板里每门手艺几级的卡。
    数值都从规则来（R.levelInfo / R.upPoints / R.canUpgrade，数在 content.js 的 CRAFT_UP），这里只画。
    世界里的金光在 world/levelup.js，声音在 engine/audio.js 的 lvup。 */
 import { h, uiRoot, uiIcon, tooltip, num, sfx, button } from './core.js';
 import { craftInfo, trialOn } from './info.js';
 
 const pc = (x) => Math.round(x * 100) + '%';
-/** n 颗星一共有什么好处（一句短话） */
+/** 学会以后升了 n 次，一共有什么好处（一句短话） */
 export function upText(C, k, n) {
   const U = C.CRAFT_UP;
   switch (k) {
@@ -68,7 +68,7 @@ export function initLevelBanner(game) {
     const left = trialOn(game) ? 0 : R.upPoints(s).left, can = R.canUpgrade(s).length;
     const got = [];
     if (add > 0) got.push(h('span', { class: 'tn-lv-got' }, uiIcon('stamina'), h('b', { class: 'tn-num' }, '+' + add)));
-    if (left && (can || !(s.crafts || []).length)) got.push(h('span', { class: 'tn-lv-got star' }, uiIcon('pix:up'), h('span', null, can ? '点左上角，升级一门手艺' : '选好手艺就能升级一门')));
+    if (left && (can || (s.crafts || []).length < C.MASTERY.max)) got.push(h('span', { class: 'tn-lv-got star' }, uiIcon('pix:up'), h('span', null, can ? '点左上角，升级一门手艺' : '选好手艺就能升级一门')));
     if (box) box.remove();
     box = h('div', { class: 'tn-lv-ban', role: 'status' },
       lvBadge(level, 'big'),
@@ -87,34 +87,52 @@ export function initLevelBanner(game) {
   return { show };
 }
 
-// ===================================================================== 选手艺面板顶上：经验条 + 两门手艺的星
-/** onDone：升完以后重画面板 */
-export function upgradeStrip(ui, game, onDone) {
-  const C = game.content, R = game.rules, s = game.state, U = C.CRAFT_UP;
-  const mine = s.crafts || [], p = R.upPoints(s), info = R.levelInfo(s.xp), can = R.canUpgrade(s);
+// ===================================================================== 手艺面板：经验条 + 七门手艺各几级
+/** 会不会都用同一种数法：几级就亮几颗星，0 级一颗都不亮 */
+export function levelStars(C, n) { return stars(n, C.CRAFT_UP.max + 1); }
+/** 「2 级」小牌子。cls: on 现在就是这一级 / next 升了就是 / off 还没学 */
+export function lvTag(n, cls) { return h('b', { class: ['tn-lv-tag', cls] }, h('span', { class: 'tn-num' }, n), '级'); }
+
+/** 面板最上面一条：我的等级、经验条、还能升几次 */
+export function levelHead(game) {
+  const R = game.rules, s = game.state;
+  const p = R.upPoints(s), info = R.levelInfo(s.xp), can = R.canUpgrade(s);
   const bar = barOf(); bar.set(info.k);
   const head = h('div', { class: 'tn-lv-head' }, lvBadge(info.level), bar.el,
     h('span', { class: ['tn-lv-left', can.length && 'on'] }, uiIcon('pix:up'),
-      h('span', null, can.length ? '能升 ' + p.left + ' 次' : p.left && !mine.length ? '选好手艺就能升' : p.nextAt ? p.nextAt + ' 级再升一次' : '都升过了')));
+      h('span', null, can.length ? '能升 ' + p.left + ' 次' : p.left && (s.crafts || []).length < game.content.MASTERY.max ? '先选两门手艺' : p.nextAt ? p.nextAt + ' 级再升一次' : '都升过了')));
   tooltip(head.firstChild, tipOf(info)); tooltip(bar.el, tipOf(info));
-  const box = h('div', { class: ['tn-card', 'tn-lv-strip', can.length && 'on'] }, head);
-  if (!mine.length) return box;
-  const row = h('div', { class: 'tn-lv-ups' });
-  let busy = false;
-  for (const k of mine) {
-    const n = R.keptStars(s, k), full = n >= U.max;
-    const go = full ? null : button({ label: '升级', icon: 'pix:up', disabled: !can.includes(k), onClick: async () => {
-      if (busy) return; busy = true;
+  return h('div', { class: ['tn-card', 'tn-lv-strip', can.length && 'on'] }, head);
+}
+
+/** 七门手艺一门一张卡：现在几级、下一级有什么，有机会就能按。没学过的也一样：0 级，下一级是 1 级。
+    onDone(k)：升完以后重画面板；extra：最后一格放什么 */
+let restUntil = 0;
+export function craftLevels(game, kinds, goods, onDone, extra) {
+  const C = game.content, R = game.rules, s = game.state, top = C.CRAFT_UP.max + 1;
+  const can = R.canUpgrade(s);
+  const grid = h('div', { class: 'tn-lv-ups' });
+  const line = (n, cls, what) => h('div', { class: ['tn-lv-line', cls] }, lvTag(n, cls), what);
+  const says = (k, n) => h('span', { class: 'tn-lv-say' }, upText(C, k, n - 1));
+  for (const k of kinds) {
+    const n = R.craftLevel(s, k), to = R.craftNext(s, k), full = n >= top;
+    const go = can.includes(k) ? button({ label: '升到 ' + to + ' 级', icon: 'pix:up', onClick: async () => {
+      if (Date.now() < restUntil) return;                    /* 手快连点两下，只算一次：机会花掉就收不回来 */
+      restUntil = Date.now() + 5000;
       const r = await game.act({ type: 'craft_up', craft: k });
-      busy = false;
-      if (r && r.ok) { ui.toast(C.CRAFT_KINDS[k].name + '升到 ' + (n + 1) + ' 颗星：' + upText(C, k, n + 1), 'good', 4200); onDone(k); }
-    } });
-    row.appendChild(h('div', { class: ['tn-inset', 'tn-lv-up', full && 'full'], dataset: { key: 'up:' + k } },
-      h('div', { class: 'tn-row' }, uiIcon(craftInfo(k).icon), h('span', { class: 'tn-name' }, C.CRAFT_KINDS[k].name), h('span', { class: 'tn-gap' }), stars(n, U.max)),
-      n ? h('div', { class: 'tn-lv-now' }, uiIcon('check'), h('span', null, upText(C, k, n))) : null,
-      full ? null : h('div', { class: 'tn-lv-next' }, uiIcon('pix:star1'), h('span', null, upText(C, k, n + 1))),
-      go ? h('div', { class: 'tn-lv-go' }, go) : null));
+      restUntil = Date.now() + 600;
+      if (r && r.ok) { game.ui.toast(C.CRAFT_KINDS[k].name + '升到 ' + to + ' 级：' + (to > 1 ? upText(C, k, to - 1) : craftInfo(k).yes), 'good', 4200); onDone(k); }
+    } }) : null;
+    grid.appendChild(h('div', { class: ['tn-card', 'tn-lv-up', n ? 'mine' : 'zero', full && 'full', go && 'can'], dataset: { key: 'up:' + k } },
+      h('div', { class: 'tn-lv-uh' }, h('span', { class: 'tn-inset tn-v-cbadge' }, uiIcon(craftInfo(k).icon)),
+        h('div', { class: 'tn-lv-un' }, h('span', { class: 'tn-name' }, C.CRAFT_KINDS[k].name), levelStars(C, n)),
+        h('b', { class: ['tn-lv-big', !n && 'zero'] }, h('span', { class: 'tn-num' }, n), '级')),
+      h('div', { class: 'tn-lv-ub' },
+        h('div', { class: 'tn-lv-lines' },
+          n > 1 ? line(n, 'on', says(k, n)) : line(n, n ? 'on' : 'off', goods(k, n > 0)),
+          full ? null : line(to, 'next', to > 1 ? says(k, to) : goods(k, true))),
+        go ? h('div', { class: 'tn-lv-go' }, go) : null)));
   }
-  box.appendChild(row);
-  return box;
+  if (extra) grid.appendChild(extra);
+  return grid;
 }

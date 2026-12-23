@@ -69,17 +69,40 @@ section('自己挑一门升级');
 {
   const at = (lv, more = {}) => mk({ xp: xpAt(lv), crafts: ['farm', 'cook'], ...more });
   ok(R.upPoints(at(4)).left === 0 && R.upPoints(at(4)).nextAt === 5 && R.upPoints(at(5)).left === 1 && R.upPoints(at(9)).left === 1 && R.upPoints(at(10)).left === 2, `每 ${U.every} 级一次`);
-  ok(R.upPoints(at(C.LEVELS.length)).earned === U.max * C.MASTERY.max && R.upPoints(at(C.LEVELS.length)).nextAt === null, '满级一共六次，正好把两门都升满');
+  ok(R.upPoints(at(C.LEVELS.length)).earned === 6 && R.upPoints(at(C.LEVELS.length)).nextAt === null, '满级一共六次');
   ok(code(act(at(4), { type: 'craft_up', craft: 'farm' })) === 'no_points', '4 级：还没有机会');
-  ok(code(act(at(5), { type: 'craft_up', craft: 'fish' })) === 'need_craft', '没学的手艺升不了');
   ok([undefined, 3, '', '__proto__', 'constructor', 'nope'].every((k) => code(act(at(5), { type: 'craft_up', craft: k })) === 'bad_crafts'), '乱传的手艺名都挡掉');
-  let r = act(at(5), { type: 'craft_up', craft: 'cook' }); ok(r.ok && r.state.craftUp.cook === 1 && ev(r, 'craft_up').stars === 1 && R.upPoints(r.state).left === 0 && R.canUpgrade(r.state).length === 0, '5 级升做饭：一颗星，机会用掉了');
+  let r = act(at(5), { type: 'craft_up', craft: 'cook' }); ok(r.ok && r.state.craftUp.cook === 1 && ev(r, 'craft_up').level === 2 && !ev(r, 'craft_up').learn && R.craftLevel(r.state, 'cook') === 2 && R.upPoints(r.state).left === 0 && R.canUpgrade(r.state).length === 0, '5 级升做饭：1 级到 2 级，机会用掉了');
   ok(code(act(r.state, { type: 'craft_up', craft: 'farm' })) === 'no_points', '用完了不能再升');
-  let s = at(20); for (let i = 0; i < 3; i++) s = act(s, { type: 'craft_up', craft: 'farm' }).state; ok(s.craftUp.farm === 3 && code(act(s, { type: 'craft_up', craft: 'farm' })) === 'craft_max' && R.canUpgrade(s).join() === 'cook', '一门最多三颗星，剩下的机会给另一门');
+  let s = at(20); for (let i = 0; i < 3; i++) s = act(s, { type: 'craft_up', craft: 'farm' }).state; ok(s.craftUp.farm === 3 && code(act(s, { type: 'craft_up', craft: 'farm' })) === 'craft_max' && R.craftLevel(s, 'farm') === 4 && R.canUpgrade(s).join() === 'cook,' + KINDS.filter((k) => !['farm', 'cook'].includes(k)).join(), '一门最多三颗星，剩下的机会给另一门');
   /* 换手艺 */
   s.coins = 9999; s.craftsDay = null; r = act(s, { type: 'set_crafts', crafts: ['fish', 'cook'] }); ok(r.ok && R.craftStars(r.state, 'farm') === 0 && R.keptStars(r.state, 'farm') === 3 && R.upPoints(r.state).left === 1, '换掉种地：星先收着，不起作用，也不退机会');
   r = act(r.state, { type: 'set_crafts', crafts: ['farm', 'cook'] }, NOW + 86400000); ok(r.ok && R.craftStars(r.state, 'farm') === 3, '换回来：三颗星还在');
-  const t = R.newState({ uid: 'n', name: '新来的', town: 'T1', slot: 0, now: NOW }); t.xp = xpAt(5); ok(KINDS.every((k) => R.craftStars(t, k) === 0) && code(act(t, { type: 'craft_up', craft: 'farm' })) === 'need_craft', '体验日还没选手艺：不能升，机会留着');
+  const t = R.newState({ uid: 'n', name: '新来的', town: 'T1', slot: 0, now: NOW }); t.xp = xpAt(5); ok(KINDS.every((k) => R.craftStars(t, k) === 0) && code(act(t, { type: 'craft_up', craft: 'farm' })) === 'pick_first', '体验日还没选手艺：不能升，机会留着');
+}
+
+section('没学过的手艺：0 级到 1 级');
+{
+  const at = (lv, more = {}) => mk({ xp: xpAt(lv), crafts: ['farm', 'cook'], coins: 777, ...more });
+  ok(code(act(at(4), { type: 'craft_up', craft: 'fish' })) === 'no_points' && R.craftLevel(at(4), 'fish') === 0 && R.craftLevel(at(4), 'farm') === 1, '没有机会就学不了；没学过是 0 级，选的两门是 1 级');
+  let r = act(at(5), { type: 'craft_up', craft: 'fish' }), s = r.state;
+  ok(r.ok && ev(r, 'craft_up').learn && ev(r, 'craft_up').level === 1 && R.craftLevel(s, 'fish') === 1 && R.masters(s, 'fish', NOW) && s.coins === 777, '5 级学钓鱼：0 级到 1 级，不收铜板');
+  ok(s.crafts.join() === 'farm,cook' && R.ownCrafts(s).join() === 'farm,cook,fish' && R.upPoints(s).left === 0 && R.canUpgrade(s).length === 0, '加在原来两门之外，算用掉一次机会');
+  ok(code(act(s, { type: 'craft_up', craft: 'mine' })) === 'no_points', '用完了不能再学');
+  s.xp = xpAt(10); r = act(s, { type: 'craft_up', craft: 'fish' }); ok(r.ok && R.craftLevel(r.state, 'fish') === 2 && R.craftStars(r.state, 'fish') === 1 && !ev(r, 'craft_up').learn, '学来的接着升：1 级到 2 级，好处照给');
+  /* 七门都真的打开了 */
+  const door = { farm: (x) => R.canPlant(x, 'corn') !== false, wood: (x) => !R.canCraft(x, 'shoe_wood').locked, tailor: (x) => !R.canCraft(x, Object.keys(C.CRAFTS).find((k) => C.CRAFTS[k].by === 'tailor')).locked, cook: (x) => R.canMakeRecipe(x, 'pumpkin_pie') };
+  ok(KINDS.every((k) => { const p = KINDS.filter((x) => x !== k).slice(0, 2), a = at(5, { crafts: p }), b = act(a, { type: 'craft_up', craft: k }).state; return !R.masters(a, k, NOW) && R.masters(b, k, NOW) && (!door[k] || door[k](b)); }), '七门哪一门都能这样学，学了就算会');
+  /* 免费的还没选：不让花机会 */
+  ok([[], ['farm']].every((c) => R.canUpgrade(at(5, { crafts: c })).length === 0 && code(act(at(5, { crafts: c }), { type: 'craft_up', craft: 'fish' })) === 'pick_first'), '免费的两门还没选满：先去白拿，不花机会');
+  /* 换手艺 */
+  s = act(at(5), { type: 'craft_up', craft: 'fish' }).state; s.coins = 9999;
+  ok(code(act(s, { type: 'set_crafts', crafts: ['farm', 'fish'] })) === 'bad_crafts', '学会的不能再占那两个位子，不白花 500');
+  r = act(s, { type: 'set_crafts', crafts: ['mine', 'cook'] }); ok(r.ok && R.ownCrafts(r.state).join() === 'mine,cook,fish' && r.state.coins === 9499, '换掉一门：学会的不受影响');
+  /* 换掉的手艺用机会学回来，以前升的还在 */
+  s = at(15, { crafts: ['farm', 'cook'], craftUp: { mine: 2 } }); ok(R.craftLevel(s, 'mine') === 0 && R.craftNext(s, 'mine') === 3, '换掉过的手艺：现在 0 级，学回来是 3 级');
+  r = act(s, { type: 'craft_up', craft: 'mine' }); ok(R.craftLevel(r.state, 'mine') === 3 && ev(r, 'craft_up').level === 3 && R.upPoints(r.state).left === 0, '学回来：以前升的两次接着算');
+  s = at(30); let n = 0; for (const k of KINDS) if (R.craftLevel(s, k) === 0) { r = act(s, { type: 'craft_up', craft: k }); if (r.ok) { s = r.state; n++; } } ok(n === 5 && R.ownCrafts(s).length === 7 && R.upPoints(s).left === 1, '满级的六次机会：能把七门都学会，还剩一次');
 }
 
 section('七门手艺升了都有用');
@@ -117,6 +140,14 @@ section('存档');
   ok(bad({ farm: 99 }) === '{"farm":2}' && bad({ farm: 3 }, 0) === '{}', '写成很多颗：只留等级给得起的');
   ok([null, [], 'x', 5, { nope: 2 }, { farm: 'a' }, { farm: 1.5 }, { farm: -2 }].every((u) => bad(u) === '{}'), '写坏了：当没升过，不报错');
   ok(bad({ farm: 1, hunt: 1 }) === '{"farm":1,"hunt":1}', '好的原样留着');
+  /* 花机会学会的手艺 */
+  const L = (more, lv = 10) => R.normalize(mk({ xp: xpAt(lv), crafts: ['farm', 'cook'], ...more }));
+  ok(JSON.stringify(n.learned) === '[]' && n.crafts.join() === 'farm,hunt', '老存档没有“学会的”那一栏：当没有');
+  ok(L({ learned: ['fish', 'mine'] }).learned.join() === 'fish,mine' && L({ learned: ['fish', 'fish', 'nope', 3, null] }).learned.join() === 'fish' && [null, 'x', 5, {}].every((x) => L({ learned: x }).learned.length === 0), '好的原样留着，坏的丢掉');
+  ok(L({ learned: ['fish', 'mine', 'wood'] }).learned.length === 2, '不会比等级给得起的多');
+  { const x = L({ crafts: ['farm', 'fish'], learned: ['fish'], craftUp: { fish: 1 } }), y = act(x, { type: 'set_crafts', crafts: ['farm', 'cook'] });
+    ok(x.crafts.join() === 'farm' && R.craftLevel(x, 'fish') === 2 && y.ok && y.state.coins === x.coins && R.ownCrafts(y.state).length === 3, '旧页面里又花铜板选了学会的那门：学会的还在，空出来的位子再免费挑一门'); }
+  { const x = L({ learned: ['fish'], craftUp: { farm: 2 } }); ok(x.learned.length === 1 && x.craftUp.farm === 2 && R.upPoints(x).left === 0 && code(act(x, { type: 'craft_up', craft: 'farm' })) === 'no_points', '旧页面里多花了机会：学会的和升过的都不收回，等级追上来以前不再给'); }
   const m = new Map([['town.save.v1', JSON.stringify(old)]]), storage = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } };
   let b = await net.createBackend({ mode: 'local', storage, auth: null, tickMs: 0 });
   const r = await b.act({ type: 'craft_up', craft: 'hunt' }); b.destroy(); await new Promise((f) => setTimeout(f, 50));

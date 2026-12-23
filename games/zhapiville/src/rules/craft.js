@@ -1,7 +1,7 @@
 /* 专精、锻造（原来的木工，内部 id 还是 'wood'）、裁缝、穿衣服。 */
 import { CRAFT_KINDS, MASTERY, CRAFT_UP, CRAFTS, CLOTHES, ITEMS, craftSkill } from '../data/content.js';
 import { dayIndex } from './time.js';
-import { deny, needQty, count, give, take, coinsMut, addXp, stat, has, masters, craftStars, keptStars, upPoints, extraMut, trialOn, endTrialMut } from './core.js';
+import { deny, needQty, count, give, take, coinsMut, addXp, stat, has, masters, craftStars, keptStars, upPoints, ownsCraft, learnedOf, extraMut, trialOn, endTrialMut } from './core.js';
 import { wardrobeOf } from './home.js';
 
 /** set_crafts { crafts: ['farm', 'cook'] }：第一次选（或者只是补上第二门）免费；换掉一门收 500，一天最多换一次。
@@ -10,6 +10,7 @@ export function setCrafts(st, a, now, ev) {
   const want = a.crafts;
   if (!Array.isArray(want) || want.length < 1 || want.length > MASTERY.max) deny('bad_crafts', '要选 1 到 ' + MASTERY.max + ' 门手艺');
   if (want.some((k) => typeof k !== 'string' || !has(CRAFT_KINDS, k)) || new Set(want).size !== want.length) deny('bad_crafts');
+  if (want.some((k) => learnedOf(st).includes(k))) deny('bad_crafts', '这门已经学会了，不用再占一个位子');
   const old = Array.isArray(st.crafts) ? st.crafts : [];
   const removed = old.filter((k) => !want.includes(k));
   if (!removed.length && want.length === old.length) deny('same_crafts');
@@ -24,17 +25,24 @@ export function setCrafts(st, a, now, ev) {
   if (trialOn(st)) endTrialMut(st, 'picked', ev);
 }
 
-/** craft_up { craft }：花一次升级机会，给一门正精通着的手艺加一颗星 */
+/** craft_up { craft }：花一次升级机会，一门手艺升一级。没学过的从 0 级升到 1 级 = 学会，加在原来两门之外，不收铜板。
+ *  事件里 level 是升到了几级，learn 是不是刚学会 */
 export function craftUp(st, a, now, ev) {
   const k = a.craft;
   if (typeof k !== 'string' || !has(CRAFT_KINDS, k)) deny('bad_crafts');
-  if (!Array.isArray(st.crafts) || !st.crafts.includes(k)) deny('need_craft');
   const stars = keptStars(st, k);
+  if (!ownsCraft(st, k)) {
+    if (!Array.isArray(st.crafts) || st.crafts.length < MASTERY.max) deny('pick_first');
+    if (upPoints(st).left < 1) deny('no_points');
+    st.learned = learnedOf(st).concat(k);
+    ev.push({ type: 'craft_up', craft: k, stars, level: stars + 1, learn: true });
+    return;
+  }
   if (stars >= CRAFT_UP.max) deny('craft_max');
   if (upPoints(st).left < 1) deny('no_points');
   if (!st.craftUp || typeof st.craftUp !== 'object') st.craftUp = {};
   st.craftUp[k] = stars + 1;
-  ev.push({ type: 'craft_up', craft: k, stars: stars + 1 });
+  ev.push({ type: 'craft_up', craft: k, stars: stars + 1, level: stars + 2 });
 }
 
 /** 一样材料做一个要几个：锻造升过级就省一点，至少还要 1 个（界面和规则都用这个） */

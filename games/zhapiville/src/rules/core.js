@@ -1,7 +1,7 @@
 /* 规则内部共用的小工具：出错、克隆、校验、背包、体力、经验。
    这里的函数要么是只读的，要么只改“已经克隆出来的那份”状态（名字以 mut 结尾或在 apply 内部用）。 */
 import {
-  ITEMS, STAMINA, PLOT, LIMITS, LEVELS, STAMINA_PER_LEVEL, PERKS, CONTESTS, CRAFT_KINDS, TRIAL, CRAFT_UP,
+  ITEMS, STAMINA, PLOT, LIMITS, LEVELS, STAMINA_PER_LEVEL, PERKS, CONTESTS, CRAFT_KINDS, MASTERY, TRIAL, CRAFT_UP,
 } from '../data/content.js';
 import { dayIndex, season, msToNextDay } from './time.js';
 import { next } from './rng.js';
@@ -51,6 +51,7 @@ export const MSG = {
   need_craft: '要精通这门手艺才行',
   craft_max: '这门手艺已经升满了',
   no_points: '还没有升级机会，再升几级就有了',
+  pick_first: '先免费选满两门手艺，再用升级机会学别的',
   bad_crafts: '手艺选得不对',
   same_crafts: '没有变化',
   crafts_today: '今天已经改过手艺了，明天再来',
@@ -213,15 +214,35 @@ export function staminaMax(st) {
 export function masters(st, kind, now) {
   if (!st) return false;
   if (own(CRAFT_KINDS, kind) && trialOn(st, now)) return true;
-  return Array.isArray(st.crafts) && st.crafts.includes(kind);
+  return ownsCraft(st, kind);
 }
 
-/** 这门手艺现在几颗星。只有精通着的才算（换掉的先放着不算，体验日也不送星）。 */
+// 手艺的级数只有一种数法：0 级 = 没学过，1 级 = 学会了（免费选的两门，或者花一次升级机会学的），往上每升一次加一级，最多 CRAFT_UP.max + 1 级。
+//   st.crafts   免费选的两门（可以花铜板换）
+//   st.learned  花升级机会学会的，不占那两门，换手艺也换不掉。单独放一栏：以前的版本不认识它，读进来再存回去还在；放进 crafts 会被它截掉
+//   st.craftUp  学会以后又升了几次（换掉的手艺也记着）
+/** 会不会这门手艺（体验日不算） */
+export function ownsCraft(st, kind) {
+  return !!st && ((Array.isArray(st.crafts) && st.crafts.includes(kind)) || learnedOf(st).includes(kind));
+}
+/** 花升级机会学会的几门 */
+export function learnedOf(st) { return st && Array.isArray(st.learned) ? st.learned : []; }
+/** 会的所有手艺：免费选的在前，学来的在后 */
+export function ownCrafts(st) {
+  const picks = st && Array.isArray(st.crafts) ? st.crafts : [];
+  return picks.concat(learnedOf(st).filter((k) => !picks.includes(k)));
+}
+/** 这门手艺几级：0 = 没学过 */
+export function craftLevel(st, kind) { return ownsCraft(st, kind) ? 1 + keptStars(st, kind) : 0; }
+/** 用一次机会以后是几级（换掉过的手艺以前升的还在，学回来就接着算） */
+export function craftNext(st, kind) { return ownsCraft(st, kind) ? 2 + keptStars(st, kind) : 1 + keptStars(st, kind); }
+
+/** 这门手艺学会以后又升了几次，好处按这个算。只有会的才算（换掉的先放着不算，体验日也不送）。 */
 export function craftStars(st, kind) {
-  if (!st || !Array.isArray(st.crafts) || !st.crafts.includes(kind)) return 0;
+  if (!ownsCraft(st, kind)) return 0;
   return keptStars(st, kind);
 }
-/** 升过几颗星，不管现在精不精通（换掉的手艺也记着） */
+/** 升过几次，不管现在会不会（换掉的手艺也记着） */
 export function keptStars(st, kind) {
   const u = st && st.craftUp;
   const n = u && typeof u === 'object' && own(u, kind) ? u[kind] : 0;
@@ -231,14 +252,16 @@ export function keptStars(st, kind) {
 export function upPoints(st) {
   const lv = levelOf(st && st.xp);
   const earned = Math.floor(lv / CRAFT_UP.every);
-  const used = Object.keys(CRAFT_KINDS).reduce((s, k) => s + keptStars(st, k), 0);
+  const used = Object.keys(CRAFT_KINDS).reduce((s, k) => s + keptStars(st, k), learnedOf(st).length);
   const nextAt = (earned + 1) * CRAFT_UP.every;
   return { earned, used, left: Math.max(0, earned - used), nextAt: nextAt <= LEVELS.length ? nextAt : null };
 }
-/** 现在真的能升的手艺（精通着、没满、有机会） */
+/** 现在能升的手艺：会的、没升满的在前，没学过的在后（0 级到 1 级）。
+ *  免费的两门还没选满就先不给升：能白拿的，不该花机会去学。 */
 export function canUpgrade(st) {
-  if (!st || !Array.isArray(st.crafts) || !upPoints(st).left) return [];
-  return st.crafts.filter((k) => own(CRAFT_KINDS, k) && keptStars(st, k) < CRAFT_UP.max);
+  if (!st || !Array.isArray(st.crafts) || st.crafts.length < MASTERY.max || !upPoints(st).left) return [];
+  const mine = ownCrafts(st);
+  return mine.concat(Object.keys(CRAFT_KINDS).filter((k) => !mine.includes(k))).filter((k) => own(CRAFT_KINDS, k) && (!mine.includes(k) || keptStars(st, k) < CRAFT_UP.max));
 }
 
 // ---------------------------------------------------------------------------

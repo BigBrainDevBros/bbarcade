@@ -43,6 +43,7 @@ export function goals(st, now, env = {}) {
   const M = (k) => rules.masters(st, k, now);
   const trial = rules.trialOn(st, now);
   const crafts = Array.isArray(st.crafts) ? st.crafts : [];
+  const mine = rules.ownCrafts(st);                        /* 会的手艺：免费选的两门，加上花升级机会学会的 */
   const stamina = rules.staminaNow(st, now), tired = stamina < TIRED;
   const inTown = !env.scene || env.scene === 'town';
   const stats = st.stats || {}, weapon = rules.weaponOf(st);
@@ -229,7 +230,7 @@ export function goals(st, now, env = {}) {
     if (field.ripe.length) add(T, 'harvest', it(field.ripe[0][2]), '收庄稼', tally(field.ripe), cellsAt(field.ripe, null, it(field.ripe[0][2])));
     if (field.dry.length && stamina >= STAMINA.water) add(T, 'water', it('can'), '浇水', tally(field.dry), cellsAt(field.dry, 'can', it('can')));
     if (goods.length && goodsWorth >= (stats.sold > 0 ? SELL_FROM : FIRST_SALE)) add(T, 'sell', 'ui:coin', '卖东西', goods.slice(0, 3).map((id) => ({ icon: it(id), n: count(id) })), sellStep());
-    const busy = field.growing + field.ripe.length, want = crafts.includes('farm') ? 16 : 6;
+    const busy = field.growing + field.ripe.length, want = mine.includes('farm') ? 16 : 6;
     if (busy < want && !tired) { const c = bestSeed(); if (c) add(T, 'sow', it('seed_' + c), '播种', [{ icon: it('seed_' + c), have: busy, need: want }], sowStep(c)); }
   }
 
@@ -244,15 +245,15 @@ export function goals(st, now, env = {}) {
     const nextShoe = Object.keys(SHOES).find((id) => SHOES[id].tier === shoeTier + 1);
     const shoes = (at) => { if (shoeTier === at && nextShoe) getItem(3, nextShoe, nextShoe, nameOf(nextShoe)); };
     shoes(0);
-    if (tier === 1 && crafts.includes('hunt') && nextSword) getItem(3, nextSword, nextSword, nameOf(nextSword));
+    if (tier === 1 && mine.includes('hunt') && nextSword) getItem(3, nextSword, nextSword, nameOf(nextSword));
     if (!open(2)) getItem(3, 'kit2', 'kit2', nameOf('kit2'));
     if (open(2)) shoes(1);
-    if (tier === 2 && crafts.includes('hunt') && nextSword) getItem(3, nextSword, nextSword, nameOf(nextSword));
+    if (tier === 2 && mine.includes('hunt') && nextSword) getItem(3, nextSword, nextSword, nameOf(nextSword));
     /* 好工具：锻造师自己打，配自己的手艺 */
-    if (M('wood')) for (const [id, k] of [['can2', 'farm'], ['hoe2', 'farm'], ['rod2', 'fish']]) if (crafts.includes(k) && !rules.hasGear(st, id)) getItem(3, id, id, nameOf(id));
+    if (M('wood')) for (const [id, k] of [['can2', 'farm'], ['hoe2', 'farm'], ['rod2', 'fish']]) if (mine.includes(k) && !rules.hasGear(st, id)) getItem(3, id, id, nameOf(id));
     if (open(2) && !open(3)) getItem(3, 'kit3', 'kit3', nameOf('kit3'));
     if (open(3)) shoes(2);
-    if (tier === 3 && crafts.includes('hunt') && nextSword) getItem(3, nextSword, nextSword, nameOf(nextSword));
+    if (tier === 3 && mine.includes('hunt') && nextSword) getItem(3, nextSword, nextSword, nameOf(nextSword));
     if (open(3)) shoes(3);
     for (const lv of [3, 2]) {
       const q = rules.wildQuota(st, lv, now);
@@ -285,7 +286,7 @@ export function goals(st, now, env = {}) {
     if (c && step) add(4, 'contest', 'ui:trophy', c.name, [{ icon: { flower: 'item:flower', fish: 'item:crucian', harvest: 'ui:craft_farm', cook: 'ui:cook' }[theme] || 'ui:trophy', n: c.score }], step);
     const helped = st.helps && st.helps.day === rules.dayIndex(now) ? st.helps.n || 0 : 0;
     if (env.help && env.help.length && helped < HELP.daily && stamina >= HELP.stamina) add(4, 'help', 'ui:help_water', '帮邻居浇水', [{ icon: it('can'), have: helped, need: HELP.daily }], { scene: 'town', points: env.help, tool: 'can', icon: it('can') });
-    for (const k of crafts) {
+    for (const k of mine) {
       if (k === 'cook') { const d = dishNow(); if (d) add(4, 'd:cook', it(d.id), '做' + nameOf(d.id), d.parts, d.step); }
       else if (k === 'mine') { const s = fromNodes('ore_iron') || fromNodes('ore_copper') || fromNodes('stone'); if (s) add(4, 'd:mine', s.icon, '挖矿', [], s); }
       else if (k === 'hunt') { const q = rules.huntQuota(st, now), s = fromMobs('fluff') || fromMobs('gel') || fromMobs('spore'); if (s) add(4, 'd:hunt', s.icon, '打小怪', [{ icon: 'ui:craft_hunt', have: q.used, need: q.max }], s); }
