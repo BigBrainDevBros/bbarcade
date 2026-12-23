@@ -287,6 +287,106 @@ const SCENES = {
     if (!done) { const p = seq(c, 1.5) / 1.1; if (p < 1) { d.item('wood', lerp(12, 24, p), 20 + hop(p, 12)); d.item('stone', lerp(38, 26, p), 20 + hop(p, 12)); } }
     else for (let i = 0; i < 6; i++) d.rect(4 + i * 11, seq(t * 12 + i * 7, 26), 2, 2, ['#D9483B', GOLD, GREEN, '#57A0D3'][i % 4]);
   } },
+  /* ---- 下面这些是一步一步教（ui/lessons.js）用的：一张画只演一个动作 ---- */
+  // 上下左右走一圈
+  walk: { still: 0.5, draw(d, t, me) {
+    d.grass(); d.floor(['dirt_15_a', 'dirt_15_b', 'dirt_15_d'], 0, 26); d.grass(42);
+    d.prop('tree_oak_a', 5, 25); d.prop('deco_flower_a', 34, 21); d.prop('bush', 56, 24); d.prop('deco_flower_b', 60, 43);
+    const c = seq(t, 4.8), leg = Math.floor(c / 1.2), p = (c % 1.2) / 1.2;
+    const [x, y, dir] = [[lerp(14, 46, p), 42, 'right'], [46, lerp(42, 33, p), 'up'], [lerp(46, 14, p), 33, 'left'], [14, lerp(33, 42, p), 'down']][leg];
+    for (let i = 1; i < 4; i++) if (p * 32 > i * 6 && (leg === 0 || leg === 2)) d.rect(x - (leg ? -1 : 1) * i * 6, y, 2, 1, WOOD_D);
+    d.who(me, 'walk', dir, t * 8, x, y);
+  } },
+  // 顺着地上的光带走
+  follow: { still: 1.2, draw(d, t, me) {
+    d.grass(); d.prop('tree_oak_b', 4, 22); d.prop('deco_flower_c', 26, 14); d.prop('bush', 60, 43); d.prop('deco_grass_a', 30, 43);
+    const path = (f) => { const x = lerp(-4, 52, f); return [x, 37 - 14 * (0.5 - 0.5 * Math.cos(Math.max(0, Math.min(1, (f - 0.25) / 0.6)) * Math.PI))]; };
+    band(d, path, t);
+    d.fx('cursor_tile_' + (beat(t, 2) % 2), 44, 15);
+    const f = seq(t, 3.2) / 3.2, [x, y] = path(Math.min(0.9, f * 1.05));
+    d.who(me, f < 0.86 ? 'walk' : 'idle', 'right', t * 8, x, y + 2);
+  } },
+  // 光带通到镇门外头
+  leave: { still: 1.4, draw(d, t, me) {
+    d.grass(0, 48, 0, 40); d.floor(['forest_15_a', 'forest_15_b', 'forest_15_c'], 40, 0); d.floor(['dirt_15_a', 'dirt_15_b'], 0, 28, 64, 42);
+    d.prop('tree_pine', 60, 26); d.prop('bush', 6, 24); d.prop('fence_h', 14, 26);
+    const path = (f) => [lerp(-4, 68, f), 38]; band(d, path, t);
+    const f = seq(t, 3.4) / 3.4, x = lerp(2, 62, f);
+    d.prop('gate_wild', 38, 33);
+    d.who(me, 'walk', 'right', t * 8, x, 42);
+  } },
+  // 锄头落下去，草皮翻成土
+  hoe: { still: 0.75, draw(d, t, me) {
+    d.grass(); d.prop('fence_h', 8, 14); d.prop('fence_h', 24, 14); d.prop('deco_flower_a', 58, 16);
+    const c = seq(t, 2.8), hit = seq(t, 0.7) > 0.35, n = Math.floor(c / 0.7), soil = c >= 1.05;
+    d.put('terrain', 'soil_dry', 16, 27, { a: 0.9 }); if (soil) d.put('terrain', 'soil_dry', 32, 27);
+    if (n < 3) { d.who(me, 'use', 'right', hit ? 1 : 0, 20, 40); d.item('hoe', hit ? 28 : 24, hit ? 24 : 9, hit ? { rot: 1 } : null); if (hit) { d.fx('dust_' + (beat(t, 8) % 3), 34, 30); d.fx('dust_' + ((beat(t, 8) + 1) % 3), 42, 33); } }
+    else { d.who(me, 'idle', 'right', t * 2, 20, 40); d.item('hoe', 24, 18); d.fx('sparkle_' + (beat(t, 6) % 3), 32, 24); }
+  } },
+  // 撒一把种子，冒出小苗
+  sow: { still: 1.9, draw(d, t, me) {
+    d.grass(); d.prop('fence_h', 8, 14); d.prop('fence_h', 24, 14); d.prop('deco_flower_b', 58, 16);
+    d.put('terrain', 'soil_dry', 16, 27); d.put('terrain', 'soil_dry', 32, 27); d.put('terrain', 'soil_dry', 48, 27);
+    const c = seq(t, 2.8), up = c > 1.5;
+    d.who(me, c < 1.4 ? 'use' : 'idle', 'right', c < 1.4 ? beat(t, 4) % 2 : t * 2, 20, 40);
+    if (!up) { d.item('seed_turnip', 24, 14 - (beat(t, 4) % 2)); for (let k = 0; k < 5; k++) { const p = seq(c * 1.4 + k * 0.2, 1); d.rect(lerp(33, 41 + (k % 3) * 2, p), lerp(22, 35, p) + hop(p, 4), 2, 1, k % 2 ? WOOD_D : CREAM); } }
+    else { d.crop('turnip', 1, 32, 26 + Math.round(lerp(3, 0, (c - 1.5) / 0.25))); d.fx('sparkle_' + (beat(t, 6) % 3), 33, 18); }
+  } },
+  // 水浇下去，干土变深
+  pour: { still: 0.9, draw(d, t, me) {
+    d.grass(); d.prop('fence_h', 8, 14); d.prop('fence_h', 24, 14); d.prop('deco_flower_a', 58, 16);
+    const c = seq(t, 2.8), wet = c > 1.1, grown = c > 1.9;
+    d.put('terrain', 'soil_dry', 16, 27); d.put('terrain', wet ? 'soil_wet' : 'soil_dry', 32, 27); d.put('terrain', 'soil_dry', 48, 27);
+    d.crop('turnip', grown ? 2 : 1, 32, 26);
+    d.who(me, c < 1.9 ? 'use' : 'idle', 'right', c < 1.9 ? 1 : t * 2, 20, 40);
+    if (c < 1.9) { d.item('can', 24, 12 + beat(t, 4) % 2); for (let k = 0; k < 4; k++) d.fx('drop_' + ((beat(t, 8) + k) % 3), 33 + k * 4, 24 + ((beat(t, 8) + k * 2) % 6)); }
+    else { d.item('can', 24, 20); d.fx('sparkle_' + (beat(t, 6) % 3), 34, 15); }
+  } },
+  // 熟萝卜拔出来，举过头顶
+  reap: { still: 1.6, draw(d, t, me) {
+    d.grass(); d.prop('fence_h', 8, 14); d.prop('fence_h', 24, 14); d.prop('deco_flower_b', 58, 16);
+    const c = seq(t, 2.8), got = c > 1;
+    for (let i = 0; i < 3; i++) d.put('terrain', 'soil_wet', 16 + i * 16, 27);
+    if (!got) d.crop('turnip', 4, 32 + (c > 0.6 ? beat(t, 12) % 2 : 0), 26); d.crop('turnip', 4, 48, 26);
+    d.who(me, 'use', got ? 'down' : 'right', got ? 0 : c > 0.6 ? 1 : 0, 20, 40);
+    if (got) { const p = (c - 1) / 0.4; d.item('turnip', lerp(32, 12, p), lerp(22, 0, p) + hop(p, 6)); if (p > 1) d.fx('sparkle_' + (beat(t, 6) % 3), 22, -2); }
+  } },
+  // 鱼递进收购站，铜板跳出来
+  sell: { still: 2.1, draw(d, t, me) {
+    d.floor(['paving_15_a', 'paving_15_b', 'paving_15_c', 'paving_15_a']);
+    d.put('props', 'station', 12, -18); d.prop('crate', 60, 42);
+    const c = seq(t, 3.2), p = c / 0.9;
+    d.who(me, c < 1 ? 'hold' : 'use', c < 1 ? 'up' : 'down', c < 1 ? t * 2 : 0, 22, 43);
+    if (p < 1) d.item('crucian', lerp(16, 36, p), lerp(16, 12, p) + hop(p, 8));
+    else for (let i = 0; i < 4; i++) { const q = (c - 1 - i * 0.18) / 0.6; if (q > 0) d.item('coin', q < 1 ? lerp(36, 6 + i * 9, q) : 6 + i * 9, (q < 1 ? lerp(12, 2, q) + hop(q, 8) : 2) - (q > 1 && beat(t + i * 0.2, 3) % 2 ? 1 : 0)); }
+  } },
+  // 圣诞树下的盒子打开
+  gift: { still: 1.5, draw(d, t, me) {
+    d.floor(['snow_15_a', 'snow_15_b', 'snow_15_a']); d.prop('tree_snow', 6, 28); d.prop('tree_pine', 60, 26);
+    const c = seq(t, 3), open = c > 1.1;
+    d.who(me, open ? 'use' : 'idle', open ? 'down' : 'right', open ? 0 : t * 2, 18, 42);
+    present(d, 35 + (!open && c > 0.6 ? beat(t, 12) % 2 : 0), 24, open ? (c - 1.1) / 0.35 : 0);
+    if (open) { d.fx('sparkle_' + (beat(t, 6) % 3), 28, 8); d.fx('sparkle_' + ((beat(t, 6) + 1) % 3), 50, 12); d.fx('emote_heart', 12, -1); }
+    for (let k = 0; k < 7; k++) d.rect((k * 11 + Math.round(Math.sin(t + k) * 2) + 64) % 64, seq(t * 9 + k * 13, 44), k % 3 ? 1 : 2, k % 3 ? 1 : 2, '#FFFFFF');
+  } },
+  // 草茎搓成线
+  spin: { still: 2.4, draw(d, t, me) {
+    d.grass(); d.floor(['dirt_15_a', 'dirt_15_b', 'dirt_15_d'], 0, 28); d.prop('house_e', 8, 25); d.prop('crate', 60, 25);
+    d.prop('loom', 44, 42);
+    const c = seq(t, 3.6), made = c >= 1.9;
+    d.who(me, 'use', 'right', made ? 2 : beat(t, 4) % 2, 16, 41);
+    if (!made) for (let i = 0; i < 3; i++) { const p = (c - i * 0.45) / 0.8; if (p > 0 && p < 1) d.item('fiber', lerp(14, 38, p), 8 + i * 2 + hop(p, 7)); }
+    else { d.bubble(44, 18 + hop((c - 1.9) / 0.35, 3), (x, y) => d.item('thread', x, y), 20, 18); d.fx('sparkle_' + (beat(t, 5) % 3), 52, 1); }
+  } },
+  // 砍树
+  chop: { still: 0.4, draw(d, t, me) {
+    d.floor(['forest_15_a', 'forest_15_b', 'forest_15_a', 'forest_15_c']); d.prop('tree_pine', 4, 24); d.prop('mushroom_big', 60, 40);
+    const c = seq(t, 3), hit = seq(t, 0.6) > 0.3, done = c >= 1.8;
+    d.prop('tree_oak_a', 46 + (!done && hit && seq(t, 0.6) < 0.4 ? 1 : 0), 40);
+    d.who(me, 'use', 'right', done ? 2 : hit ? 1 : 0, 18, 41);
+    if (!done) { d.item('axe', hit ? 25 : 22, hit ? 23 : 8, hit ? { rot: 1 } : null); if (hit) d.put('combat', 'hit_' + Math.min(2, beat(seq(t, 0.6) - 0.3, 9)), 32, 24); }
+    else { const p = (c - 1.8) / 0.5; d.item('wood', 28, 22 + hop(p, 12)); d.item('wood', 38, 26 + hop(p - 0.2, 10)); if (p > 1) d.fx('sparkle_' + (beat(t, 6) % 3), 30, 14); }
+  } },
   // 领奖台
   contest: { still: 0.6, draw(d, t, me) {
     d.rect(0, 0, 64, 20, '#A8DCFF'); d.grass(18);
@@ -304,6 +404,23 @@ const SCENES = {
 const ENV = ['################', '#cccccccccccccc#', '##cccccccccccc##', '#c##cccccccc##c#', '#ccc##cccc##ccc#', '#ccccc#rr#ccccc#', '#cccc#rRrr#cccc#', '#ccc#crrrrc#ccc#', '#cc#cccrrccc#cc#', '#c#cccccccccc#c#', '#dddddddddddddd#', '################'];
 const ENV_COL = { '#': INK, c: CREAM, d: SHADE, r: '#D9483B', R: '#F58A6E' };
 function envelope(d, x, y) { x = Math.round(x); y = Math.round(y); ENV.forEach((row, j) => { for (let i = 0; i < row.length; i++) d.rect(x + i, y + j, 1, 1, ENV_COL[row[i]]); }); }
+/* 地上的光带：path(0..1) → [x, y]，一段段亮光往前流（颜色跟 world/trail.js 一样） */
+function band(d, path, t) {
+  const at2 = []; for (let i = 0; i <= 90; i++) { const [x, y] = path(i / 90); at2.push([Math.round(x), Math.round(y)]); }
+  for (const [x, y] of at2) d.rect(x - 1, y - 3, 3, 7, 'rgba(240,165,60,.10)');
+  for (const [x, y] of at2) d.rect(x, y - 2, 1, 5, '#E58B2E');
+  at2.forEach(([x, y], i) => { const w = seq(i / 90 * 3 - t * 1.4, 1); d.rect(x, y - 1, 1, 3, w > 0.72 ? '#FFF6DC' : w > 0.45 ? '#FFD977' : '#FFC247'); });
+}
+/* 礼物盒 18×16，盖子能掀开：k = 0 盖着，1 掀开了 */
+function present(d, x, y, k) {
+  const up = Math.round(lerp(0, 9, k)), side = Math.round(lerp(0, 5, k));
+  d.rect(x - 1, y + 17, 20, 1, 'rgba(43,34,40,.28)');
+  d.rect(x, y + 5, 18, 12, INK); d.rect(x + 1, y + 5, 16, 11, '#D9483B'); d.rect(x + 1, y + 14, 16, 2, '#A83429'); d.rect(x + 7, y + 5, 4, 11, GOLD); d.rect(x + 10, y + 5, 1, 11, ORANGE);
+  if (k > 0) { d.rect(x + 2, y + 5, 14, 2, '#6B2A30'); for (let i = 0; i < 5; i++) d.rect(x + 3 + i * 3, y + 3 - ((i * 3) % 5) - Math.round(k * 2), 1, 3, i % 2 ? GOLD : '#FFF1A8'); }
+  const lx = x - 1 + side, ly = y - up;
+  d.rect(lx, ly + 1, 20, 6, INK); d.rect(lx + 1, ly + 2, 18, 4, '#E8604F'); d.rect(lx + 1, ly + 5, 18, 1, '#C23C30'); d.rect(lx + 8, ly + 2, 4, 4, GOLD);
+  d.rect(lx + 4, ly - 2, 5, 4, INK); d.rect(lx + 11, ly - 2, 5, 4, INK); d.rect(lx + 5, ly - 1, 3, 2, GOLD); d.rect(lx + 12, ly - 1, 3, 2, GOLD); d.rect(lx + 9, ly - 1, 2, 3, ORANGE);
+}
 // 镐子（图集里没有，就地画）：r=0 举着，r=1 砸下去
 const PICK = ['..#####...', '.#gGGgg##.', '#gg##hgGg#', '###..#hhg#', '....#k#gg#', '...#kh##g#', '..#kh#.#g#', '.#kh#...##', '#kh#......', '##........'];
 const PICK_COL = { '#': INK, g: '#8C97A8', G: '#C9D3DE', h: WOOD_D, k: WOOD_L };

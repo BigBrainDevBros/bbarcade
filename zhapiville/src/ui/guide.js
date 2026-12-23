@@ -199,13 +199,16 @@ export default function register(ui, game) {
 
   // ================================================================ 自动打开
   let openWhenFree = false;
+  /* 还一点没玩过的号：先问要不要一步一步带（lessons.js），信留在信箱里；正在教的时候信也不抢着弹 */
+  const teaching = () => !!(ui.lessons && ui.lessons.on());
+  const first = () => { if (teaching()) return; ui.open(ui.lessons && ui.lessons.fresh() ? 'lessons' : 'letter'); };
   function openSoon() {
-    if (!isOpen()) { ui.open('letter'); openWhenFree = false; } else openWhenFree = true;
+    if (!isOpen()) { first(); openWhenFree = false; } else openWhenFree = true;
   }
   onPanelChange((name) => {
     if (name || !openWhenFree) return;
     // 钓鱼结果、提示还在：等一下再开
-    setTimeout(() => { if (openWhenFree && !isOpen()) { openWhenFree = false; ui.open('letter'); } }, 500);
+    setTimeout(() => { if (openWhenFree && !isOpen()) { openWhenFree = false; first(); } }, 500);
   });
   function markSeen() { if (!save.seen) { save.seen = true; writeSave(save); } }
 
@@ -226,6 +229,7 @@ export default function register(ui, game) {
   // ================================================================ 听规则的事件
   game.on('events', (evs) => {
     for (const e of evs || []) {
+      if (/^trial_/.test(e.type) && teaching()) continue;   /* 这时候由教学条打勾、说下一步 */
       if (e.type === 'trial_step') {
         celebrate(e.id);
         const st = TRIAL.steps.find((x) => x.id === e.id);

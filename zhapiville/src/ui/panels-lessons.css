@@ -1,0 +1,93 @@
+/* 一步一步教：快捷栏上面的教学条、指着按钮的小手和四个角、学会了的那一下、开课那一张。
+   皮肤和尺寸都用 ui.css 那一套：1 美术像素 = --u，动画都用 steps()。 */
+
+/* ---------------------------------------------------------------- 教学条 */
+.tn-l-strip { position: absolute; left: 0; bottom: calc(49 * var(--u) + env(safe-area-inset-bottom, 0px)); width: calc(212 * var(--u)); display: flex; align-items: stretch; gap: calc(6 * var(--u)); pointer-events: none; color: var(--text);
+  border-style: solid; border-color: transparent; border-width: calc(4 * var(--u)); border-image: url(../../assets/ui/card.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; }
+.tn-l-strip[hidden], .tn-l-pips[hidden], .tn-l-sub[hidden], .tn-l-head[hidden], .tn-l-paid[hidden], .tn-l-point[hidden], .tn-l-ring[hidden], .tn-l-tag[hidden], .tn-l-mini[hidden] { display: none; }
+.tn-l-strip.pop .tn-l-line { animation: tn-l-pop 160ms steps(3) both; }
+@keyframes tn-l-pop { from { transform: translateX(calc(5 * var(--u))); opacity: 0; } to { transform: none; opacity: 1; } }
+.tn-l-pic { flex: none; line-height: 0; }
+.tn-l-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* 上面一行：第几课 */
+.tn-l-head { flex: none; display: flex; align-items: center; gap: calc(4 * var(--u)); height: calc(12 * var(--u)); }
+.tn-l-name { display: inline-flex; align-items: center; gap: calc(2 * var(--u)); font-size: 14px; color: var(--muted); white-space: nowrap; }
+.tn-l-name .tn-ico { --s: calc(var(--px) - 1); }
+.tn-l-pips { display: inline-flex; gap: calc(1 * var(--u)); }
+.tn-l-pips i { width: calc(4 * var(--u)); height: calc(4 * var(--u)); background: var(--l-todo, #D9C49A); }
+.tn-l-pips i.on { background: var(--good); }
+.tn-l-pips i.cur { background: var(--orange); box-shadow: 0 0 0 calc(1 * var(--u)) var(--ink); margin: 0 calc(1 * var(--u)); }
+.tn-l-side { margin-left: auto; margin-right: calc(-1 * var(--u)); display: inline-flex; gap: calc(1 * var(--u)); pointer-events: auto; }
+/* 要按的键和要做的事 */
+.tn-l-line { flex: 1; display: flex; align-items: center; gap: calc(5 * var(--u)); min-height: calc(31 * var(--u)); }
+.tn-l-col { display: grid; gap: calc(3 * var(--u)); min-width: 0; }
+.tn-l-text { font-size: 22px; font-weight: 800; line-height: 1.2; }
+.tn-l-sub { display: flex; align-items: center; flex-wrap: wrap; gap: calc(1 * var(--u)) calc(4 * var(--u)); font-size: 15px; color: var(--muted); }
+.tn-l-sub > span { white-space: nowrap; }
+.tn-l-sub .tn-btn { pointer-events: auto; }
+.tn-l-keys { display: inline-flex; gap: calc(1 * var(--u)); flex: none; }
+.tn-l-keys .tn-b-kc { min-width: calc(20 * var(--u)); height: calc(20 * var(--u)); font-size: 24px; }
+.tn-l-keys.hit .tn-b-kc { animation: tn-l-key 700ms steps(1) infinite; }
+@keyframes tn-l-key { 0%, 55% { transform: none; border-image-source: url(../../assets/ui/button_hover.png); } 56% { transform: translateY(var(--u)); border-image-source: url(../../assets/ui/button_down.png); } }
+.tn-l-wasd { flex: none; gap: 0; }
+.tn-l-wasd .tn-b-kc { min-width: calc(15 * var(--u)); height: calc(15 * var(--u)); border-width: calc(2 * var(--u)) calc(2 * var(--u)) calc(3 * var(--u)); }
+.tn-l-wasd .tn-b-kc.ok { color: var(--good); }
+.tn-l-wasd .tn-b-kc.down { transform: translateY(var(--u)); border-image-source: url(../../assets/ui/button_down.png); }
+/* 教的时候一次只说一句：平时那句提示先不说 */
+#ui.tn-l-on.tn-l-do .tn-hint { visibility: hidden; }
+#ui.tn-l-on .tn-toasts { bottom: auto; top: calc(34 * var(--u)); }
+#ui.tn-l-on .tn-w-say { display: none; }
+.tn-has-panel .tn-l-strip, .tn-b-fishing-on .tn-l-strip { visibility: hidden; }
+
+/* ---------------------------------------------------------------- 小手和四个角 */
+.tn-l-point { position: fixed; left: 0; top: 0; z-index: 46; display: flex; align-items: center; gap: calc(1 * var(--u)); pointer-events: none; }
+.tn-l-point[data-dir="down"] { flex-direction: column-reverse; }
+.tn-l-hand { flex: none; line-height: 0; filter: drop-shadow(0 calc(1 * var(--u)) 0 rgba(43, 34, 40, .35)); }
+.tn-l-hand .tn-ico { --s: var(--px); }
+.tn-l-point[data-dir="left"] .tn-l-hand { animation: tn-l-left 640ms steps(1) infinite; }
+.tn-l-point[data-dir="left"] .tn-l-hand .tn-ico { transform: rotate(90deg); }
+.tn-l-point[data-dir="down"] .tn-l-hand { animation: tn-l-down 640ms steps(1) infinite; }
+.tn-l-point[data-dir="none"] .tn-l-hand { display: none; }
+@keyframes tn-l-left { 50% { transform: translateX(calc(2 * var(--u))); } }
+@keyframes tn-l-down { 50% { transform: translateY(calc(-2 * var(--u))); } }
+.tn-l-tag { display: inline-flex; align-items: center; gap: calc(2 * var(--u)); white-space: nowrap; font-size: 17px; font-weight: 800; line-height: 1.2; color: var(--text); min-height: calc(18 * var(--u)); padding: 0 calc(1 * var(--u));
+  border-style: solid; border-color: transparent; border-width: calc(2 * var(--u)) calc(4 * var(--u)); border-image: url(../../assets/ui/tooltip.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; }
+.tn-l-tag .tn-b-kc { min-width: calc(13 * var(--u)); height: calc(13 * var(--u)); border-width: calc(2 * var(--u)) calc(2 * var(--u)) calc(3 * var(--u)); font-size: 13px; }
+.tn-l-ring { position: fixed; z-index: 45; pointer-events: none; animation: tn-l-ring 640ms steps(1) infinite; }
+.tn-l-ring i { position: absolute; width: calc(6 * var(--u)); height: calc(6 * var(--u)); --e: calc(2 * var(--u)); border: 0 solid var(--orange); filter: drop-shadow(0 0 0 var(--ink)); }
+.tn-l-ring i:nth-child(1) { left: 0; top: 0; border-left-width: var(--e); border-top-width: var(--e); }
+.tn-l-ring i:nth-child(2) { right: 0; top: 0; border-right-width: var(--e); border-top-width: var(--e); }
+.tn-l-ring i:nth-child(3) { left: 0; bottom: 0; border-left-width: var(--e); border-bottom-width: var(--e); }
+.tn-l-ring i:nth-child(4) { right: 0; bottom: 0; border-right-width: var(--e); border-bottom-width: var(--e); }
+@keyframes tn-l-ring { 50% { margin: calc(-1 * var(--u)); padding: calc(1 * var(--u)); box-sizing: content-box; } }
+
+/* ---------------------------------------------------------------- 学会了 */
+.tn-l-paid { position: fixed; left: 50%; top: calc(30 * var(--u)); z-index: 44; transform: translateX(-50%); display: flex; align-items: center; gap: calc(5 * var(--u)); pointer-events: none; white-space: nowrap; font-size: 19px; font-weight: 800; padding: calc(1 * var(--u)) calc(4 * var(--u)) calc(1 * var(--u)) calc(2 * var(--u)); min-height: calc(30 * var(--u));
+  border-style: solid; border-color: transparent; border-width: calc(4 * var(--u)); border-image: url(../../assets/ui/slot_selected.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; }
+.tn-l-paid[data-at='low'] { top: auto; bottom: calc(66 * var(--u) + env(safe-area-inset-bottom, 0px)); }
+.tn-l-paid.pop { animation: tn-l-paid 260ms steps(5) both; }
+@keyframes tn-l-paid { 0% { transform: translate(-50%, calc(-10 * var(--u))); opacity: 0; } 70% { transform: translate(-50%, calc(2 * var(--u))); opacity: 1; } 100% { transform: translate(-50%, 0); } }
+.tn-l-pico { position: relative; line-height: 0; }
+.tn-l-pico > i { position: absolute; right: calc(-3 * var(--u)); bottom: calc(-2 * var(--u)); }
+.tn-l-pico > i .tn-ico { --s: calc(var(--px) - 1); }
+
+/* ---------------------------------------------------------------- 开课那一张、怎么玩里的按钮 */
+#ui:has(.tn-overlay.on .tn-l-start) .tn-toasts { visibility: hidden; }   /* 标题已经在说欢迎了 */
+.tn-l-start .tn-v-day { margin-top: calc(2 * var(--u)); }
+.tn-l-go .tn-btn-t { font-size: 19px; }
+.tn-l-course { display: flex; justify-content: center; gap: calc(6 * var(--u)); margin: calc(3 * var(--u)) 0 calc(5 * var(--u)); }
+.tn-l-course > span { display: grid; justify-items: center; gap: calc(2 * var(--u)); font-size: 14px; font-weight: 800; }
+.tn-l-course i { display: grid; place-items: center; width: calc(26 * var(--u)); height: calc(26 * var(--u)); border-width: calc(3 * var(--u)); }
+.tn-l-foot { display: flex; align-items: center; justify-content: center; gap: calc(6 * var(--u)); }
+.tn-l-go.tn-btn { min-height: calc(26 * var(--u)); padding-left: calc(8 * var(--u)); padding-right: calc(8 * var(--u)); font-size: 19px; }
+.tn-l-again { display: flex; justify-content: center; margin: 0 0 calc(4 * var(--u)); }
+.tn-l-againb .tn-ico { --s: calc(var(--px) - 1); }
+
+@media (max-width: 719px) {
+  .tn-l-strip { width: min(calc(100vw - 6 * var(--u)), calc(222 * var(--u))); }
+  .tn-l-text { font-size: 17px; }
+  .tn-l-course { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tn-l-strip.pop .tn-l-line, .tn-l-keys.hit .tn-b-kc, .tn-l-hand, .tn-l-ring, .tn-l-paid.pop { animation: none !important; }
+}

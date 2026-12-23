@@ -12,6 +12,7 @@
        tool   到了要拿在手里的（没有 = 拿什么都行）；row 打开面板以后要点的那一行（data-key）
        icon   画在指路牌里的图：要去拿 / 去做的那样东西
    env = { scene, xmas, project, help: [[x,y]], gone: Set(节点 id), offers: { 物品: { price } | null } }，都可以没有。
+   env.lesson = 课的名字（+ hits）：新手教程正在带的那一课，只回这一件（最多一个目标，做不了就是空的）。
 
    pick(list, prev, ctx) 从里面挑一件：没做完就不换，免得走到一半目标变了。 */
 import {
@@ -126,7 +127,8 @@ export function goals(st, now, env = {}) {
   function makeStep(r, n = 1, depth = 0) {
     const isDish = own(RECIPES, r.id || '') || !own(CRAFTS, r.id || '');
     const key = r.id || Object.keys(RECIPES).find((k) => RECIPES[k] === r);
-    const ins = r.in.map((q) => ({ q, id: q.tag || q.id, need: q.n * n, have: Math.min(have(q), q.n * n) }));
+    /* 锻造升过级，用的料会少一点：照真的要多少来算 */
+    const ins = r.in.map((q) => { const need = (isDish ? q.n : rules.needOf(st, r, q)) * n; return { q, id: q.tag || q.id, need, have: Math.min(have(q), need) }; });
     const miss = ins.filter((p) => p.have < p.need);
     let step = null, curId = null;
     if (!miss.length) {
@@ -164,6 +166,8 @@ export function goals(st, now, env = {}) {
     if (field.ripe.length) return cellsAt(field.ripe, null, it(field.ripe[0][2]));
     return fishStep() || sellStep();
   }
+
+  if (env.lesson) return lesson(env.lesson, env.hits || {});
 
   // ================================================================ 0 没力气了
   const fed = st.fed && st.fed.day === rules.dayIndex(now) ? st.fed.n : 0;    /* 一天吃得回来的体力有上限，吃饱了就别再叫他吃 */
@@ -213,6 +217,8 @@ export function goals(st, now, env = {}) {
       add(1, 'crafts', 'ui:star', '选两门手艺', [], { panel: 'crafts', icon: 'ui:star' });
     }
   } else {
+    const up = rules.canUpgrade(st);                       /* 每五级能给一门手艺加一颗星：攒着不用太可惜 */
+    if (up.length) add(1, 'star', 'ui:star', '给手艺加颗星', [{ icon: 'ui:star', n: rules.upPoints(st).left }], { panel: 'crafts', row: up.length === 1 ? 'up:' + up[0] : undefined, icon: 'ui:star' });
     xmas(inTown || env.scene === 'home' ? 0 : 5);          /* 人在外面玩着就不催他回来拆 */
     if (crafts.length < MASTERY.max) add(1, 'crafts', 'ui:star', '选两门手艺', [], { panel: 'crafts', icon: 'ui:star' });
   }
@@ -292,6 +298,35 @@ export function goals(st, now, env = {}) {
   add(6, 'rest', 'ui:stamina', '歇一歇', [], { panel: 'bag', icon: 'ui:stamina' });
   return dedupe(out).sort((a, b) => a.tier - b.tier);
 
+  /** 新手教程（lessons.js）点名要的那一件：只算这一件，返回 [目标]；现在做不了就是 []。hits = 这一课里已经做过的动作 */
+  function lesson(id, hits) {
+    const one = (icon, title, parts, step) => (step ? [{ tier: 0, id: 'l:' + id, icon, title, parts: (parts || []).slice(0, 5), step }] : []);
+    const byRecipe = (rid) => { const m = make(rid); return m ? one(it(rid), nameOf(rid), m.parts, m.step) : []; };
+    if (id === 'farm') {
+      const step = !hits.plant ? sowStep(seeds.includes('turnip') ? 'turnip' : null) : field.dry.length && stamina >= STAMINA.water ? cellsAt(field.dry, 'can', it('can')) : hits.water ? null : sowStep();
+      return one(it('seed_turnip'), '种萝卜', [{ icon: it('hoe'), on: !!(hits.till || hits.plant) }, { icon: it('seed_turnip'), on: !!hits.plant }, { icon: it('can'), on: !!hits.water }], step);
+    }
+    if (id === 'fish') return one('item:rod', '钓鱼', [], fishStep());
+    if (id === 'sell') {
+      /* 刚钓上来的鱼先卖；土豆留着，下一课要烤 */
+      const fish = goods.filter((x) => ITEMS[x].cat === 'fish'), pick1 = fish[0] || goods.find((x) => x !== 'potato');
+      return one('ui:coin', '卖掉换铜板', pick1 ? [{ icon: it(pick1), n: count(pick1) }] : [], pick1 ? { scene: 'town', spot: 'station', row: 'sell:' + pick1, icon: 'ui:coin' } : fishStep());
+    }
+    if (id === 'gift') return one('ui:gift', '拆圣诞礼物', [], env.xmas ? { scene: 'town', spot: 'xmas_tree', icon: 'ui:gift' } : null);
+    if (id === 'cook') {
+      const dish = ['roast_potato', 'grilled_fish', 'berry_jam'].map((d) => ({ d, m: make(d) })).filter((x) => x.m);
+      const best = dish.find((x) => x.m.step.spot === 'stove') || dish.find((x) => x.m.step.scene === env.scene) || dish[0];
+      return best ? one(it(best.d), nameOf(best.d), best.m.parts, best.m.step) : [];
+    }
+    if (id === 'sword') return M('wood') ? byRecipe('sword_wood') : [];
+    if (id === 'thread') return M('tailor') ? byRecipe('thread') : [];
+    if (id === 'copper') return one(it('ore_copper'), '挖铜矿', [], fromNodes('ore_copper'));
+    if (id === 'slime') return one(it(weapon || 'gel'), '打史莱姆', [], tired || !mobReady(1, 'slime') ? null : { scene: 'wild', mobs: ['slime'], icon: it(weapon || 'gel') });
+    if (id === 'harvest') return field.ripe.length ? one(it(field.ripe[0][2]), '收' + nameOf(field.ripe[0][2]), tally(field.ripe), cellsAt(field.ripe, null, it(field.ripe[0][2]))) : [];
+    if (id === 'crafts') return crafts.length < MASTERY.max ? one('ui:star', '选两门手艺', [], { panel: 'crafts', icon: 'ui:star' }) : [];
+    if (id === 'star') { const up = rules.canUpgrade(st); return up.length ? one('ui:star', '给手艺加颗星', [], { panel: 'crafts', row: 'up:' + up[0], icon: 'ui:star' }) : []; }
+    return [];
+  }
   /** 现在做得成的菜里挑一道：料齐的先，再挑值钱的 */
   function dishNow() {
     const list = Object.keys(RECIPES).filter((id) => rules.canMakeRecipe(st, id)).map((id) => ({ id, m: make(id) })).filter((x) => x.m)
@@ -334,6 +369,7 @@ export function reached(id, st, now, env = {}) {
   const has = (k) => rules.hasGear(st, k) || ((st.home && st.home.items) || []).some((i) => i.id === k);
   if (id.startsWith('t:')) return !!(st.trial && (st.trial.done || []).includes(id.slice(2)));
   if (id === 'crafts') return (st.crafts || []).length >= MASTERY.max;
+  if (id === 'star') return !rules.canUpgrade(st).length;
   if (id === 'xmas') return !env.xmas;
   if (id === 'f_first') return ['f_chair', 'f_cushion'].some(has);
   if (ITEMS[id]) return has(id);

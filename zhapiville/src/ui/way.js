@@ -21,13 +21,13 @@ function read() { try { const v = JSON.parse(localStorage.getItem(KEY)); return 
 function write(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* 隐私模式：这一局记得就行 */ } }
 
 export default function register(ui, game) {
-  useCss('tn-way-css', new URL('./panels-way.css?v=23a5aab04fc0', import.meta.url).href);
+  useCss('tn-way-css', new URL('./panels-way.css?v=d723d45350e8', import.meta.url).href);
   const R = game.rules, C = game.content;
   const save = read(); save.skip = save.skip || {}; save.sword = save.sword || {};
   const guide = () => (game.world && game.world.guide) || null;
   const today = () => R.time.dayIndex(game.now());
 
-  let warned = false, cur = null, list = [], scene = null, pin = null, going = false, hold = 0, holdT = 0, sig = '';
+  let warned = false, cur = null, list = [], scene = null, pin = null, led = null, going = false, hold = 0, holdT = 0, sig = '';
 
   // ================================================================ 该做什么
   /* 交易行里最便宜的多少钱：goals 用到哪样才去问哪样 */
@@ -55,6 +55,8 @@ export default function register(ui, game) {
     const e = env(), now = game.now(), at = e.scene || 'town', moved = scene !== null && scene !== at;
     scene = at;
     sword(at);
+    /* 正在一步一步教（lessons.js）：去哪儿由那一课说了算，左上角的小卡先收着 */
+    if (led) { cur = led.goal || null; pin = null; g.set(cur && cur.step && !cur.step.panel ? cur.step : null); draw(); return; }
     if (save.off) { cur = null; pin = null; g.set(null); draw(); return; }
     if (Date.now() < hold) return;
     /* 在广场、在别人镇上：是自己跑出来玩的，不催；想回家点一下卡片 */
@@ -113,13 +115,13 @@ export default function register(ui, game) {
   function draw(g = cur) {
     mount();
     const st = game.state, t = st && st.trial, day1 = !!(t && !t.over && R.trialOn && R.trialOn(st, game.now()));
-    const show = !save.off && !!g, place = g && !g.ok ? placeOf(g.step) : null;
+    const show = !save.off && !led && !!g, place = g && !g.ok ? placeOf(g.step) : null;
     const done = day1 ? (t.done || []) : [];
-    const k = JSON.stringify([show, save.off, g && [g.id, g.icon, g.title, g.parts, g.ok, g.step && g.step.panel], place && place[0], day1 && done, !!pin]);
+    const k = JSON.stringify([show, save.off, !!led, g && [g.id, g.icon, g.title, g.parts, g.ok, g.step && g.step.panel], place && place[0], day1 && done, !!pin]);
     if (k === sig) return;
     const fresh = !sig || !g || card.dataset.goal !== g.id + (g.ok ? '!' : '');
     sig = k;
-    card.hidden = !show; mini.hidden = !save.off;
+    card.hidden = !show; mini.hidden = !save.off || !!led;
     uiRoot().classList.toggle('tn-w-on', show);
     uiRoot().classList.toggle('tn-w-pick', show && g.id === 'crafts');
     if (!show) { card.dataset.goal = ''; return; }
@@ -165,7 +167,7 @@ export default function register(ui, game) {
   /* 用鼠标点过的按钮不留焦点：接着按回车是要挥剑、互动，不是再点它一次 */
   const letGo = (b) => b.addEventListener('click', (e) => { if (e.detail) b.blur(); });
   [main, nextB, offB, mini].forEach(letGo);
-  bindKey('KeyG', () => { if (isOpen()) return false; toggle(!save.off); return true; });
+  bindKey('KeyG', () => { if (isOpen()) return false; if (ui.lessons && ui.lessons.key()) return true; toggle(!save.off); return true; });
 
   // ================================================================ 快捷栏右边的剑
   const sIco = h('span', { class: 'tn-w-sico' }), sMark = h('span', { class: 'tn-w-smark' }), sSay = h('span', { class: 'tn-w-say', hidden: true });
@@ -208,13 +210,13 @@ export default function register(ui, game) {
   // ================================================================ 到了地方：该拿的工具、该点的那一行
   function mark() {
     const g = guide(); if (!g) return;
-    const i = !save.off && cur && !isOpen() ? g.info() : null, tool = i && (i.arrived || (cur.step.scene === 'home' && scene === 'home')) ? cur.step.tool : null;
+    const i = (led || !save.off) && cur && !isOpen() ? g.info() : null, tool = i && (i.arrived || (cur.step.scene === 'home' && scene === 'home')) ? cur.step.tool : null;
     const at = tool && game.tool !== tool ? ui.hud.slots().indexOf(tool) : -1;
     document.querySelectorAll('.tn-hotbar .tn-slot').forEach((b, n) => b.classList.toggle('tn-w-want', n === at));
     const m = out() && !isOpen() && game.world.target && game.world.target.type === 'mob';
     sB.classList.toggle('hot', !!m);
     /* 打开的面板里要点的那一行 */
-    const p = currentPanel(), row = p && !save.off && cur && cur.step.row, el = row ? p.el.querySelector('[data-key="' + row + '"]') : null;
+    const p = currentPanel(), row = p && (led || !save.off) && cur && cur.step.row, el = row ? p.el.querySelector('[data-key="' + row + '"]') : null;
     p && p.el.querySelectorAll('.tn-w-row').forEach((x) => { if (x !== el) x.classList.remove('tn-w-row'); });
     if (el && !el.classList.contains('tn-w-row')) { el.classList.add('tn-w-row'); if (p._way !== row) { p._way = row; try { el.scrollIntoView({ block: 'nearest' }); } catch (e) { /* 老浏览器 */ } } }
   }
@@ -222,7 +224,7 @@ export default function register(ui, game) {
   function boxes() {
     const g = guide(); if (!g) return;
     g.keys((t) => { const i = ui.hud.slots().indexOf(t); return i >= 0 && i < 9 ? i + 1 : 0; });
-    g.avoid(['.tn-status', '.tn-w-card', '.tn-v-leftrow', '.tn-topright', '.tn-hotbar', '.tn-w-sword', '.tn-w-say', '.tn-ch-box', '.tn-ch-btn'].map((q) => document.querySelector(q)).filter((e) => e && !e.hidden)
+    g.avoid(['.tn-status', '.tn-w-card', '.tn-v-leftrow', '.tn-topright', '.tn-hotbar', '.tn-w-sword', '.tn-w-say', '.tn-l-strip', '.tn-ch-box', '.tn-ch-btn'].map((q) => document.querySelector(q)).filter((e) => e && !e.hidden)
       .map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => [r.left, r.top, r.right, r.bottom]));
   }
 
@@ -236,6 +238,12 @@ export default function register(ui, game) {
   game.on('state', later); game.on('scene', later);
   setInterval(() => { think(); boxes(); }, 1000);
   setInterval(mark, 200);
-  ui.way = { on: () => !save.off, goal: () => cur, list: () => list, think };
+  ui.way = {
+    on: () => !save.off || !!led, goal: () => cur, list: () => list, think,
+    /** 一步一步教的时候借过去用：lead({ goal }) = 带去做这件事（goal 可以是 null：先哪儿也不去），lead(null) = 还给左上角的小卡 */
+    lead(v) { const was = !!led; led = v || null; hold = 0; if (!led) cur = null; think(); if (was !== !!led) game.emit('way', !save.off); },
+    turnOn() { if (save.off) toggle(false); },
+    env, chip, place: (s) => { const p = placeOf(s); return p ? p[1] : ''; },
+  };
   Promise.resolve(ui.ready).then(() => { boxes(); think(); game.emit('way', !save.off); });
 }
