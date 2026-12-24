@@ -13,6 +13,12 @@
      skew       数据库的钟比本机快多少毫秒
      onCall     (info) => 'offline' | 'throw' | 'hang' | 'lost'（写进去了但回信丢了）| undefined：只让某一次请求出事
      defer      (fn) => 什么时候回信（默认 setTimeout 1 毫秒）
+     strict     true：Realtime 学真的 supabase-js 和服务器那些别扭的地方（默认没有，老测试照旧）：
+                同一个客户端同一个名字的频道没退干净就再要，拿到的还是旧的那条，再 subscribe 也没有回音；
+                退频道要等一个来回才算数，然后回 CLOSED；一条频道 track + untrack 只给 5 次、每 6 秒补 1 次，多了就把频道关掉（kicks 记一笔）
+     lag        毫秒：presence 的变化晚这么久才传到别人那儿（服务器不同机器之间要攒 1.5 秒），广播不晚
+     meter      给一个空对象就开始数：msgs 按收费的算法一共多少条（广播 = 1 + 收到的人数；presence 按 1 + 通知到的人数估），
+                bcast / pres 分开数，joins 进频道几次，sec { 第几秒 → 条数 }，psec 只数 presence 的
      calls      每个请求记一笔：{ kind, table, op, uid, cols }
      inflight   还没回信的请求数（测试用它等“都回来了”） */
 (function (root, factory) {
@@ -534,8 +540,30 @@
     /* ---- Realtime：每个名字一个房间。presence 报谁在，broadcast 互相发消息（不发给自己） ---- */
     const later = (fn) => new Promise((resolve) => { S.inflight++; defer(() => { S.inflight--; let v; try { v = fn(); } catch (e) { v = 'error'; } resolve(v); }); });
     const fire = (ch, type, event, msg) => { for (const h of ch._on.slice()) if (h.type === type && (h.event === event || h.event === '*')) { try { h.cb(msg); } catch (e) { /* 别的页面的回调坏了不管 */ } } };
-    const syncRoom = (room) => { for (const s of room.subs.slice()) fire(s, 'presence', 'sync', undefined); };
+    const syncRoom = (room) => {
+      meter('pres', 1 + room.subs.length);
+      if (!S.lag) { for (const s of room.subs.slice()) fire(s, 'presence', 'sync', undefined); return; }
+      const snap = clone(room.presence), subs = room.subs.slice();
+      setTimeout(() => { for (const s of subs) if (s._joined) { s._snap = snap; fire(s, 'presence', 'sync', undefined); } }, S.lag);
+    };
+    function meter(kind, n) {
+      const m = S.meter; if (!m) return;
+      const t = Math.floor(nowOf(S) / 1000), k = kind === 'pres' ? 'psec' : null;
+      m.msgs = (m.msgs || 0) + n; m[kind] = (m[kind] || 0) + n;
+      m.sec = m.sec || {}; m.sec[t] = (m.sec[t] || 0) + n;
+      if (k) { m[k] = m[k] || {}; m[k][t] = (m[k][t] || 0) + n; }
+    }
+    const opened = new Map();       // strict：这个客户端现在开着的频道（名字 → 频道）
+    /** strict：这条频道报在场的次数用完了没有；用完了服务器把它关掉 */
+    function overdrawn(ch) {
+      if (!S.strict) return false;
+      const now = nowOf(S), t = Math.max(ch._full || 0, now);
+      if (t - now <= 4 * 6000) { ch._full = t + 6000; return false; }
+      S.kicks = (S.kicks || 0) + 1; leave(ch, true); opened.delete(ch._name); if (ch._cb) ch._cb('CLOSED');
+      return true;
+    }
     function channel(name, o) {
+      if (S.strict && opened.has(name)) return opened.get(name);
       const cfg = (o && o.config) || {};
       const key = (cfg.presence && cfg.presence.key) || 'anon-' + (++S.refs);
       const self = !!(cfg.broadcast && cfg.broadcast.self);
@@ -544,6 +572,8 @@
         _cz: true, _name: name, _key: key, _ref: 'ref-' + (++S.refs), _on: [], _joined: false, _closed: false, _cb: null,
         on(type, filter, cb) { ch._on.push({ type, event: filter && filter.event, cb }); return ch; },
         subscribe(cb) {
+          if (S.strict && ch._asked) return ch;
+          ch._asked = true;
           ch._cb = cb || null;
           S.calls.push({ kind: 'channel', table: name, op: 'subscribe', uid: meNow(), cols: [] });
           const off = offMode(), mode = S.realtime || 'ok';
@@ -553,6 +583,7 @@
             if (mode === 'never') return;
             if (mode === 'error') { if (cb) cb('CHANNEL_ERROR'); return; }
             ch._joined = true; room.subs.push(ch);
+            if (S.meter) { S.meter.joins = (S.meter.joins || 0) + 1; meter('pres', 1); }
             if (cb) cb('SUBSCRIBED');
             fire(ch, 'presence', 'sync', undefined);            // 一进来先收到“现在都有谁”
           });
@@ -562,6 +593,7 @@
           const m = clone(meta);
           return later(() => {
             if (!ch._joined) return 'timed out';
+            if (overdrawn(ch)) return 'timed out';
             const list = (room.presence[key] || []).filter((x) => x.presence_ref !== ch._ref);
             list.push(Object.assign({}, m, { presence_ref: ch._ref }));
             room.presence[key] = list;
@@ -569,30 +601,37 @@
             return 'ok';
           });
         },
-        untrack() { return later(() => { leave(ch, false); return 'ok'; }); },
-        presenceState() { return ch._joined ? clone(room.presence) : {}; },
+        untrack() { return later(() => { if (S.strict && (!ch._joined || overdrawn(ch))) return 'timed out'; leave(ch, false); return 'ok'; }); },
+        presenceState() { return ch._joined ? clone(ch._snap || room.presence) : {}; },
         send(msg) {
           const m = clone(msg);
           S.calls.push({ kind: 'channel', table: name, op: 'send', uid: meNow(), cols: [m && m.event] });
           return later(() => {
             if (!ch._joined || !m || m.type !== 'broadcast') return 'error';
+            meter('bcast', 1 + room.subs.length - (self ? 0 : 1));
             for (const s of room.subs.slice()) if (s !== ch || self) fire(s, 'broadcast', m.event, { type: 'broadcast', event: m.event, payload: clone(m.payload) });
             return 'ok';
           });
         },
         unsubscribe() { return removeChannel(ch); },
       };
+      if (S.strict) opened.set(name, ch);
       return ch;
     }
     function leave(ch, close) {
       const room = S.rooms[ch._name];
       if (!room) return;
       if (close) { ch._closed = true; ch._joined = false; room.subs = room.subs.filter((s) => s !== ch); }
-      const list = (room.presence[ch._key] || []).filter((x) => x.presence_ref !== ch._ref);
+      const was = (room.presence[ch._key] || []).length, list = (room.presence[ch._key] || []).filter((x) => x.presence_ref !== ch._ref);
       if (list.length) room.presence[ch._key] = list; else delete room.presence[ch._key];
+      if (S.strict && was === list.length) return;                // 本来就没报过在场：别人那边什么也没变
       syncRoom(room);
     }
-    function removeChannel(ch) { if (ch && ch._cz) leave(ch, true); return later(() => 'ok'); }
+    function removeChannel(ch) {
+      if (S.strict && ch && ch._cz) return later(() => { if (ch._closed) return 'ok'; leave(ch, true); if (opened.get(ch._name) === ch) opened.delete(ch._name); if (ch._cb) ch._cb('CLOSED'); return 'ok'; });
+      if (ch && ch._cz) leave(ch, true);
+      return later(() => 'ok');
+    }
 
     return { from, rpc, channel, removeChannel };
   }
