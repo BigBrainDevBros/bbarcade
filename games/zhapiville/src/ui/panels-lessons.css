@@ -92,7 +92,7 @@
 
 /* ---------------------------------------------------------------- 开场：界面一样一样出来。只管没玩过的号（#ui.tn-fresh） */
 #ui.tn-fresh:not(.f-level) .tn-status, #ui.tn-fresh:not(.f-level) .tn-lv-row,
-#ui.tn-fresh:not(.f-stamina) .tn-status .tn-st-stam, #ui.tn-fresh:not(.f-coins) .tn-status .tn-st-coin, #ui.tn-fresh .tn-status .tn-st-date, #ui.tn-fresh .tn-st-time,
+#ui.tn-fresh:not(.f-coins) .tn-status .tn-st-coin, #ui.tn-fresh .tn-status .tn-st-date, #ui.tn-fresh .tn-st-time,
 #ui.tn-fresh .tn-v-leftrow > :not(.tn-l-mini), #ui.tn-fresh .tn-topright > :not(.f-keep):not(.f-bag), #ui.tn-fresh:not(.f-bag) .tn-topright > .f-bag,
 #ui.tn-fresh:not(.f-hotbar) .tn-hotbar, #ui.tn-fresh .tn-w-sword, #ui.tn-fresh:not(.f-today) .tn-y-card, #ui.tn-fresh .tn-ch-btn, #ui.tn-fresh .tn-ch-box { display: none; }
 #ui.tn-fresh .tn-hint.no { visibility: hidden; }   /* 做不了的提示先不说，跟着教学条走就行 */

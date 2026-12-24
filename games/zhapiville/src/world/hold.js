@@ -1,7 +1,7 @@
 /* 按住鼠标左键：手里是种子就把够得着的空地一格一格种上，手里是水壶就把够得着的干地一格一格浇上。松手就停。
    每一格都走平常点一下那条路（game.act 的 plant / water）：花多少、涨多少、存档，一样不多一样不少；上一格算完了才动下一格。
-   只管自己的地：不锄、不收，邻居的地也不碰（帮浇水一天就十次，留给一下一下地点）。
-   站着按住不会走开；用键盘边走边按住，走到哪儿种到哪儿。换工具、开面板、换地方、切走窗口、种子用完、力气刚用光，都停下来，要接着干就再按一次。 */
+   只管自己的地：不锄、不收，邻居的地也不碰（帮浇水留给一下一下地点）。
+   站着按住不会走开；用键盘边走边按住，走到哪儿种到哪儿。换工具、开面板、换地方、切走窗口、种子用完，都停下来，要接着干就再按一次。 */
 const EVERY = 0.17;           /* 隔多久动一格（秒） */
 const R = 2;                  /* 够得着的格子都在身边两格以内 */
 
@@ -56,15 +56,15 @@ export function createHold({ game, input, player, rules, cellAt, inReach, pointT
   /* 按在什么上头：按着门、钟、人、怪、邻居的地，那是想点它，不算 */
   function aim(h) { const w = toWorld(h.x, h.y), t = pointTarget(w.x, w.y); return t && t.type !== 'cell' ? 'thing' : 'land'; }
   async function act(t, h, moving) {
-    const what = job(tool), before = rules.staminaNow(game.state, game.now());
+    const what = job(tool);
     busy = true; wait = EVERY; h.used = true; last = t;
     if (!moving) { const again = player.anim === 'use' && player.t < 0.28 ? player.t : 0; face(t);          /* 一格接一格：动作接着做，不从头抖一下 */
       player.play('use', EVERY * 1000 + 50); player.t = again; own = true; }
     let res; try { res = await game.act(what === 'water' ? { type: 'water', x: t.x, y: t.y } : { type: 'plant', x: t.x, y: t.y, seed: tool }); } catch (e) { res = { ok: false }; }
     busy = false;
     if (res && res.ok) done(what, t);
-    /* 做不成（换季了、手艺不够…）只说一次就停；力气是这一下用光的，也停一停，让人自己决定要不要接着干 */
-    if (!res || !res.ok || (before > 0 && what === 'water' && rules.staminaNow(game.state, game.now()) <= 0)) h.over = true;
+    /* 做不成（换季了、手艺不够…）只说一次就停 */
+    if (!res || !res.ok) h.over = true;
   }
 
   return {

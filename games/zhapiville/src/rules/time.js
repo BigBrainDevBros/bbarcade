@@ -26,7 +26,7 @@ export function seasonDay(now) {
   return mod(dayIndex(now), 7);
 }
 
-/** 第几年（从 0 开始），给界面显示“第 2 年 夏 第 3 天” */
+/** 第几年（从 0 开始），给界面显示“第 2 年 夏 3/7” */
 export function year(now) {
   return Math.floor(dayIndex(now) / 28);
 }

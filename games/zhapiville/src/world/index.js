@@ -150,7 +150,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     help() {   /* 同镇邻居家锄过又干着的地（世界像素） */
       const list = [], b = here(), r = b.region; if (!r || view.visiting || !nearTowns.includes(b)) return list;
       for (const m of b.members) { const p = m.uid !== myUid() && m.plot && r.map.plots[m.slot]; if (!p) continue;
-        for (let y = 0; y < PLOT_H; y++) for (let x = 0; x < PLOT_W; x++) { let v = null; try { v = rules.cellView({ plot: m.plot }, x, y, game.now()); } catch (e) { v = null; } if (v && v.crop && !v.wet && !v.crop.ripe) list.push([(p.farm.x + x) * TILE + 8, (p.farm.y + y) * TILE + 8]); } }
+        for (let y = 0; y < PLOT_H; y++) for (let x = 0; x < PLOT_W; x++) { let v = null; try { v = rules.cellView({ plot: m.plot }, x, y, game.now()); } catch (e) { v = null; } if (v && v.crop && !v.wet && !v.crop.ripe && !(m.helped || []).includes(x + ',' + y)) list.push([(p.farm.x + x) * TILE + 8, (p.farm.y + y) * TILE + 8]); } }
       return list;
     },
   } });
@@ -169,7 +169,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       if (!v.tilled) return { text: '空地 · 拿锄头来锄', can: false };
       return { text: '锄好了 · 拿种子来种', can: false };
     }
-    if (t.type === 'helpcell') return { text: '帮' + t.name + '浇水', can: true };
+    if (t.type === 'helpcell') return t.done ? { text: '这格你帮过了，等' + t.name + '回来', can: false } : { text: '帮' + t.name + '浇水', can: true };
     if (t.type === 'node') {
       if (foreign(t)) return { text: '这是别的镇的，回自己镇那边采', can: false };
       if (t.node.gone) return { text: '今天被人采走了', can: false };
@@ -470,7 +470,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       if (game.tool !== 'can') return null;
       const m = b.bySlot.get(p.slot); if (!m || m.uid === myUid() || !m.plot) return null;
       let v; try { v = rules.cellView({ plot: m.plot }, x, y, game.now()); } catch (e) { return null; }
-      return v && v.tilled && !v.wet ? mark({ type: 'helpcell', uid: m.uid, name: m.name, x, y, town: r.town }, r, tx * TILE + 8, ty * TILE + 8) : null;
+      return v && v.tilled && !v.wet ? mark({ type: 'helpcell', uid: m.uid, name: m.name, x, y, town: r.town, done: (m.helped || []).includes(x + ',' + y) }, r, tx * TILE + 8, ty * TILE + 8) : null;
     }
     return null;
   }
@@ -526,7 +526,10 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   const inReach = (t) => Math.hypot(t.wx - player.x, t.wy - (player.y - 3)) <= (t.type === 'water' ? REACH + 16 : t.type === 'floor' ? REACH + 8 : t.type === 'mob' ? REACH - 4 : t.type === 'party' ? t.reach || REACH : REACH);
 
   /* ---------------- 做事 ---------------- */
-  function face(t) { const dx = t.wx - player.x, dy = t.wy - (player.y - 3); player.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'; }
+  function dirTo(t) { const dx = t.wx - player.x, dy = t.wy - (player.y - 3); return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'; }
+  function face(t) { player.dir = dirTo(t); }
+  /* 好锄头一下锄一排：横着站，那一排就竖着 */
+  const upright = (t) => !!DIRV[dirTo(t)][0];
   async function use(t) {
     if (!t || player.lock > 0 || game.paused) return;
     face(t);
@@ -535,16 +538,17 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       let v; try { v = rules.cellView(s, t.x, t.y, game.now()); } catch (e) { v = { tilled: false, crop: null }; }
       const tool = game.tool; let action = null;
       if (v.crop && v.crop.ripe) action = { type: 'harvest', x: t.x, y: t.y };            /* 熟了的，拿着什么都先收 */
-      else if (tool === 'hoe') { if (!v.tilled) action = { type: 'till', x: t.x, y: t.y }; else return ui.toast(v.crop ? '这格种着' + itemName(v.crop.id) + '，还没熟' : '这格已经锄过了，可以播种', 'info'); }
+      else if (tool === 'hoe') { if (!v.tilled) action = { type: 'till', x: t.x, y: t.y, v: upright(t) }; else return ui.toast(v.crop ? '这格种着' + itemName(v.crop.id) + '，还没熟' : '这格已经锄过了，可以播种', 'info'); }
       else if (tool === 'can') { if (v.tilled && !v.wet) action = { type: 'water', x: t.x, y: t.y }; else if (v.tilled) return ui.toast('还湿着呢', 'info'); else return ui.toast('先用锄头锄一下', 'info'); }
       else if (tool.startsWith('seed_')) { if (!v.tilled) return ui.toast('先用锄头锄一下', 'info'); if (v.crop) return ui.toast('这格已经种了东西', 'info'); action = { type: 'plant', x: t.x, y: t.y, seed: tool }; }
       else { if (!v.tilled) return ui.toast('拿上锄头才能锄地', 'info'); if (!v.crop) return ui.toast('拿上种子才能播种', 'info'); return ui.toast('还没熟', 'info'); }
       player.play('use', 300);
       const res = await game.act(action);
-      if (res.ok) { farmDirty = true; spark(action.type, t.wx, t.wy); }
+      if (res.ok) { farmDirty = true; if (action.type !== 'till') spark(action.type, t.wx, t.wy); else for (const e of res.events || []) if (e.type === 'till') spark('till', t.wx + (e.x - t.x) * TILE, t.wy + (e.y - t.y) * TILE); }
       return;
     }
     if (t.type === 'helpcell') {
+      if (t.done) return ui.toast('这格你帮过了，等' + t.name + '回来', 'info');
       player.play('use', 300);
       const res = await ask(() => B().help.water(t.uid, t.x, t.y), { ok: false, error: { msg: '现在帮不了' } });
       if (res.ok) { spark('water', t.wx, t.wy); game.sfx.play('water'); player.say('emote_heart', 1.2); await refreshTown(t.town); }
@@ -811,6 +815,8 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     /* 光标：对着的那一格 / 那个东西 */
     /* 按住左键的时候：够得着、等着种（浇）的那几格都框出来，淡一点 */
     if (hold.spots.length && !game.paused && art.has('cursor_tile_0')) for (const t of hold.spots) soft.add(art.frame('cursor_tile_0'), t.wx - 8, t.wy - 8, Z.ground + 0.55, { noAnchor: true, alpha: 0.6 * hold.glow });
+    /* 好锄头：这一下会带上的另外两格也淡淡地框出来 */
+    if (target && target.type === 'cell' && game.tool === 'hoe' && !game.paused && art.has('cursor_tile_0')) for (const c of rules.tillCells(game.state, target.x, target.y, upright(target))) if (c.x !== target.x || c.y !== target.y) soft.add(art.frame('cursor_tile_0'), target.wx + (c.x - target.x) * TILE - 8, target.wy + (c.y - target.y) * TILE - 8, Z.ground + 0.55, { noAnchor: true, alpha: 0.6 });
     if (target && !game.paused && (art.has('cursor_tile_0') || art.has('cursor_tile'))) {
       const a = art.anim('cursor_tile'); const f = a ? art.frame(a.frames[Math.floor(time * (a.fps || 3)) % a.frames.length]) : art.frame('cursor_tile');
       const grid = target.type === 'cell' || target.type === 'helpcell' || target.type === 'water' || target.type === 'floor';
@@ -919,15 +925,13 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     for (const r of out.near()) { if (r === cur) continue; const x0 = r.dx, y0 = r.dy, x1 = x0 + r.pxW, y1 = y0 + r.pxH; if (x0 < v.x + v.w + M && x1 > v.x - M && y0 < v.y + v.h + M && y1 > v.y - M) l.push([r.key, Math.hypot(Math.max(x0 - player.x, 0, player.x - x1), Math.max(y0 - player.y, 0, player.y - y1))]); }
     return l.sort((a, b) => a[1] - b[1]).slice(0, 4).map((x) => x[0]);
   }
-  /* 在野外被打晕：体力掉一半（规则里算），醒来在城门口 */
+  /* 在野外被打晕：醒来在镇门口，“吃饱了”没了（规则里算） */
   async function faintBack() {
-    const before = game.state ? rules.staminaNow(game.state, game.now()) : 0;
-    const res = await game.act({ type: 'faint', quiet: true });
-    const lost = res && res.ok ? Math.max(0, before - rules.staminaNow(game.state, game.now())) : 0;
+    await game.act({ type: 'faint', quiet: true });
     /* 醒在这片野外自己的镇门口 */
     const gate = (out.mapOf('wild:' + view.town).exits.find((e) => e.to === 'town') || {}).spawn;
     await switchScene('town:' + view.town, gate, 'down');
-    game.ui.toast('你被打晕了，醒来已经在镇门口' + (lost ? '，体力少了 ' + lost + ' 点' : '') + '。东西一样没丢', 'info');
+    game.ui.toast('你被打晕了，醒来已经在镇门口。东西一样没丢', 'info');
   }
   /* 报给别人的：我站在哪儿、朝哪边、在干什么、头顶冒着什么表情（emoteAt = 这个表情是什么时候冒出来的）、手上拿着哪一档剑（w）、挥到第几下了（s） */
   function myPos() {

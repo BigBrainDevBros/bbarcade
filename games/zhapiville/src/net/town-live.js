@@ -200,11 +200,11 @@ export function createLive(opts) {
     const rows = (await q(T('cz_players').select('uid,name,look,town,slot,plot,week,score,last_week,last_score,scene,seen_at').eq('town', town).limit(20))) || [];
     const ids = rows.map((r) => String(r.uid)).filter((id) => id !== uid);
     let helps = [];
-    if (ids.length) { try { helps = (await q(T('cz_helps').select('to_uid,x,y,at,by_name').in('to_uid', ids).limit(600))) || []; } catch (e) { helps = []; } }
+    if (ids.length) { try { helps = (await q(T('cz_helps').select('to_uid,from_uid,x,y,at,by_name').in('to_uid', ids).order('at', { ascending: false }).limit(1000))) || []; } catch (e) { helps = []; } }
     const out = rows.filter((r) => String(r.uid) !== uid && Number.isInteger(r.slot) && r.slot >= 0 && r.slot < SLOTS).map((r) => ({
       ...person(r), slot: r.slot, plot: cleanPlot(r.plot),
       week: int(r.week, 0, 1e7, 0), score: int(r.score, 0, 1e9, 0), lastWeek: int(r.last_week, 0, 1e7, 0), lastScore: int(r.last_score, 0, 1e9, 0),
-      helps: helps.filter((h) => String(h.to_uid) === String(r.uid) && Number.isInteger(h.x) && Number.isInteger(h.y)).map((h) => ({ x: h.x, y: h.y, by: cleanName(h.by_name), at: num(h.at) })),
+      helps: helps.filter((h) => String(h.to_uid) === String(r.uid) && Number.isInteger(h.x) && Number.isInteger(h.y)).map((h) => ({ x: h.x, y: h.y, by: cleanName(h.by_name), at: num(h.at), mine: String(h.from_uid) === uid })),
     }));
     cache.members.set(town, { at: Date.now(), rows: out });
     return out;
@@ -264,7 +264,7 @@ export function createLive(opts) {
     const r = await T('cz_helps').insert({ to_uid: id, from_uid: uid, by_name: cleanName(by), x, y });
     if (!r.error) { cache.members.clear(); return { ok: true }; }
     const code = String(r.error.code || '');
-    if (code === '23505') return { ok: false, code: 'not_dry' };   // 这一格我刚帮过，主人还没收下
+    if (code === '23505') return { ok: false, code: 'helped_cell' };   // 这一格我帮过了，主人还没回来收
     if (code === '23503' || code === '23514' || code === '42501') return { ok: false, code: 'no_home' };
     throw new Error(r.error.message || 'db');
   }

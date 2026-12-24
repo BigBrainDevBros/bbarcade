@@ -80,7 +80,7 @@ function player(st, now, o = {}) {
       p.moved = false; p.n++;
       if (!g) { p.bad.push('没有目标'); break; }
       if (p.cur && p.cur !== g.id && !l.some((x) => x.id === p.cur) && reached(p.cur, p.st, p.now, env())) p.done.push(p.cur);
-      if (LOG && p.cur !== g.id) console.log('    ' + new Date(p.now + 8 * HOUR).toISOString().slice(5, 16) + ' ' + g.id + ' ' + g.title + ' 体力 ' + R.staminaNow(p.st, p.now) + ' 钱 ' + p.st.coins);
+      if (LOG && p.cur !== g.id) console.log('    ' + new Date(p.now + 8 * HOUR).toISOString().slice(5, 16) + ' ' + g.id + ' ' + g.title + ' 钱 ' + p.st.coins);
       p.cur = g.id;
       const err = step(g);
       if (err) { p.bad.push(g.id + '：' + err); if (p.bad.length > 5) break; p.now += MIN; }
@@ -139,10 +139,10 @@ section('老玩家');
   ok(!ids(k3).some((x) => /^kit|^sword|^shoe/.test(x)) && ids(k3).includes('wild3'), '什么都有的人：不再提工具包、剑和鞋，说的是三级野外');
   const x = goals(old(), T0, { scene: 'wild', xmas: true });
   ok(x[0].id !== 'xmas' && goals(old(), T0, { scene: 'town', xmas: true })[0].id === 'xmas', '礼物在镇上才先说，人在野外不催他回来');
-  /* 体力见底只是经验减半，什么都照样能做：指路说的跟有力气的时候一个样 */
+  /* 以前的存档里体力见底：旧字段不管用了，指路说的一个样 */
   const tired = ids(goals(old((s) => { s.stamina = 0; }), T0, { scene: 'town' })), full = ids(goals(old(), T0, { scene: 'town' }));
-  ok(tired.join() === full.join() && !tired.includes('eat') && !tired.includes('rest'), '力气用完了：指的路一样不少，不叫他吃，也不叫他歇');
-  ok(goals(old((s) => { s.stamina = 0; }), T0, { scene: 'town' }).some((g) => g.step.nodes || g.step.mobs || g.step.water), '力气用完了：照样叫他去采、去打、去钓');
+  ok(tired.join() === full.join() && !tired.includes('eat') && !tired.includes('rest'), '存档里体力是 0：指的路一样不少，不叫他吃，也不叫他歇');
+  ok(goals(old((s) => { s.stamina = 0; }), T0, { scene: 'town' }).some((g) => g.step.nodes || g.step.mobs || g.step.water), '存档里体力是 0：照样叫他去采、去打、去钓');
 }
 
 /* ============================================================ 窝、今天的小事、钟 */

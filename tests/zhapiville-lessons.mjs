@@ -103,8 +103,8 @@ ok(a.said.every((x) => x.split('｜')[1].length <= 14), '每一句都不超过 1
 console.log('一进门');
 ok(L.brandNew(fresh()) && !L.brandNew({ ...fresh(), xp: 3 }) && !L.brandNew({ ...fresh(), stats: { ...fresh().stats, harvested: 2 } }), '只有一点都没玩过的号才直接开始带');
 { const k = (h, skip = []) => L.parts({ hits: h, skip }).sort().join();
-  ok(k({}) === '' && k({ crop: 1 }) === 'bag,level' && k({ crop: 1, sell: 1 }) === 'bag,coins,level' && k({ crop: 1, sell: 1, egg: 1 }) === 'bag,coins,hotbar,level,today' && k({ crop: 1, sell: 1, egg: 1, plant: 1 }).includes('stamina'), '界面一样一样地出来');
-  ok(k({}, ['harvest', 'sell', 'egg', 'farm']) === 'bag,coins,hotbar,level,stamina,today', '一路跳过：该有的也都出来'); }
+  ok(k({}) === '' && k({ crop: 1 }) === 'bag,level' && k({ crop: 1, sell: 1 }) === 'bag,coins,level' && k({ crop: 1, sell: 1, egg: 1 }) === 'bag,coins,hotbar,level,today', '界面一样一样地出来');
+  ok(k({}, ['harvest', 'sell', 'egg', 'farm']) === 'bag,coins,hotbar,level,today', '一路跳过：该有的也都出来'); }
 { const looks = Array.from({ length: 40 }, (_, i) => L.freshLook(R.newState({ uid: 'u_' + i, name: '小禾', now: T0 }))), st = fresh();
   ok(JSON.stringify(L.freshLook(st)) === JSON.stringify(L.freshLook(fresh(T0 + DAY))) && new Set(looks.map((l) => JSON.stringify(l))).size > 30, '每个号自己一个样子，同一个号怎么算都一样');
   ok(looks.every((l) => { const q = R.apply(st, { type: 'set_look', look: l }, T0); return q.ok && !L.plainLook(q.state.look) || L.plainLook(l); }) && L.plainLook(st.look), '配出来的样子规则都认'); }
@@ -155,7 +155,7 @@ const bad = [];
 for (let d = 0; d < 28; d += 7) for (const xmas of [true, false]) { const q = pupil(fresh(T0 + d * DAY), T0 + d * DAY, { xmas }).run(); for (const l of L.choices(q.st, q.now, { scene: 'town', xmas })) { const k = learn(q.st, q.now, l.id, { xmas }); if (k.bad.length) bad.push(d + l.id + ':' + k.bad[0]); } if (q.bad.length || q.learned.length < 4) bad.push(d + ':' + q.bad[0] + q.learned.length); }
 ok(!bad.length, '四个季节、有没有圣诞礼物，开场和每一张画都学得完 ' + bad);
 const tired = pupil({ ...fresh(), stamina: 0 }, T0).run();
-ok(!tired.bad.length && tired.learned.length === 4, '力气一点都没有，照样从头学到尾');
+ok(!tired.bad.length && tired.learned.length === 4, '以前的存档里体力是 0，照样从头学到尾');
 const poor = { ...fresh(), coins: 0, inv: {} }, pq = pupil(poor, T0).run();
 ok(!pq.bad.length, '东西全丢光了也不卡住：' + pq.order.join(' ') + ' ' + pq.bad.slice(0, 2));
 ok(L.lesson({ ...newBook(), skip: ['harvest', 'sell'] }, fresh(), T0, { scene: 'town' }).id === 'egg', '跳过的课不再出现');

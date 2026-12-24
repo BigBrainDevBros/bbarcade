@@ -32,7 +32,7 @@ function registerTram(ui, game) {
 
   function render(body) {
     const C = game.content, s = game.state, w = game.world || {};
-    const fare = (C.ECON && C.ECON.tramFare) || 2;
+    const fare = C.ECON.tramFare, poor = s.coins < fare;
     const view = w.view || { town: s.town, visiting: false };
     const here = w.scene === 'plaza' ? 'plaza' : w.scene === 'road' ? '' : (view.town || s.town);   /* 在镇外的大路上：哪一站都不是 */
     const tn = (id) => (C.townName ? C.townName(id) : id);
@@ -40,7 +40,7 @@ function registerTram(ui, game) {
     // 顶上：一节电车停在站台上 + 车票价
     body.appendChild(h('div', { class: 'tn-v-tramhero' },
       h('div', { class: 'tn-v-tramart' }, propIcon('tram'), rail()),
-      h('div', { class: 'tn-v-ticket' }, uiIcon('tram'), h('span', null, '车票'), coins(fare), h('span', { class: 'tn-muted tn-small' }, '去哪儿都一样')),
+      h('div', { class: 'tn-v-ticket' }, uiIcon('tram'), h('span', null, '车票'), coins(fare), h('span', { class: 'tn-muted tn-small' }, poor ? '钱不够就沿着大路走过去' : '去哪儿都一样')),
     ));
 
     // 线路图
@@ -56,7 +56,6 @@ function registerTram(ui, game) {
       let act;
       if (atHere) act = h('span', { class: 'tn-v-here' }, uiIcon('user'), '你在这儿');
       else {
-        const poor = s.coins < fare;
         act = button({ label: '', small: true, disabled: poor || going, onClick: () => ride(stop) });
         act.textContent = '';
         if (poor) act.append(h('span', { class: 'tn-btn-t' }, '还差 ' + (fare - s.coins)));

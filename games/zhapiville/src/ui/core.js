@@ -338,6 +338,8 @@ export function tabs(o) {
 export function badge(text, kind) { return h('span', { class: ['tn-badge', kind && 'tn-badge-' + kind] }, text); }
 export function divider() { return h('div', { class: 'tn-divider' }); }
 
+/** 今天是哪一季第几天：'冬 4/7'。T = 规则里的 time */
+export const dayText = (T, now) => (SEASON_ZH[T.season(now)] || '') + ' ' + (T.seasonDay(now) + 1) + '/7';
 /** 空状态 / 加载中 / 出错（B 的交易行要用） */
 export function emptyState(text, icon = 'search') { return h('div', { class: 'tn-empty' }, uiIcon(icon, Math.max(2, px())), h('p', null, text)); }
 export function loadingState(text = '正在翻账本…') { return h('div', { class: 'tn-empty tn-loadingbox' }, h('i', { class: 'tn-dots' }, h('i'), h('i'), h('i')), h('p', null, text)); }

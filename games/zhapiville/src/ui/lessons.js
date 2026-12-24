@@ -68,7 +68,7 @@ export default function register(ui, game) {
     if (was !== null && k === was) return;
     shown = k;
     root.classList.toggle('tn-fresh', on);
-    for (const x of ['level', 'bag', 'coins', 'today', 'hotbar', 'stamina']) root.classList.toggle('f-' + x, !!(list && list.includes(x)));
+    for (const x of ['level', 'bag', 'coins', 'today', 'hotbar']) root.classList.toggle('f-' + x, !!(list && list.includes(x)));
     if (was !== null && was !== k) { root.classList.remove('tn-grow'); void root.offsetWidth; root.classList.add('tn-grow'); clearTimeout(dress.t); dress.t = setTimeout(() => root.classList.remove('tn-grow'), 900); sfx('tab'); }
   }
   function fold(on) { save.fold = !!on; write(); sfx(on ? 'close' : 'open'); cur = null; if (on) lead(null); sig = null; think(true); tick(); }
@@ -352,7 +352,7 @@ export default function register(ui, game) {
   /* 以前的课表学到一半的：按现在的四步接着来 */
   else if (save.v !== 2) { save.v = 2; if (save.on) { save.at = null; save.list = plan(save, game.state, game.now(), {}); } }
   /* 自己挑的那一件，隔了一天还没学完：不拖着，今天想玩什么再说（开场那四步接着走） */
-  if (save.on && save.one && game.state && game.rules.dayIndex(game.now()) > (game.state.staminaDay || 0)) { Object.assign(save, { on: false, one: null, at: null, list: [] }); write(); }
+  if (save.on && save.one && game.state && game.rules.dayIndex(game.now()) > (game.rules.playedDay(game.state) || 0)) { Object.assign(save, { on: false, one: null, at: null, list: [] }); write(); }
   dress();
   Promise.resolve(ui.ready).then(() => {
     mount(); panelAt = Date.now();

@@ -1,7 +1,7 @@
-/* 规则内部共用的小工具：出错、克隆、校验、背包、体力、经验。
+/* 规则内部共用的小工具：出错、克隆、校验、背包、经验。
    这里的函数要么是只读的，要么只改“已经克隆出来的那份”状态（名字以 mut 结尾或在 apply 内部用）。 */
 import {
-  ITEMS, STAMINA, PLOT, LIMITS, LEVELS, STAMINA_PER_LEVEL, PERKS, CONTESTS, CRAFT_KINDS, MASTERY, TRIAL, CRAFT_UP,
+  ITEMS, FOOD, XP_FULL, HEART_UP, HUNT, PLOT, LIMITS, LEVELS, PERKS, CONTESTS, CRAFT_KINDS, MASTERY, TRIAL, CRAFT_UP,
 } from '../data/content.js';
 import { dayIndex, season, msToNextDay } from './time.js';
 import { next } from './rng.js';
@@ -17,7 +17,6 @@ export const MSG = {
   bad_cell: '这里不是你的地',
   bad_item: '没有这种东西',
   bad_qty: '数量不对',
-  no_stamina: '体力不够了',
   no_coins: '铜板不够',
   not_enough: '东西不够',
   bag_full: '背包里放不下了',
@@ -41,8 +40,6 @@ export const MSG = {
   bad_recipe: '没有这道菜',
   missing_ingredients: '材料不够',
   not_food: '这个不能吃',
-  stamina_full: '体力是满的',
-  full_today: '今天吃太饱了',
   not_sold_here: '这里不卖这个',
   cant_sell: '这个不收',
   bad_look: '外观选项不对',
@@ -65,7 +62,6 @@ export const MSG = {
   fixed: '床和衣柜不能收',
   home_full: '家里摆满了',
   bad_index: '没有这件家具',
-  help_full: '今天帮得够多了',
   no_prize: '上一季没有奖可领',
   claimed: '已经领过了',
   taken: '被人抢先了',
@@ -88,6 +84,7 @@ export const MSG = {
   no_home: '找不到这户人家',
   no_cell: '这格不是地',
   not_dry: '这格不用浇',
+  helped_cell: '这格你帮过了',
   project_done: '工程都盖完了',
   not_needed: '工程不要这个',
   enough: '这样东西已经够了',
@@ -195,7 +192,7 @@ export function coinsMut(st, n, events) {
 }
 
 // ---------------------------------------------------------------------------
-// 体力：存的是“某一天剩多少”，换了一天就当满的。这样不用定时器，读的时候算就行。
+// 等级、“吃饱了”、经验有几倍
 // ---------------------------------------------------------------------------
 export function levelOf(xp) {
   let lv = 1;
@@ -212,9 +209,28 @@ export function levelInfo(xp) {
   return { level, xp, from, to, k: to === null ? 1 : (xp - from) / (to - from) };
 }
 
-export function staminaMax(st) {
+/** 在野外有多少血（2 点一颗心）：5 颗，升到 HEART_UP 那几级各多一颗。血量不进存档，只有浏览器用 */
+export function maxHp(st) {
   const lv = levelOf(st && st.xp);
-  return STAMINA.max + Math.min(40, (lv - 1) * STAMINA_PER_LEVEL) + perkSum(st, 'stamina');
+  return HUNT.hp + 2 * (lv < HEART_UP.from ? 0 : 1 + Math.floor((lv - HEART_UP.from) / HEART_UP.every));
+}
+
+/** 吃一份东西：{ hearts 在野外回几颗心, ms 能饱多久 } */
+export function foodOf(id) {
+  const fill = (own(ITEMS, id) && ITEMS[id].fill) || 0;
+  return { hearts: fill ? Math.max(1, Math.round(fill / FOOD.fillPerHeart)) : 0, ms: fill * FOOD.msPerFill };
+}
+/** 还饱着吗：null 或 { from, until, left, k 还剩几成 }。st.full = { from 从什么时候算, until 饱到什么时候 }，以前的存档没有 → 没吃 */
+export function fullView(st, now) {
+  const f = st && st.full;
+  if (!f || typeof f !== 'object' || !Number.isFinite(f.until) || f.until <= now) return null;
+  const until = Math.min(f.until, now + FOOD.maxMs);            // 改过电脑时间、存档写坏了：最多也就是攒满
+  const from = Number.isFinite(f.from) && f.from <= now ? f.from : now;
+  return { from, until, left: until - now, k: Math.min(1, (until - now) / Math.max(1, until - from)) };
+}
+/** 现在经验几倍：吃饱了多两成，钟楼盖好了全镇再多一成 */
+export function xpRate(st, now) {
+  return 1 + (fullView(st, now) ? FOOD.xp : 0) + perkSum(st, 'xp');
 }
 
 // ---------------------------------------------------------------------------
@@ -358,39 +374,38 @@ export function bumpContest(st, theme, n, now) {
   st.season.score += n;
 }
 
-export function staminaNow(st, now) {
-  if (!st) return 0;
-  const max = staminaMax(st);
-  if (st.staminaDay !== dayIndex(now)) return max;
-  const s = Number(st.stamina);
-  return Number.isFinite(s) ? Math.max(0, Math.min(max, s)) : 0;
-}
-
-/** 扣体力。不够了也照样能干：剩多少扣多少，这一步记成“累了”（events.tired），经验减半。 */
-export function spend(st, cost, now, events) {
-  if (!cost) return;
-  const cur = staminaNow(st, now);
-  if (cur < cost && events) events.tired = true;
-  cost = Math.min(cur, cost);
-  if (!cost) return;
-  st.stamina = cur - cost;
-  st.staminaDay = dayIndex(now);
-  if (events) events.push({ type: 'stamina', n: -cost });
-  if (events && cost === cur) events.push({ type: 'tired' });       // 刚用光：界面说一句就好，不拦人
-}
-
+/** 加经验。events.rate = 这一下经验几倍（动作开头由 xpRate 算好）；经验都是一两点的小数目，零头攒在 st.xpBit 里，凑够 1 再给 */
 export function addXp(st, n, events) {
   if (!n) return;
-  if (events && events.tired) {              // 累了：打折。经验都是一两点的小数目，零头攒在 st.xpBit 里，凑够 1 再给
-    const v = n * STAMINA.tiredXp + (st.xpBit || 0);
-    n = Math.floor(v + 1e-9); st.xpBit = Math.max(0, v - n);
+  const rate = events && events.rate > 0 ? events.rate : 1;
+  if (rate !== 1) {
+    const v = n * rate + (st.xpBit || 0);
+    n = Math.floor(v + 1e-6);
+    st.xpBit = Math.max(0, Math.round((v - n) * 1e6) / 1e6);
     if (!n) return;
   }
   const before = levelOf(st.xp);
   st.xp = (st.xp || 0) + n;
   const after = levelOf(st.xp);
-  if (events) events.push(events.tired ? { type: 'xp', n, tired: true } : { type: 'xp', n });
-  if (after > before && events) events.push({ type: 'levelup', level: after, staminaMax: staminaMax(st) });
+  if (events) events.push({ type: 'xp', n });
+  if (after > before && events) events.push({ type: 'levelup', level: after });
+}
+
+/** 只花时间就能一直重复的那几件事（XP_FULL）走这里：一天前 N 次给满，往后只给一点点。
+ *  st.xpDay = { day, water, plant, help, fish } 今天各做了几次，以前的存档没有 → 从 0 数 */
+export function addXpDaily(st, kind, n, now, events) {
+  const t = xpDayMut(st, now);
+  const k = t[kind] = (Number.isSafeInteger(t[kind]) && t[kind] > 0 ? t[kind] : 0) + 1;
+  if (k <= XP_FULL[kind]) return addXp(st, n, events);
+  const rate = events.rate;
+  events.rate = (rate > 0 ? rate : 1) * XP_FULL.rest;
+  addXp(st, n, events);
+  events.rate = rate;
+}
+export function xpDayMut(st, now) {
+  const day = dayIndex(now);
+  if (!st.xpDay || typeof st.xpDay !== 'object' || st.xpDay.day !== day) st.xpDay = { day };
+  return st.xpDay;
 }
 
 export function stat(st, key, n = 1) {

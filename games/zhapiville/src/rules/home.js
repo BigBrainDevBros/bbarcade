@@ -1,9 +1,8 @@
 /* 城里的事：做饭、吃东西、种子铺、收购站、改外观、改名。 */
-import { RECIPES, TAGS, ITEMS, STAMINA, LOOK, LIMITS, MASTERY, CRAFT_UP, WARDROBE_FREE } from '../data/content.js';
-import { dayIndex } from './time.js';
+import { RECIPES, TAGS, ITEMS, FOOD, LOOK, LIMITS, MASTERY, CRAFT_UP, WARDROBE_FREE } from '../data/content.js';
 import { plantable } from './farm.js';
 import {
-  deny, needQty, needItem, count, give, take, coinsMut, staminaNow, staminaMax, addXp, stat, has, masters, craftStars, extraMut, bumpContest,
+  deny, needQty, needItem, count, give, take, coinsMut, foodOf, fullView, addXp, stat, has, masters, craftStars, extraMut, bumpContest,
 } from './core.js';
 
 /** 没精通做饭时只会这几道 */
@@ -56,23 +55,17 @@ export function cook(st, a, now, ev) {
   ev.push(more ? { type: 'cook', id: a.recipe, n: n + more, more } : { type: 'cook', id: a.recipe, n });
 }
 
+/** eat { item }：吃饱了，一阵子经验多一点；在野外还回几颗心。随时能吃 */
 export function eat(st, a, now, ev) {
   const id = needItem(a.item);
   const food = ITEMS[id];
-  if (food.cat !== 'food' || !food.stamina) deny('not_food');
+  if (food.cat !== 'food' || !food.fill) deny('not_food');
   if (count(st, id) < 1) deny('not_enough');
-  const cur = staminaNow(st, now), max = staminaMax(st);
-  if (cur >= max) deny('stamina_full');
-  const day = dayIndex(now);
-  const fed = st.fed && st.fed.day === day ? st.fed.n : 0;
-  if (fed >= STAMINA.eatCapPerDay) deny('full_today');
-  const gain = Math.min(food.stamina, max - cur, STAMINA.eatCapPerDay - fed);
   take(st, id, 1, ev);
-  st.stamina = cur + gain;
-  st.staminaDay = day;
-  st.fed = { day, n: fed + gain };
-  ev.push({ type: 'stamina', n: gain });
-  ev.push({ type: 'eat', id });
+  // 再吃一份：接着往后延，攒到顶为止，不叠加
+  const f = fullView(st, now), { hearts, ms } = foodOf(id);
+  st.full = { from: now, until: Math.min(now + FOOD.maxMs, (f ? f.until : now) + ms) };
+  ev.push({ type: 'eat', id, hearts });   // 回心在浏览器里演（world/combat.js）
 }
 
 export function shopBuy(st, a, now, ev) {

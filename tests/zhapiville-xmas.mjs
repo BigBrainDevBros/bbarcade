@@ -212,7 +212,7 @@ section('鱼的长度：越长越值钱');
   /* 真的钓很多条 */
   let s = mkSave('钓鱼的', { crafts: ['fish', 'cook'], craftsDay: today(), trial: null }), now = clock.now; const seen = { 0: 0, 1: 0, 2: 0 }; let wrong = 0, n = 0;
   for (let i = 0; i < 9000; i++) {
-    s.stamina = 100; let r = rules.apply(s, { type: 'fish_start', spot: i % 2 ? 'river' : 'pond' }, now); if (!r.ok) { wrong++; break; }
+    let r = rules.apply(s, { type: 'fish_start', spot: i % 2 ? 'river' : 'pond' }, now); if (!r.ok) { wrong++; break; }
     s = r.state; now = s.fishing.biteAt + 5000; r = rules.apply(s, { type: 'fish_finish', token: s.fishing.token, quality: 1 }, now); if (!r.ok) { wrong++; break; }
     const e = r.events.find((x) => x.type === 'fish'); const before = s; s = r.state; now += 1000;
     if (!e || e.base === 'boot') continue; n++; seen[e.grade]++;
