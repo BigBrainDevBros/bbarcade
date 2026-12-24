@@ -51,7 +51,7 @@
 .tn-z-wait .tn-z-ring { margin: calc(-1 * var(--u)) calc(-2 * var(--u)) calc(-1 * var(--u)) 0; }
 
 /* 正在玩 */
-.tn-z-run { display: grid; gap: calc(2 * var(--u)); width: calc(128 * var(--u)); border-width: calc(3 * var(--u)) calc(5 * var(--u)); animation: tn-up 160ms steps(4) both; }
+.tn-z-run { display: grid; gap: calc(2 * var(--u)); width: calc(144 * var(--u)); max-width: calc(100vw - 8 * var(--u)); border-width: calc(3 * var(--u)) calc(5 * var(--u)); animation: tn-up 160ms steps(4) both; }
 .tn-z-line { display: flex; align-items: center; gap: calc(2 * var(--u)); }
 .tn-z-ic { margin: calc(-1 * var(--u)) 0 calc(-1 * var(--u)) calc(-1 * var(--u)); }
 .tn-z-bar, .tn-z-hp { position: relative; flex: 1; display: block; height: calc(8 * var(--u)); background: var(--ink); overflow: hidden;
