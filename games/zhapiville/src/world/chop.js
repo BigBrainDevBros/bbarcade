@@ -3,7 +3,8 @@
    - 指着树、石头、矿、草、花，够得着：动手。够不着的不管，还是老规矩：走过去，到了接着动手（按住不放也走过去）。
    - 指着怪，够得着：转过去挥剑。够不着的：老规矩，走过去再挥。
    - 什么也没指着、离自己很近：面前正对着一棵没砍完的树，就砍它；不然朝鼠标那边挥一下剑。远一点的空地照旧是走过去。
-     多近算近：平时 44 像素（不到三格），身边有怪的时候 90，免得打着打着自己走开了。
+     多近算近：平时 44 像素（不到三格）。身边有怪的时候 90，而且先打怪、不砍树，免得打着打着自己走开了。
+   - 按住了走到怪跟前、或者按住砍完了一棵而怪就在身边：接着挥，挥到松手。
    - 别的（人、门、水、地里的格子、大史莱姆）一概不碰。按住左键种地浇水是 hold.js 的事，那儿只管镇里自己的地，这儿只管野外，碰不到一起；
      这儿接下来的一按会标上 over，hold.js 就不看了；标上 used，松手也就不再当成“点一下”。
    ---- 要砍几下 ----
@@ -58,8 +59,9 @@ function makeChop({ game, art, input, player, effects, combat, wild, moving, for
     if (t && t.type === 'mob') return inReach(t) ? ['swing', t] : ['go', t];
     if (t) return ['', t];
     const dx = w.x - player.x, dy = w.y - (player.y - 9), d = Math.hypot(dx, dy), v = DIRV[player.dir], f = probeTarget();
+    if (combat.active() && busyFight() && d <= FIGHT) return ['swing', null];      /* 怪都贴上来了：先打怪，别去砍旁边的树 */
     if (ripe(f) && inReach(f) && (d <= FACED || (d <= AHEAD && (dx * v[0] + dy * v[1]) / d > 0.7))) return ['chop', f];
-    return combat.active() && d <= (busyFight() ? FIGHT : NEAR) ? ['swing', null] : ['', null];
+    return combat.active() && d <= NEAR ? ['swing', null] : ['', null];
   }
 
   /** 每一帧叫一次，在 hold.js 前面。can = 现在能不能动手（没开面板、没在换地方、没在钓鱼） */
@@ -81,6 +83,7 @@ function makeChop({ game, art, input, player, effects, combat, wild, moving, for
     if (!can) { drop(); if (press) mode = ''; return; }
     if (moving() && !(job && job.hit)) drop();                                                   /* 自己走开了：不砍了（砍过的几下记着） */
     if (mode === 'go' && press && press.long) { claim(press); mode = ''; go(press.go); }     /* 按住远处的树、怪：走过去 */
+    if (!mode && !job && press && (press.used || press.long) && !moving() && combat.active() && busyFight()) { mode = 'swing'; claim(press); }     /* 走到怪跟前了、树砍完了、怪自己凑过来了，还按着：接着挥 */
     if (mode === 'swing' && player.lock <= 0 && combat.canSwing()) { const p = input.pointer; slash(toWorld(p.x, p.y), null); }
     if (job && job.hit && swing && swing.t >= LAND) land();
     if (job && !job.hit && cd <= 0 && player.lock <= 0) {
