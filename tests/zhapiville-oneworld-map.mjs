@@ -27,6 +27,8 @@ let old = null;
 try { old = await data(execFileSync('git', ['-C', ROOT, 'show', '7b065f7:games/zhapiville/src/world/maps.js'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).replace(cut, 'const TILE = 16;')); } catch (e) { console.log('  - 没有 git 里的老地图，跳过'); }
 if (old) for (const [kind, fn] of Object.entries(KIND)) {
   const a = old[fn](), b = maps[fn](), J = JSON.stringify, D = atlas.exists(atlas.keyOf(kind, 'T1'), 5) ? atlas.doors(atlas.keyOf(kind, 'T1'), 5) : [];
+  /* 广场后来添的无人小店（Luffy 12-24 要的）不算：摆在哪儿由 zhapiville-eve-shop.mjs 看着 */
+  b.props = b.props.filter((p) => !/^lux_/.test(p.frame)); b.spots = b.spots.filter((p) => p.kind !== 'lux');
   const same = ['id', 'w', 'h', 'plots', 'spots', 'exits', 'mobs', 'stalls', 'projectSites', 'spawn', 'tramAt', 'decals', 'indoor'].filter((k) => J(a[k]) !== J(b[k]));
   const nodes = J(a.nodes) === J(b.nodes) && Buffer.compare(Buffer.from(a.walkOver), Buffer.from(b.walkOver)) === 0;
   const fz = !a.fishZone || [...Array(a.h).keys()].every((y) => a.fishZone(y) === b.fishZone(y));

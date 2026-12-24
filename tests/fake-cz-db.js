@@ -165,7 +165,16 @@
       checks: [['cz_wild_town', (r) => TOWN.test(r.town)], ['cz_wild_node', (r) => between(len(r.node), 1, 40)]],
       fks: [['uid', 'cz_players']],
       grants: { select: true, insert: true, delete: true },
-      policy: { select: () => true, insert: (r, c) => r.uid === c.me && r.town === c.myTown() && between(r.day, c.day - 1, c.day + 1), del: (r, c) => r.uid === c.me },
+      policy: { select: () => true, insert: (r, c) => r.uid === c.me && ((r.town === c.myTown() && between(r.day, c.day - 1, c.day + 1)) || (r.day === c.day && c.rows('cz_tickets').some((t) => t.uid === c.me && t.town === r.town && t.day === r.day))), del: (r, c) => r.uid === c.me },
+    },
+    // 门票（zhapiville-eve-shop.sql）。S.noTickets：库里还没跑那份脚本
+    cz_tickets: {
+      cols: { uid: 'uuid', town: 'text', day: 'int4', at: 'tstz' },
+      defaults: (now) => ({ at: iso(now) }),
+      uniques: [['cz_tickets_pkey', ['uid', 'town', 'day']]],
+      checks: [['cz_tickets_town', (r) => TOWN.test(r.town)]], fks: [['uid', 'cz_players']],
+      grants: { select: true },
+      policy: { select: (r, c) => r.uid === c.me },
     },
   };
   const INT = { int2: ['smallint', 32767], int4: ['integer', 2147483647], int8: ['bigint', Number.MAX_SAFE_INTEGER] };
@@ -232,7 +241,7 @@
       const now = nowOf(S);
       return { me, now, noNames: !!S.noNames, day: Math.floor((now - DAY0) / 86400000), rows: (t) => S.tables[t], myTown: () => { const p = S.tables.cz_players.find((r) => r.uid === me); return p ? p.town : null; } };
     }
-    const tableOf = (name) => { if (!has(SCHEMA, name)) throw pg('42P01', 'relation "public.' + name + '" does not exist'); return SCHEMA[name]; };
+    const tableOf = (name) => { if (name === 'cz_tickets' && S.noTickets) throw pg('PGRST205', "Could not find the table 'public.cz_tickets' in the schema cache"); if (!has(SCHEMA, name)) throw pg('42P01', 'relation "public.' + name + '" does not exist'); return SCHEMA[name]; };
     const colOf = (def, table, c) => { if (!has(def.cols, c)) throw pg('42703', 'column ' + table + '.' + c + ' does not exist'); return def.cols[c]; };
     function pick(def, table, sel) {
       const cols = !sel || sel.trim() === '*' ? Object.keys(def.cols) : sel.split(',').map((s) => s.trim()).filter(Boolean);
@@ -471,6 +480,17 @@
             if (S.tables.cz_stalls.some((r) => r.slot === slot)) return no('stall_taken');
             put('cz_stalls', { slot, uid: me, name: p.name, look: args.p_look === null ? {} : args.p_look, until });
             return { ok: true, slot, until };
+          });
+        }
+        if (name === 'cz_ticket' && !S.noTickets) {
+          need(['p_op', 'p_town']);
+          return once('ticket', () => {
+            const p = mine(), town = args.p_town;
+            if (!p) return no('no_auth');
+            if (!TOWN.test(town || '') || town === p.town || !S.tables.cz_players.some((r) => r.town === town)) return no('bad_ticket');
+            const have = S.tables.cz_tickets.some((r) => r.uid === me && r.town === town && r.day === c.day);
+            if (!have) put('cz_tickets', { uid: me, town, day: c.day });
+            return Object.assign({ ok: true, town, day: c.day }, have ? { have: true } : {});
           });
         }
         if (name === 'cz_ack') {

@@ -2,6 +2,7 @@
 import { RECIPES, TAGS, ITEMS, STAMINA, LOOK, LIMITS, MASTERY, CRAFT_UP, WARDROBE_FREE } from '../data/content.js';
 import { dayIndex } from './time.js';
 import { plantable } from './farm.js';
+import { stationQuote, stationMarkMut } from './station.js';
 import {
   deny, needQty, needItem, count, give, take, coinsMut, staminaNow, staminaMax, addXp, stat, has, masters, craftStars, extraMut, bumpContest,
 } from './core.js';
@@ -94,9 +95,11 @@ export function stationSell(st, a, now, ev) {
   const it = ITEMS[id];
   if (!it.sell) deny('cant_sell');
   take(st, id, n, ev);
-  coinsMut(st, it.sell * n, ev);
+  const { coins } = stationQuote(st, id, n, now);   // 同一样东西今天卖多了就便宜（rules/station.js）
+  coinsMut(st, coins, ev);
+  stationMarkMut(st, id, n, now);
   stat(st, 'sold', n);
-  ev.push({ type: 'sell', id, n, coins: it.sell * n });
+  ev.push({ type: 'sell', id, n, coins });
 }
 
 /** 解锁了的衣服：人人都有的 + 穿过的 */

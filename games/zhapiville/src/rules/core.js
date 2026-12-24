@@ -104,6 +104,8 @@ export const MSG = {
   bad_pet: '没有这只小动物',
   no_letter: '这封信还没寄到',
   no_gift: '今天的已经拿过了',
+  bad_ticket: '这张票买不了',
+  no_ticket: '要今天的门票，去野外门口买',
   bad_party: '这一局不算数',
   party_soon: '上一局刚完，歇一下',
 };

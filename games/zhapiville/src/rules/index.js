@@ -26,6 +26,10 @@ import { shoesOf, runOf } from './shoes.js';
 import { newPet, goodPet, petView, eggPat, eggHatch, eggBuy, petOut, petGift } from './pet.js';
 import { goodToday, todayView, trackTodayMut } from './today.js';
 import { goodParty, partyView, partyEnd } from './party.js';
+import { stationQuote } from './station.js';
+import { luxBuy } from './lux.js';
+import { ticketOn, abroad, ticketMut, gatherIn, huntIn } from './ticket.js';
+import { luxSells, luxPrice, luxTier, FARE } from '../data/shop.js';
 import { goodStory, storyView, storyRead } from './story.js';
 
 export { CONTENT };
@@ -44,12 +48,14 @@ export { shoesOf, runOf };
 export { fishKind, fishMarks, fishGrade, xmasOf, xmasPhase };
 // 蛋和小动物、今天的小事、敲钟玩一局
 export { petView, todayView, partyView, storyView };
+// 收购站今天的价（越卖越便宜）、无人小店、去别的镇野外的门票
+export { stationQuote, luxSells, luxPrice, luxTier, FARE, ticketOn, abroad };
 
 export const STATE_VERSION = 1;
 
 const ACTIONS = {
   till, plant, water, harvest, clear,
-  gather,
+  gather: gatherIn,                 // 带 town = 去别的镇采，要有今天的票（rules/ticket.js）
   fish_start: fishStart, fish_finish: fishFinish, fish_cancel: fishCancel,
   cook, eat,
   shop_buy: shopBuy, station_sell: stationSell,
@@ -60,10 +66,11 @@ const ACTIONS = {
   tram,
   trial_end: trialEnd,
   // 打怪
-  hunt, faint,
+  hunt: huntIn, faint,
   // 蛋和小动物、敲钟
   egg_pat: eggPat, egg_hatch: eggHatch, egg_buy: eggBuy, pet_out: petOut, pet_gift: petGift,
   party_end: partyEnd, story_read: storyRead,
+  lux_buy: luxBuy,
 };
 
 /** trial_end：结束体验日。换日以后界面发一个（apply 开头已经结束了，这里只是让状态落地）；体验日里发 = 不体验了。 */
@@ -315,3 +322,5 @@ export function xmasGive(state, giftId) { return wrap(state, (st, ev) => xmasGiv
 export function xmasMark(state, giftId) { return wrap(state, (st) => xmasMarkMut(st, giftId)); }
 /** 租摊位：付一天租金 */
 export function payRent(state, n) { return wrap(state, (st, ev) => { needQty(n, LIMITS.coins); coinsMut(st, -n, ev); ev.push({ type: 'stall_rent', coins: n }); }); }
+/** 门票记上、钱扣掉。coins 不给就是原价 */
+export function buyTicket(state, town, now, coins) { return wrap(state, (st, ev) => ticketMut(st, { town, coins }, now, ev)); }

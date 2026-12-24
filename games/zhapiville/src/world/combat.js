@@ -25,7 +25,9 @@ export function createCombat(ctx) {
   try { return makeCombat(ctx); } catch (e) { console.warn('[combat] 打怪没开：' + (e && e.message)); return NOOP; }
 }
 
-function makeCombat({ game, art, player, scene, move, effects, faint }) {
+function makeCombat({ game, art, player, scene, move, effects, faint, away }) {
+  /* 别的镇的野外：怪在不在看那边的记录，打倒了也记在那边（world/toll.js） */
+  const stateAt = (region) => (away ? away.view(region) : game.state), extra = (region) => (away ? away.where(region) : {});
   const C = game.content, R = game.rules;
   const HUNT = C.HUNT || { hp: 10, swingMs: 300, regenMs: 5000, invulnMs: 1000 };
   const KINDS = C.MOB_KINDS || {};
@@ -97,11 +99,11 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
   function packOf(region) {
     const key = keyOf(region); let p = packs.get(key);
     if (p) { p.region = region; return p; }
-    p = { key, region, level: WILD_LEVEL[region.map.id], ox: region.dx || 0, oy: region.dy || 0, mobs: hatch(region.map, region.dx || 0, region.dy || 0), seen: true };
+    p = { key, region, level: WILD_LEVEL[region.map.id], ox: region.dx || 0, oy: region.dy || 0, mobs: hatch(region.map, region.dx || 0, region.dy || 0, stateAt(region)), seen: true };
     packs.set(key, p); return p;
   }
-  function hatch(map, ox, oy) {
-    const mobs = [], s = game.state, t = now();
+  function hatch(map, ox, oy, s) {
+    const mobs = [], t = now();
     for (const sp of map.mobs || []) {
       const def = KINDS[sp.kind]; if (!def) continue;
       let ready = true, left = 0;
@@ -144,7 +146,7 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
       /* 刷新：时间到了、规则也说在了，而且主角不在跟前（免得脸上冒出一只） */
       if (t < m.backAt || (m.st -= dt) > 0) return;
       m.st = 1;
-      let ready = true; try { ready = R.mobView(game.state, m.id, t).ready; } catch (e) { ready = true; }
+      let ready = true; try { ready = R.mobView(stateAt(pack.region), m.id, t).ready; } catch (e) { ready = true; }
       if (!ready || Math.hypot(player.x - m.hx, player.y - m.hy) < 56) return;
       Object.assign(m, { state: 'idle', hp: m.def.hp, x: m.hx, y: m.hy, kx: 0, ky: 0, stun: 0, flash: 0, cool: 0.8, mode: 'idle', think: 1 });
       poofs.push({ x: m.x, y: m.y - 6, t: 0.12 });
@@ -277,17 +279,17 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
     m.state = 'dying'; m.st = 0; m.stun = 0;
     m.backAt = now() + (m.def.cdMs || 240000);
     poofs.push({ x: m.x, y: m.y - 6, t: 0 });
-    report(m.id, 0);
+    report(m.id, 0, extra(mine && mine.region));
   }
-  async function report(id, tries) {
-    const res = await game.act({ type: 'hunt', mob: id, quiet: true });
+  async function report(id, tries, there) {
+    const res = await game.act({ type: 'hunt', mob: id, quiet: true, ...there });
     if (res && res.ok) {
       const e = (res.events || []).find((x) => x.type === 'hunt');
       if (e && e.full && !fullSaid) { fullSaid = true; game.ui.toast('今天从怪身上拿够了，再打也不掉东西了，明天再来', 'info'); }
       return;
     }
     const code = res && res.error && res.error.code;
-    if (code === 'too_fast_hunt' && tries < 3) { setTimeout(() => report(id, tries + 1), 1500); return; }
+    if (code === 'too_fast_hunt' && tries < 3) { setTimeout(() => report(id, tries + 1, there), 1500); return; }
     if (code === 'mob_gone' || code === 'too_fast_hunt') return;
     if (res && res.error && res.error.msg) game.ui.toast(res.error.msg, 'bad');
   }

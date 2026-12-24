@@ -56,11 +56,11 @@ export function createLocalV2(ctx) {
   }
 
   // ------------------------------------------------------------------ 野外
-  async function taken(level, now) {
-    const st = state();
+  async function taken(level, now, town) {
+    const st = rules.abroad(state(), town || state().town, now);
     const mineToday = Object.keys(st.nodes || {}).filter((k) => k.startsWith('w' + level + ':') && dayIndex(st.nodes[k]) === dayIndex(now));
     let others = [];
-    try { others = (await P.wildTaken(st.town, dayIndex(now), level)) || []; } catch (x) { others = []; }
+    try { others = (await P.wildTaken(town || st.town, dayIndex(now), level)) || []; } catch (x) { others = []; }
     return [...new Set(others.concat(mineToday))];
   }
   /** local 的 act：规则说“能采”以后，再去全城的账上占这个节点。别人先占了 → 返回错误；没连上就先让采 */
@@ -68,15 +68,15 @@ export function createLocalV2(ctx) {
     if (!action || action.type !== 'gather' || typeof action.node !== 'string') return null;
     const p = rules.parseNode(action.node);
     if (!p || p.level === 1) return null;
-    const st = state();
+    const st = state(), town = typeof action.town === 'string' ? action.town : st.town;   // 拿着票去别的镇采：占的是那个镇的
     // 最多等 3 秒：网卡住时先让采，别让后面的动作都排着队等
     let t = null;
     const slow = new Promise((ok) => { t = setTimeout(() => ok(true), CLAIM_MS); });
-    try { return (await Promise.race([P.wildTake(st.town, dayIndex(now), action.node), slow])) ? null : { code: 'taken', msg: V2_MSG.taken }; }
-    catch (x) { return null; }
+    try { return (await Promise.race([P.wildTake(town, dayIndex(now), action.node), slow])) ? null : { code: 'taken', msg: V2_MSG.taken }; }
+    catch (x) { return town !== st.town && x && x.code === '42501' ? { code: 'no_ticket', msg: V2_MSG.no_ticket } : null; }   // 别的镇：库里说没票就是没票
     finally { clearTimeout(t); }
   }
-  const wild = { async taken(level) { return taken(level === 3 ? 3 : 2, clock()); } };
+  const wild = { async taken(level, town) { return taken(level === 3 ? 3 : 2, clock(), town); } };
 
   // ------------------------------------------------------------------ 摊位
   function stallActive(now) { return !!(soc.stall && soc.stall.until > now); }
@@ -102,6 +102,31 @@ export function createLocalV2(ctx) {
       const until = dayStart(now) + DAY_MS;
       const out = await ctx.ops().run('rent', { slot, name: state().name, look: state().look, until, now });
       if (!out.ok) return out.error ? out : e(out.code || 'stall_taken');
+      return { ok: true };
+    },
+  };
+
+  // ------------------------------------------------------------------ 门票：去别的镇的野外
+  /* open：库里有没有票据那张表。null 还没问到 / 没连上，false 还没建（SQL 没跑）→ 跟以前一样，牌子上说一句还没开放 */
+  const fares = {
+    open: null,
+    has(town) { return rules.ticketOn(state(), town, clock()); },
+    async check() {
+      const now = clock();
+      try {
+        /* 只问表在不在。买了、存档却没存上的那种，由操作账（ops.js）补，这里补就成白送了 */
+        fares.open = Array.isArray(await P.tickets(dayIndex(now)));
+      } catch (x) { /* 没连上：先当不知道 */ }
+      return fares.open;
+    },
+    async buy(town) {
+      const now = clock();
+      if (fares.has(town)) return { ok: true };
+      if (!fares.open && !(await fares.check())) return fares.open === false ? e('not_open', '还没开放') : off();
+      const pre = rules.buyTicket(state(), town, now);
+      if (!pre.ok) return pre;
+      const out = await ctx.ops().run('ticket', { town, day: dayIndex(now) });
+      if (!out.ok) return out.error ? out : out.code === 'bad_ticket' ? e('bad_ticket') : off();
       return { ok: true };
     },
   };
@@ -210,6 +235,12 @@ export function createLocalV2(ctx) {
       const g = soc.project.gifts[key] || (soc.project.gifts[key] = {});
       g[item] = (g[item] || 0) + n;
       return apply(r);
+    }
+    if (kind === 'ticket') {
+      const town = res.town !== undefined ? res.town : args.town, day = Number(res.day !== undefined ? res.day : args.day), now = clock();
+      if (day !== dayIndex(now) || town === state().town) return { ok: true };      // 补算得太晚，票过期了：不收钱
+      /* 库里早就有这张票（have）：钱是买的那次收的，这次只把票补上 */
+      return apply(rules.buyTicket(state(), town, now, res.have ? 0 : Math.min(rules.FARE, Math.max(0, state().coins))));
     }
     if (kind === 'rent') {
       const slot = res.slot !== undefined ? res.slot : args.slot, until = Number(res.until !== undefined ? res.until : args.until);
@@ -445,5 +476,5 @@ export function createLocalV2(ctx) {
     } finally { ticking = false; }
   }
 
-  return { wild, stalls, town2, home, help, rank, friends, notes, invite, claimNode, stallActive, applyOp, tick, welcome, soc: () => soc, resetSoc() { soc = { stall: null, project: { gifts: {}, legacyDone: [], seen: null }, friends: [], notes: [], lastNoteAt: 0, signed: {}, invited: [], seq: 0 }; } };
+  return { wild, stalls, fares, town2, home, help, rank, friends, notes, invite, claimNode, stallActive, applyOp, tick, welcome, soc: () => soc, resetSoc() { soc = { stall: null, project: { gifts: {}, legacyDone: [], seen: null }, friends: [], notes: [], lastNoteAt: 0, signed: {}, invited: [], seq: 0 }; } };
 }
