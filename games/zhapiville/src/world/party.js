@@ -10,6 +10,7 @@ import { T as G } from './maps.js';
 import { PARTY } from '../data/content.js';
 import { STAR, BOSS, slimePlan, starPlan } from '../rules/party.js';
 import { createFun } from '../net/fun.js';
+import { createLit, nightOf } from './lit.js';
 
 /* ---------------- 位置：只看地图，不看图集，也不看运行时加的东西 ---------------- */
 /* 高的东西背后别落星星（会被挡住）：[多宽, 往上多高]。没写的按小东西算 */
@@ -60,7 +61,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function createParty(ctx) {
   const { game, art, player, effects } = ctx;
-  const off = { enter() {}, tick() {}, draw() {}, ahead: () => null, at: () => null, hint: () => null, use() {}, bellHint: () => null, ring() {}, go() {}, fun: null };
+  const off = { enter() {}, tick() {}, draw() {}, ahead: () => null, at: () => null, hint: () => null, use() {}, bellHint: () => null, ring() {}, go() {}, playing: () => false, lean: () => null, fun: null };
   let P; try { P = make(ctx); } catch (e) { console.warn('[party] 没开起来：' + (e && e.message)); return { ...off, draw: (dyn) => drawBell(ctx, dyn, 0, 0) }; }
   let broken = false;
   const safe = (fn, dflt) => (...a) => {
@@ -75,6 +76,10 @@ export function createParty(ctx) {
     /** 界面（ui/party.js）装好了：敲钟时让它打开挑玩法的小窗 */
     onPick(fn) { P.picker = fn; },
     boss: safe(P.bossNow, null),
+    /** 我正在玩这一局吗（界面、指路、镜头看这个让开） */
+    playing: safe(P.playing, false),
+    /** 镜头往哪边让一点：{ x, y } 美术像素 */
+    lean: safe(P.lean, null),
     /** 钟在哪儿（美术像素）；不在镇上时是 null */
     bellAt: safe(P.bellPos, null),
   };
@@ -90,13 +95,14 @@ function drawBell({ art, cur }, dyn, a) {
   if (typeof window !== 'undefined' && window.TOWN_XMAS && art.has('bell_snow')) dyn.add(art.frame('bell_snow'), p.x, p.y, z + 0.0002);
 }
 
-function make({ game, art, effects, player, peers, view, cur, myUid, blocked }) {
+function make({ game, art, gfx, effects, player, peers, view, cur, myUid, blocked }) {
   if (!art.has('star_0') || !art.has('boss_idle_0')) throw new Error('没有 party 图集');
   let own = null, bound = null, unbind = null;          /* 后端没有 fun（老后端、测试）：自己带一个，一个人玩 */
   const fun = () => { const f = game.backend && game.backend.fun; if (f) return f; return own || (own = createFun({ P: {}, getState: () => game.state, clock: () => game.now() })); };
   let time = 0, ringAt = -99, tollAt = -99, tollK = 0, map = null, spots = null, key = '', places = null, plan = null, hops = null;
-  let flies = [], bits = [], waves = [], nums = [], crowns = [], hitT = -9, flashT = -9, holding = false, hitN = 0, landed = -1, push = null, paying = false, payAt = 0, going = 0, sceneT = 0, counted = 9, gone = null, burstDone = '', lastV = { phase: 'none', t: 0 };
-  const self = {};
+  let flies = [], bits = [], waves = [], nums = [], crowns = [], hitT = -9, flashT = -9, holding = false, hitN = 0, landed = -1, push = null, paying = false, payAt = 0, going = 0, sceneT = 0, counted = 9, gone = null, burstDone = '', lastV = { phase: 'none', t: 0 }, wentTo = '';
+  const self = {}, lit = createLit(gfx);
+  const hour = () => { const h = game.world && game.world.hour ? game.world.hour() : 12; return Number.isFinite(h) ? h : 12; };
   const inTown = () => { const c = cur(); return !!c && c.map.id === 'town'; };
   const actorOf = (uid) => (uid === myUid() ? player : (peers.get(uid) || {}).actor || null);
   const sfx = (n) => { try { game.sfx.play(n); } catch (e) { /* 不管 */ } };
@@ -123,7 +129,7 @@ function make({ game, art, effects, player, peers, view, cur, myUid, blocked }) 
 
   /* ---------------- 换场景 ---------------- */
   function enter(scene) {
-    flies = []; bits = []; waves = []; nums = []; push = null; sceneT = time;
+    flies = []; bits = []; waves = []; nums = []; push = null; sceneT = time; look.y = 0;
     if (scene && scene.map.id === 'town') { map = scene.map; if (!spots) spots = starSpots(map); }
     if (going > time) step(); else going = 0;
   }
@@ -141,6 +147,7 @@ function make({ game, art, effects, player, peers, view, cur, myUid, blocked }) 
     if (v.phase === 'run' && counted < 9 && counted > 0) { counted = 0; tollAt = time; tollK = 1; sfx('partygo'); if (inTown() && v.game === 'star') burst(bell().x, bell().y - 26, 16); }
     pay(f, v);
     if (going) walkOn();
+    leanTo(dt);
     for (const l of [flies, waves, nums]) for (let i = l.length - 1; i >= 0; i--) if ((l[i].t += dt) > l[i].life) l.splice(i, 1);
     for (const x of flies) if (!x.life) x.life = 0.34;
     for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.t += dt; if (b.t > b.life) { bits.splice(i, 1); continue; } b.x += b.vx * dt; b.h += b.vh * dt; b.vh -= 420 * dt; if (b.h < 0) { b.h = 0; b.vh = -b.vh * 0.38; b.vx *= 0.5; if (b.vh < 24) b.vh = 0; } }
@@ -231,6 +238,28 @@ function make({ game, art, effects, player, peers, view, cur, myUid, blocked }) 
     if (art.anim('hit')) effects.push({ anim: 'hit', x, y, t: 0 });
     if (me) nums.push({ n: 1, x: x + ((hitN * 7) % 9) - 4, y: b.y - 44, t: 0, life: 0.6 });
   }
+  /* 镜头让一让：打史莱姆的时候往上抬，它（和它要砸的地方）别躲在顶上那条血后面，自己也别掉到快捷栏底下；抢星星抬一点点 */
+  const TOP = 50, FOOT = 46, look = { x: 0, y: 0 };
+  function leanTo(dt) {
+    let y = 0; const v = lastV, h = gfx.view.h;
+    if (h > 200 && playing()) {
+      if (v.game === 'star') y = v.phase === 'lead' ? 0 : -14;
+      else {
+        const b = bossNow(), at = b ? (b.to && b.warn ? [b, b.to] : [b]) : v.phase === 'lead' && places && v.t > -5000 ? [places[0]] : [];
+        for (const p of at) y = Math.min(y, p.y - 48 - TOP - (player.y - 12 - h / 2));
+        y = Math.max(y, Math.min(0, FOOT + 12 - h / 2));
+      }
+    }
+    const k = 1 - Math.exp(-dt * 3.2); look.y += (y - look.y) * k; if (Math.abs(look.y - y) < 0.3) look.y = y;
+  }
+  /** 我正在玩这一局：在钟这一片，而且是自己敲的、点过“去”、已经得过分，或者只是人在这儿（正一步一步学着的时候不算）。界面和指路看这个让开 */
+  const AREA = { x: 214, up: 184, down: 116 };
+  function playing() {
+    const v = lastV; if (!inTown() || (v.phase !== 'lead' && v.phase !== 'run' && v.phase !== 'settle')) return false;
+    const b = bell(), dx = Math.abs(player.x - b.x), dy = player.y - b.y; if (dx > AREA.x || dy < -AREA.up || dy > AREA.down) return false;
+    if (v.by === myUid() || wentTo === v.id || fun().people().some((p) => p.me)) return true;
+    const l = game.ui && game.ui.lessons; return !(l && l.on && l.on());
+  }
   const target = (b) => ({ type: 'party', reach: 58, get wx() { const n = bossNow() || b; return clamp(player.x, n.x - 26, n.x + 26); }, get wy() { const n = bossNow() || b; return clamp(player.y - 6, n.y - 24, n.y); } });
   const hittable = () => { if (!inTown() || lastV.phase !== 'run') return null; const b = bossNow(); return b && !b.up && b.dead === undefined ? b : null; };
   /* 离它身子边上多远（美术像素） */
@@ -276,6 +305,7 @@ function make({ game, art, effects, player, peers, view, cur, myUid, blocked }) 
 
   /* ---------------- “去”：走回广场。在家、野外就一道门一道门地走出来，在大广场就坐电车 ---------------- */
   function go() {
+    wentTo = lastV.id || '';
     if (inTown() && Math.hypot(player.x - bell().x, player.y - bell().y) < 60) return;
     going = time + 25; step();
   }
@@ -291,8 +321,28 @@ function make({ game, art, effects, player, peers, view, cur, myUid, blocked }) 
 
   /* ---------------- 画 ---------------- */
   const seq = (name, t, loop) => { const a = art.anim(name); if (!a) return null; const k = Math.floor(t * a.fps); return art.frame(a.frames[loop === false ? Math.min(k, a.frames.length - 1) : k % a.frames.length]); };
+  /** 会发光的：画布上画一遍，晚上在天色层上面再画一遍 */
+  function shine(dyn, f, x, y, z, glow, beat) { if (!f) return; dyn.add(f, x, y, z); lit.add(f, x, y, glow, beat); }
+  /* 自己头顶一枚小箭头：人多了、被大史莱姆挡住了，也一眼找得到自己。摆在名字那一层，最上面 */
+  let you = null, youAt = '';
+  function mark(on) {
+    if (!on) { if (you && !you.hidden) you.hidden = true; return; }
+    if (!you) {
+      const box = typeof document !== 'undefined' && document.getElementById('labels'); if (!box) return;
+      you = document.createElement('canvas'); you.width = 11; you.height = 9; you.className = 'you'; const g = you.getContext('2d'); if (!g) return;
+      const at = ['###########', '#lllllllll#', '#yyyyyyyyy#', '.#yyyyyyy#.', '..#yyyyy#..', '...#ooo#...', '....#o#....', '.....#.....'], C = { '#': '#2B2228', l: '#FFF0A8', y: '#F6C244', o: '#F0A04B' };
+      at.forEach((r, y) => [...r].forEach((c, x) => { if (C[c]) { g.fillStyle = C[c]; g.fillRect(x, y, 1, 1); } }));
+      box.appendChild(you);
+    }
+    you.hidden = false;
+    const f = player.frame && player.frame(), k = gfx.view.css, top = 34 + (f ? Math.max(0, f.h - 32) : 0) + (crowns.some((c) => c.uid === myUid()) ? 12 : 0), p = gfx.toScreen(Math.round(player.x) - 5, Math.round(player.y) - top - 9 + (Math.floor(time * 3) % 2)), s = p.x + ',' + p.y + ',' + k;
+    if (s === youAt) return; youAt = s;
+    you.style.cssText = 'position:absolute;left:0;top:0;image-rendering:pixelated;width:' + 11 * k + 'px;height:' + 9 * k + 'px;transform:translate(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px)';
+  }
   function draw(dyn, soft) {
     const v = lastV;
+    mark(!game.paused && v.phase === 'run' && playing());
+    lit.begin(inTown() && v.phase !== 'none' ? nightOf(hour()) : 0);
     if (inTown()) {
       if (v.phase === 'lead') gather(dyn, soft, v);
       if (plan && v.id === key && (v.phase === 'run' || v.phase === 'lead')) starsNow(dyn, soft, v);
@@ -300,7 +350,7 @@ function make({ game, art, effects, player, peers, view, cur, myUid, blocked }) 
       for (const w of waves) soft.add(art.frame('soft_wave_' + Math.min(3, Math.floor((w.t / w.life) * 4))), w.x, w.y, Z.shadow + 0.2);
       for (const f of flies) {
         const p = Math.min(1, f.t / 0.3), a = actorOf(f.uid), tx = a ? a.x : f.x, ty = a ? a.y - 22 : f.y - 26, e = p * p;
-        if (!f.done && (a || p < 0.6)) dyn.add(art.frame(f.big ? 'big_0' : 'star_' + (1 + (Math.floor(f.t * 24) % 4))), f.x + (tx - f.x) * e, f.y + (ty - f.y) * e - Math.sin(p * Math.PI) * 14, Z.fx + 1);
+        if (!f.done && (a || p < 0.6)) shine(dyn, art.frame(f.big ? 'big_0' : 'star_' + (1 + (Math.floor(f.t * 24) % 4))), f.x + (tx - f.x) * e, f.y + (ty - f.y) * e - Math.sin(p * Math.PI) * 14, Z.fx + 1, f.big ? 2 : 1, true);
       }
       for (const b of bits) {
         if (b.life - b.t < 0.35 && Math.floor(b.t * 20) % 2) continue;
@@ -310,7 +360,7 @@ function make({ game, art, effects, player, peers, view, cur, myUid, blocked }) 
       for (const n of nums) {
         const up = 1 - Math.pow(1 - n.t / n.life, 3), s = String(n.n), y = n.y - up * 12;
         if (n.t / n.life > 0.75 && Math.floor(n.t * 30) % 2) continue;
-        if (n.star) { for (let k = 0; k < n.n; k++) dyn.add(art.frame('mini_0'), n.x + (k - (n.n - 1) / 2) * 8, y, Z.top); continue; }
+        if (n.star) { for (let k = 0; k < n.n; k++) shine(dyn, art.frame('mini_0'), n.x + (k - (n.n - 1) / 2) * 8, y, Z.top, 0, false); continue; }
         if (art.has('dmg_' + s[0])) for (let k = 0; k < s.length; k++) dyn.add(art.frame('dmg_' + s[k]), n.x + k * 4 - s.length * 2 + 2, y, Z.top);
       }
     }
@@ -341,7 +391,8 @@ function make({ game, art, effects, player, peers, view, cur, myUid, blocked }) 
     }
     for (let n = 0; n < 7; n++) {      /* 七颗大一点的，隔开了绕着转进来，越往后转得越快 */
       const u = (time * (0.2 + 0.16 * k) + n / 7) % 1, a = (n * 5 * Math.PI * 2) / 7 + time * (0.7 + k), r = (1 - u * u) * 108 + 8; if (u > 0.94) continue;
-      dyn.add(seq('party_star', time * 0.8 + n * 0.21), b.x + Math.cos(a) * r, b.y - 26 + Math.sin(a) * r * 0.55 - u * 10, Math.sin(a) > 0 ? Z.fx : zOf(b.y) - 0.02);
+      const sf = seq('party_star', time * 0.8 + n * 0.21), sx = b.x + Math.cos(a) * r, sy = b.y - 26 + Math.sin(a) * r * 0.55 - u * 10;
+      if (Math.sin(a) > 0) shine(dyn, sf, sx, sy, Z.fx, 1, n % 2 > 0); else dyn.add(sf, sx, sy, zOf(b.y) - 0.02);
     }
   }
   function starsNow(dyn, soft, v) {
@@ -353,13 +404,13 @@ function make({ game, art, effects, player, peers, view, cur, myUid, blocked }) 
         const k = 1 - (s.at - v.t) / STAR.fallMs, e = k * k, x = p.x + (1 - e) * 46, y = p.y - 9 - (1 - e) * 210;
         soft.add(art.frame((s.big ? 'soft_bmark_' : 'soft_mark_') + Math.min(2, Math.floor((1 - k) * 3))), p.x, p.y - 1, Z.shadow, { alpha: 0.5 + 0.5 * k });
         for (let n = 1; n <= 5; n++) { const q = Math.max(0, k - n * 0.045), eq = q * q; soft.add(art.frame(s.big ? 'soft_btrail' : 'soft_trail'), p.x + (1 - eq) * 46, p.y - 9 - (1 - eq) * 210 + 4, Z.fx - 0.1, { alpha: 0.42 - n * 0.07 }); }
-        dyn.add(art.frame(s.big ? 'big_0' : 'star_' + (((Math.floor(v.t / 45 + i) % 5) + 5) % 5)), x, y, Z.fx);
+        shine(dyn, art.frame(s.big ? 'big_0' : 'star_' + (((Math.floor(v.t / 45 + i) % 5) + 5) % 5)), x, y, Z.fx, s.big ? 2 : 1, true);
       } else {
         const age = v.t - s.at, left = s.end - v.t; if (left < 2200 && Math.floor(left / 130) % 2) continue;       /* 快没了：一闪一闪 */
         if (age < 260) dyn.add(art.frame('dust_' + Math.min(2, Math.floor(age / 90))), p.x, p.y, zOf(p.y) + 0.001);
         const hop = age < 480 ? Math.abs(Math.sin((age / 480) * Math.PI)) * 9 : Math.sin(age / 260 + i) * 1.6 + 1.6;
         soft.add(art.frame(s.big ? 'soft_sh_b' : 'soft_sh_s'), p.x, p.y - 1, Z.shadow, { alpha: 0.9 });
-        dyn.add(s.big || (age / 1000 + i * 0.37) % 1.7 < 0.66 ? seq(s.big ? 'party_big' : 'party_star', s.big ? age / 1000 : (age / 1000 + i * 0.37) % 1.7) : art.frame('star_0'), p.x, p.y - (s.big ? 14 : 9) - hop, zOf(p.y));
+        shine(dyn, s.big || (age / 1000 + i * 0.37) % 1.7 < 0.66 ? seq(s.big ? 'party_big' : 'party_star', s.big ? age / 1000 : (age / 1000 + i * 0.37) % 1.7) : art.frame('star_0'), p.x, p.y - (s.big ? 14 : 9) - hop, zOf(p.y), s.big ? 2 : 1, Math.floor(age / 420 + i) % 2 === 0);
         if (Math.floor(age / 280 + i * 2) % 4 === 0) dyn.add(art.frame('mini_' + (Math.floor(age / 90) % 3)), p.x + ((i * 13 + Math.floor(age / 1120) * 7) % 18) - 9, p.y - 18 - (s.big ? 10 : 0), Z.fx - 0.2);
       }
     }
@@ -373,7 +424,7 @@ function make({ game, art, effects, player, peers, view, cur, myUid, blocked }) 
     dyn.add(f, b.x + shake, b.y - b.h, b.h > 10 ? Z.fx - 0.5 : zOf(b.y));
   }
   Object.assign(self, {
-    enter, tick, draw, ahead, at, use, ring, bellHint, go, bossNow, bellPos: () => (inTown() && map ? bell() : null), picker: null, fun: bind,
+    enter, tick, draw, ahead, at, use, ring, bellHint, go, bossNow, playing, lean: () => look, bellPos: () => (inTown() && map ? bell() : null), picker: null, fun: bind,
     hint: (t) => (t && t.miss ? null : { text: '打', can: true }),
     swing() { const a = time - ringAt, b = time - tollAt; let k = 0; if (a < SWING) k = Math.sin(a * 7.4) * (1 - a / SWING) * 1.25; if (b < 0.9) k += Math.sin(b * 7.4) * (1 - b / 0.9) * tollK; return k; },
     ringing: () => (time - ringAt < SWING ? 1 : 0),

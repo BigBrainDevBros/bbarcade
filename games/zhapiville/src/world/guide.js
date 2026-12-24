@@ -75,6 +75,7 @@ function paint() {
 /** w = { cur(), scenes, player, view, plot(), help(), gone(), project(), target(), hint(), mobs(), fishing(), base } */
 export function createGuide({ gfx, art, game, w, base }) {
   const own = paint();
+  let quiet = false;
   let icons = null;
   loadAtlas(base, 'ui_icons').then((a) => { if (!a.missing) icons = a; });
   const trail = createTrail(gfx, gfx.scene);
@@ -204,7 +205,7 @@ export function createGuide({ gfx, art, game, w, base }) {
   function putIcon(dyn, name, cx, cy, z) { const f = iconFrame(name); if (f) dyn.add(f, Math.round(cx - f.w / 2), Math.round(cy - f.h / 2), z, { noAnchor: true }); return !!f; }
 
   function draw(dyn, soft) {
-    if (!own || !step || !T || game.paused || w.fishing()) { trail.hide(); return; }
+    if (!own || !step || !T || quiet || game.paused || w.fishing()) { trail.hide(); return; }
     const v = gfx.view, p = w.player, z = Z.fx + 0.4;
     const pop = Math.min(1, (time - shown) / 0.25), rise = Math.round((1 - pop) * 5);
     /* ---- 脚下的光带 ---- */
@@ -221,8 +222,8 @@ export function createGuide({ gfx, art, game, w, base }) {
       const y = topY - 3 + bob - rise, cy = y - 14;
       const at = arrived(), tool = at && step.tool && game.tool !== step.tool ? step.tool : null;
       if (T.py !== undefined && near() && Math.floor(time * 2.4) % 2) soft.add(own.frames.g_cell, T.px, T.py, Z.shadow + 0.3);
-      /* 怪到了跟前：牌子会挡住自己的脸，只留一枚 E */
-      if (near() && String(T.id).startsWith('mob:')) { const h = w.hint(); if (h && h.can) put(dyn, 'g_keyE' + (Math.floor(time * 2.4) % 2 ? '_d' : ''), hx - 6, y + 1, z + 0.02); return; }
+      /* 怪到了跟前、走到窝边：牌子会挡住自己的脸、地里最下面那行菜，只留一枚 E */
+      if (near() && (String(T.id).startsWith('mob:') || (T.kind === 'spot' && T.spot.kind === 'nest' && facing()))) { const h = w.hint(); if (h && h.can) put(dyn, 'g_keyE' + (Math.floor(time * 2.4) % 2 ? '_d' : ''), hx - 6, y + 1, z + 0.02); return; }
       put(dyn, 'g_pin', hx, y, z);
       if (tool) {
         putIcon(dyn, 'item:' + tool, hx, cy, z + 0.01);
@@ -261,8 +262,10 @@ export function createGuide({ gfx, art, game, w, base }) {
   return {
     /** 换一个要去的地方（goals.js 的 step；null = 不指了） */
     set(s) { const k = s ? JSON.stringify([s.scene, s.spot, s.own, s.nodes, s.mobs, s.water, s.tool, s.exit, s.cells && 'c', s.points && 'p']) : ''; step = s && (s.scene || s.exit) ? s : null; if (k !== sig) { sig = k; T = null; path = null; seekAt = 0; } else if (step) seekAt = Math.min(seekAt, time); },
+    /** 先别画（敲钟玩一局的时候）：要去哪儿照样记着，玩完接着指 */
+    hush(on) { quiet = !!on; },
     /** 正在指着什么（圣诞树的边上箭头看见这个就让开） */
-    busy: () => !broken && !!step && !!T,
+    busy: () => !broken && (quiet || (!!step && !!T)),
     /** 给界面看的：走到没有、还差多远、目的地是什么 */
     info: safe(() => ({ on: !!T, id: T && T.id, near: near(), arrived: arrived(), dist: Math.round(dist()), facing: facing(), x: T && T.x, y: T && T.y }), { on: false }),
     path: () => path,

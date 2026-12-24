@@ -117,15 +117,16 @@ export default function register(ui, game) {
     return b;
   }
   function folk(f, v) {
-    const all = f.people().filter((p) => p.n > 0 || p.me), show = all.slice(0, 3), mine = all.find((p) => p.me);
-    if (mine && !show.includes(mine)) show.push(mine);
+    const uid = (game.state || {}).uid, all = f.people().filter((p) => p.n > 0 || p.me), show = all.slice(0, 3), here = !!(world() && world().playing && world().playing());
+    const mine = all.find((p) => p.me) || (here ? { uid, me: true, n: 0 } : null);      /* 还没得分的时候也有我：一眼找得到自己 */
+    if (mine && !show.includes(mine)) { if (show.length > 3) show.pop(); show.push(mine); }
     const s = show.map((p) => p.uid + ':' + p.n + ':' + nameOf(p.uid) + ':' + !!lookOf(p.uid)).join('|');
     if (s === folkSig) return; const old = folkSig; folkSig = s;
     const had = new Map([...faces.children].map((x) => [x.dataset.u, +x.dataset.n]));
     faces.textContent = '';
     show.forEach((p) => {
       const el = h('span', { class: ['tn-z-face', p.me && 'me', p === all[0] && p.n > 0 && 'first', old && had.has(p.uid) && had.get(p.uid) !== p.n && 'up'], 'data-u': p.uid, 'data-n': p.n },
-        h('span', { class: 'tn-z-av' }, avatar(lookOf(p.uid), { scale: 2 })), ico(v.game === 'slime' ? 'item_party_slime' : 'item_party_star', 'tn-z-one'), h('b', { class: 'tn-num' }, String(p.n)));
+        h('span', { class: 'tn-z-av' }, avatar(lookOf(p.uid), { scale: 2 })), p === all[0] && p.n > 0 ? pic('crown_0', 21, 12, 'tn-z-crown') : null, ico(v.game === 'slime' ? 'item_party_slime' : 'item_party_star', 'tn-z-one'), h('b', { class: 'tn-num' }, String(p.n)));
       tooltip(el, nameOf(p.uid)); faces.appendChild(el);
     });
   }
@@ -136,6 +137,7 @@ export default function register(ui, game) {
     if (v.phase === 'lead') m = v.by === (game.state || {}).uid || gone === v.id || nearBell() ? 'wait' : 'call';
     else if (v.phase === 'run') m = 'run';
     if (m === 'call' && mode === 'wait' && sig.startsWith(v.id)) m = 'wait';          /* 收起来以后就别再弹开 */
+    uiRoot().classList.toggle('tn-z-play', !!(world() && world().playing && world().playing()));      /* 我在玩：左边那一摞、教学条先滑出去 */
     const s = m ? v.id + m + (m === 'run' ? away() : '') : '';
     if (s !== sig || force) { sig = s; mode = m; if (m) build(v, m); else { top.hidden = true; top.textContent = ''; card = null; } }
     if (!m) return;
@@ -235,7 +237,7 @@ export default function register(ui, game) {
     if (e.type === 'end') setTimeout(() => { paint(); openRes(e.result || (fun() && fun().result())); }, e.result && e.result.game === 'slime' && e.result.won ? 1500 : 500);
     else if (e.type === 'paid') { const go = (n) => { if (res) paid(e); else if (n) setTimeout(() => go(n - 1), 200); }; go(12); }
     else if (e.type === 'ring' || e.type === 'swap') { closeRes(); paint(); }
-    else if (e.type === 'off') { closeRes(); sig = ''; top.hidden = true; }
+    else if (e.type === 'off') { closeRes(); sig = ''; top.hidden = true; uiRoot().classList.remove('tn-z-play'); }
     else if (e.type === 'names') { folkSig = ''; if (who) who(); }
   });
   let hooked = null;

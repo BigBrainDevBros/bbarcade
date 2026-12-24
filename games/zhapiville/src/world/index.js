@@ -687,7 +687,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   }
 
   /* ---------------- 画 ---------------- */
-  function camera() { const k = combat.shake(); gfx.lookAt(player.x + k.x, player.y - 12 + k.y, { w: cur.pxW, h: cur.pxH }); }
+  function camera() { const k = combat.shake(), l = party.lean() || { y: 0 }; gfx.lookAt(player.x + k.x, player.y - 12 + k.y + l.y, { w: cur.pxW, h: cur.pxH }); }
   /* 戴着特别高的帽子：头顶的表情、名字往上让 */
   const tall = (f) => (f ? Math.max(0, f.h - 32) : 0);
   function drawActor(a, tier, swing) {
@@ -795,6 +795,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     for (const p of peers.values()) peerUpdate(p, dt);
     xm.tick(dt, cur, [player, ...[...peers.values()].map((p) => p.actor)], furn);
     pets.tick(dt); party.tick(dt, game.paused || switching);
+    guide.hush(party.playing());         /* 敲钟玩一局的时候：地上的光带、牌子先收着 */
     guide.tick(dt);
     lvup.tick(dt, game.paused || switching);
     for (const e of effects) e.t += dt;

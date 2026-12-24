@@ -67,13 +67,23 @@
 .tn-z-hp { height: calc(10 * var(--u)); }
 .tn-z-hp i { background: linear-gradient(#C9F08A 0 calc(2 * var(--u)), #7CC64A 0 calc(6 * var(--u)), #3E8948 0); transition: width 120ms steps(3); }
 .tn-z-hp u { background: #FFF4DF; transition: width 500ms steps(8) 120ms; }
-.tn-z-faces { display: flex; justify-content: center; gap: calc(5 * var(--u)); min-height: calc(12 * var(--u)); }
+.tn-z-faces { display: flex; justify-content: center; gap: calc(4 * var(--u)); min-height: calc(13 * var(--u)); padding: calc(1 * var(--u)) 0; }
 .tn-z-face { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); font-size: 16px; font-weight: 800; line-height: 1; color: var(--muted); pointer-events: auto; }
 .tn-z-face .tn-z-one { --s: 1; }
-.tn-z-face.me { color: var(--orange2); }
+.tn-z-face { position: relative; padding: calc(1 * var(--u)) calc(2 * var(--u)) 0 calc(1 * var(--u)); }
+/* 自己：坐在一块描了墨边的黄油色小牌子上，扫一眼就找得到 */
+.tn-z-face.me { color: var(--text); background: #FFE28A; box-shadow: 0 calc(-1 * var(--u)) 0 var(--ink), 0 var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 0 var(--ink), var(--u) 0 0 var(--ink), inset 0 calc(-1 * var(--u)) 0 #F0B84A; }
+.tn-z-crown { --s: 1; position: absolute; left: calc(1 * var(--u) + 8px); top: calc(-3 * var(--u)); }
 .tn-z-av { display: block; height: calc(12 * var(--u)); overflow: hidden; line-height: 0; }
 .tn-z-face.up { animation: tn-bump 160ms steps(4); }
 #ui .tn-z-gos { min-width: calc(20 * var(--u)); margin: calc(-3 * var(--u)) calc(-2 * var(--u)) calc(-3 * var(--u)) 0; }
+
+/* 我在玩这一局：左边只留等级那一行，要做的事、小徽章、教学条都先滑出去，玩完再滑回来 */
+.tn-todo, .tn-v-leftrow { transition: transform 260ms steps(6), visibility 0s; }
+#ui.tn-z-play .tn-todo, #ui.tn-z-play .tn-v-leftrow { transform: translateX(calc(-130 * var(--u))); visibility: hidden; transition: transform 260ms steps(6), visibility 0s 260ms; }
+#ui.tn-z-play .tn-status > .tn-row { display: none; }
+#ui.tn-z-play .tn-l-strip, #ui.tn-z-play .tn-l-point, #ui.tn-z-play .tn-l-ring, #ui.tn-z-play .tn-y-back { visibility: hidden; }
+#ui.tn-z-play .tn-hotbar .tn-w-want { animation: none; border-image-source: url(../../assets/ui/slot.png); }
 
 /* ================================================================ 领奖台 */
 .tn-z-res { position: absolute; left: 50%; top: calc(4 * var(--u)); transform: translateX(-50%); z-index: 16; pointer-events: none; display: grid; justify-items: center; animation: tn-z-res 260ms steps(7) both; }
