@@ -7,7 +7,7 @@
 
 const V = '1'; /* 换了曲子的录音就加一，浏览器才会重新取 */
 const BASE = new URL('../../assets/music/', import.meta.url);
-const LEVEL = 0.4; /* 整体大小：比老音乐响一点点，仍比锄地、收菜这些音效轻。曲子之间的响度已经配平过 */
+const LEVEL = 0.32; /* 整体大小：比老音乐响 4 dB 左右；锄地、收菜、挨打这些音效的响头跟它差不多或更响，听得见。曲子之间的响度已经配平过 */
 const HUSH = 'data:audio/wav;base64,UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YRAAAAAAAAAAAAAAAAAAAAAAAAAA'; /* 几个空采样，用来“碰一下” */
 
 const SEASON = { spring: 'spring', summer: 'summer', autumn: 'autumn', winter: 'winter' };
