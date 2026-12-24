@@ -118,7 +118,8 @@ function stamp() {
   if (s.split(at).length !== 2) throw new Error('zhapiville/index.html：找不到 <meta charset="utf-8">，版本号没处放。');
   s = s.replace(at, () => at + `<meta name="cz-version" content="${v}">\n<script type="importmap">${map}</script>\n`);
   fs.writeFileSync(html, s);
-  fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ v, assets: files.filter((f) => /^assets\//.test(f)) }) + '\n');
+  /* 音乐不列进去：更新时不用全部重取，它自己带版本（src/engine/music.js 的 V） */
+  fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ v, assets: files.filter((f) => /^assets\/(?!music\/)/.test(f)) }) + '\n');
   console.log('  版本号：' + v);
 }
 

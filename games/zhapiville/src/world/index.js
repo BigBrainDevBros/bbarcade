@@ -24,6 +24,7 @@ import { createPets } from './pets.js';
 import { createLetters } from './letters.js';
 import { createParty } from './party.js';
 import { createMusic } from '../engine/music.js';
+import { season } from '../rules/time.js';
 import { createGuide } from './guide.js';
 import { createLevelUp } from './levelup.js';
 
@@ -900,7 +901,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     /* 除了脚下这个地方，画面里看得到的隔壁也听着：隔着边界互相看得见 */
     watchT += dt; if (watchT > 1) { watchT = 0; try { const p = B().presence; if (p.watch) p.watch(cur === house ? [] : listen()); } catch (e) { /* 没有就算了 */ } }
     tintT += dt; if (tintT > 20) { tintT = 0; applyTint(); }
-    musicT += dt; if (musicT > 1.5 && musicOn) { musicT = 0; music.update({ scene: cur && cur.map.id, hour: game.ui && game.ui.story && game.ui.story.playing() ? 23 : hourNow() }); }
+    musicT += dt; if (musicT > 1.5 && musicOn) { musicT = 0; music.update({ scene: cur && cur.map.id, hour: hourNow(), season: season(game.now()), story: !!(game.ui && game.ui.story && game.ui.story.playing()) }); }
     presenceT += dt; if (presenceT > 0.13) { presenceT = 0; try { B().presence.update(myPos()); } catch (e) { /* 没有就算了 */ } }
     camera(); if (cur !== house) out.update(gfx.view); sight(); deco.tick(dt, cur); draw();
     if (!hitStop) input.endFrame();
