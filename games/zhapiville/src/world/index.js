@@ -18,6 +18,7 @@ import { createOutdoor } from './outdoor.js';
 import { createDeco } from './deco.js';
 import { createCharFactory, Actor } from './chars.js';
 import { createCombat } from './combat.js';
+import { createHold } from './hold.js';
 import { createHeld, tierNo, tierOf, SWING_SHOW } from './held.js';
 import { createXmasWorld } from './xmas.js';
 import { createPets } from './pets.js';
@@ -161,8 +162,8 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       const tool = game.tool;
       if (v.crop && v.crop.ripe) return { text: '收 ' + itemName(v.crop.id), can: true };
       if (tool === 'hoe' && !v.tilled) return { text: '锄地', can: true };
-      if (tool === 'can' && v.tilled && !v.wet) return { text: '浇水', can: true };
-      if (tool.startsWith('seed_') && v.tilled && !v.crop) return { text: '种 ' + itemName(tool.slice(5)), can: true };
+      if (tool === 'can' && v.tilled && !v.wet) return { text: '浇水', can: true, hold: hold.count() > 1 };
+      if (tool.startsWith('seed_') && v.tilled && !v.crop) return { text: '种 ' + itemName(tool.slice(5)), can: true, hold: hold.count() > 1 };
       if (v.crop) { const m = Math.max(1, Math.ceil(v.crop.msLeft / 60000)); return { text: itemName(v.crop.id) + ' · 还要 ' + (m >= 60 ? Math.floor(m / 60) + ' 小时 ' + (m % 60 ? (m % 60) + ' 分' : '') : m + ' 分钟') + (v.wet ? '' : ' · 该浇水了'), can: false }; }
       if (!v.tilled) return { text: '空地 · 拿锄头来锄', can: false };
       return { text: '锄好了 · 拿种子来种', can: false };
@@ -711,7 +712,10 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     if (KICK[tier] && (tier === 4 || n % 2 === 0)) put(KICK[tier], x - v[0] * 3 + (v[0] ? 0 : -side), y - (tier === 4 ? 1 + (n * 5) % 7 : 0));
     if (tier === 4 && n % 5 === 0) put('run_feather', x - v[0] * 4, y - 9);
   }
+  /* 按住左键连着种、连着浇 */
+  const hold = createHold({ game, input, player, rules, cellAt, inReach, pointTarget, toWorld: (x, y) => gfx.toWorld(x, y), face, done: (kind, t) => { farmDirty = true; spark(kind, t.wx, t.wy); } });
   function updatePlayer(dt) {
+    hold.tick(dt, !game.paused && !switching && player.anim !== 'hold' && !combat.swinging(), !!path || !!(input.axis().x || input.axis().y));
     const frozen = game.paused || switching || player.lock > 0 || player.anim === 'hold';
     let ax = 0, ay = 0, most = Infinity;                /* most：点着走的时候，这一帧最多走到路点为止 */
     if (!frozen) {
@@ -804,6 +808,8 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     lvup.draw(dyn, soft, player);
     mobLayer.begin(); combat.draw(dyn, mobLayer); mobLayer.end();
     /* 光标：对着的那一格 / 那个东西 */
+    /* 按住左键的时候：够得着、等着种（浇）的那几格都框出来，淡一点 */
+    if (hold.spots.length && !game.paused && art.has('cursor_tile_0')) for (const t of hold.spots) soft.add(art.frame('cursor_tile_0'), t.wx - 8, t.wy - 8, Z.ground + 0.55, { noAnchor: true, alpha: 0.6 * hold.glow });
     if (target && !game.paused && (art.has('cursor_tile_0') || art.has('cursor_tile'))) {
       const a = art.anim('cursor_tile'); const f = a ? art.frame(a.frames[Math.floor(time * (a.fps || 3)) % a.frames.length]) : art.frame('cursor_tile');
       const grid = target.type === 'cell' || target.type === 'helpcell' || target.type === 'water' || target.type === 'floor';

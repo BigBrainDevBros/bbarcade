@@ -84,6 +84,7 @@ export default function register(ui, game) {
       item('走路', h('span', { class: 'tn-b-cluster' }, h('span'), key('W'), h('span'), key('A'), key('S'), key('D')), h('span', { class: 'tn-b-cluster' }, h('span'), ikey('arrow_u'), h('span'), ikey('arrow_l'), ikey('arrow_d'), ikey('arrow_r'))),
       item('跑', key('Shift', true)),
       item('做事', key('E'), key('空格', true)),
+      item('按住连种', h('span', { class: 'tn-v-kmouse' }, pix('mouse'))),
       item('换工具', key('1'), h('i', { class: 'tn-v-kto', 'aria-hidden': 'true' }), key('9')),
       item('背包', key('B')),
       ui.way ? item('指路', key('G')) : null,

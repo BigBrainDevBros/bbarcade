@@ -619,6 +619,8 @@ svg.tn-pix { background: none; overflow: visible; }
 .tn-v-kstrip .tn-b-kc { min-width: calc(13 * var(--u)); height: calc(13 * var(--u)); padding: 0; border-width: calc(2 * var(--u)) calc(2 * var(--u)) calc(3 * var(--u)); }
 .tn-v-kstrip .tn-b-kc.wide { min-width: calc(20 * var(--u)); }
 .tn-v-kstrip .tn-b-kc .tn-ico { --s: 1; }
+.tn-v-kmouse { display: inline-flex; align-items: flex-end; height: calc(13 * var(--u)); }
+.tn-v-kmouse .tn-ico { --s: 2; }
 .tn-v-kto { width: calc(5 * var(--u)); height: calc(1 * var(--u)); margin-bottom: calc(6 * var(--u)); background: var(--muted); }
 .tn-v-pics { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: calc(3 * var(--u)) 0; }
 .tn-v-pict { display: grid; justify-items: center; gap: calc(1 * var(--u)); padding: 0; border: 0; background: none; font: inherit; color: var(--text); cursor: pointer; }
