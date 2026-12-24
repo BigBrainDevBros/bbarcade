@@ -134,6 +134,7 @@ export function createLocal(opts = {}) {
     return run(action);
   }
   function run(action) {
+    action = v2.stampLevel(action);
     const p = chain.then(async () => {
       const now = clock();
       const before = state;
@@ -288,6 +289,7 @@ export function createLocal(opts = {}) {
     },
     list: () => v2.town2.list(),
     project: () => v2.town2.project(),
+    village: (townId) => v2.town2.village(townId || state.town),
     donate: (item, n) => v2.town2.donate(item, n),
   };
 

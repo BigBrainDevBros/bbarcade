@@ -28,6 +28,8 @@ import { goodToday, todayView, trackTodayMut } from './today.js';
 import { goodParty, partyView, partyEnd } from './party.js';
 import { goodStory, storyView, storyRead } from './story.js';
 
+import { goodVillage, bread, swap, wish, villageLevel, levelFor, villageView, eventView, eventNow, eventMobs, forecast, mobTier, tierDef, heartsOf, isNight } from './village.js';
+
 export { CONTENT };
 export { time, MSG };
 export { dayIndex, season, seasonDay, msToNextDay, msToNextSeason, year } from './time.js';
@@ -44,6 +46,8 @@ export { shoesOf, runOf };
 export { fishKind, fishMarks, fishGrade, xmasOf, xmasPhase };
 // 蛋和小动物、今天的小事、敲钟玩一局
 export { petView, todayView, partyView, storyView };
+// 村庄等级、小活动
+export { villageLevel, levelFor, villageView, eventView, eventNow, eventMobs, forecast, mobTier, tierDef, heartsOf, isNight };
 
 export const STATE_VERSION = 1;
 
@@ -64,6 +68,8 @@ const ACTIONS = {
   // 蛋和小动物、敲钟
   egg_pat: eggPat, egg_hatch: eggHatch, egg_buy: eggBuy, pet_out: petOut, pet_gift: petGift,
   party_end: partyEnd, story_read: storyRead,
+  // 面包房、集市棚、流星夜许愿
+  bread, swap, wish,
 };
 
 /** trial_end：结束体验日。换日以后界面发一个（apply 开头已经结束了，这里只是让状态落地）；体验日里发 = 不体验了。 */
@@ -213,6 +219,7 @@ export function normalize(st) {
   out.today = goodToday(out.today);
   out.party = goodParty(out.party);
   out.story = goodStory(out.story);
+  const vil = goodVillage(out.village); if (vil) out.village = vil; else delete out.village;
   if (!(out.xpBit > 0 && out.xpBit < 1)) delete out.xpBit;
   // 圣诞礼物：领过哪样（没领过就没有这个字段）
   const xm = goodXmas(out.xmas);

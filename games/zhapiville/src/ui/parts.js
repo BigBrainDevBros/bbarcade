@@ -12,5 +12,6 @@
    story：开头剧情（opening.js 演）、信箱和上一个住户的信（letter.js 是那张信纸）；排在 lessons 后面。
    place：走进另一个地方时顶上正中的地名牌，自己走，不是面板。
    map：右上角的小地图（不是面板），按 M 打开的大地图（是面板）；画在 world/chart.js。
+   village：村庄成长。左上角今天活动的小图标、活动的画（fest 面板）、集市棚换东西（swap 面板）、修好一项时的横幅、留言板上那一行。
    不是面板的共用文件（info.js、fishcard.js、sheet2d.js、letter.js、opening.js）不登记，谁用谁 import。 */
-export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite', 'xmas', 'chat', 'pet', 'party', 'today', 'way', 'lessons', 'story', 'place', 'map'];
+export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite', 'xmas', 'chat', 'pet', 'party', 'today', 'way', 'lessons', 'story', 'place', 'map', 'village'];

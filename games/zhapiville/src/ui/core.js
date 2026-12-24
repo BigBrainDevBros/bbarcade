@@ -64,7 +64,7 @@ export function uiRoot() {
 // ---------------------------------------------------------------------------
 // 图集
 // ---------------------------------------------------------------------------
-const SHEETS = { items: 'items', icons: 'ui_icons', props: 'props', terrain: 'terrain', xmas: 'xmas', shoes: 'shoes', pets: 'pets', party: 'party' };
+const SHEETS = { items: 'items', icons: 'ui_icons', props: 'props', terrain: 'terrain', xmas: 'xmas', shoes: 'shoes', pets: 'pets', party: 'party', village: 'village' };
 const sheetData = {};        // key → { url, w, h, frames }
 let sheetsPromise = null;
 
@@ -155,6 +155,10 @@ export function uiIcon(name, scale) {
 }
 /** 场景物件的整张图（props.png 里的帧，比如 'clock_tower' 'tram' 'stall_a'），按帧的真实大小 × scale */
 export function propIcon(frame, scale) { return iconEl('props', frame, scale, 'tn-prop'); }
+/** 村庄成长的图（village.png：新房子、等级牌、活动的小图标和画） */
+export function vilIcon(frame, scale) { return iconEl('village', frame, scale, 'tn-prop'); }
+/** 图集里一帧多大：{ w, h }；还没读到是 null */
+export function frameSize(sheet, frame) { const sh = sheetData[sheet]; return (sh && sh.frames[frame]) || null; }
 /** 图集里的一帧单独抠成一张小图（dataURL），给要横向平铺的东西用（比如铁轨）。读不到就兑现成 '' */
 const frameURLs = new Map();
 export function frameURL(sheet, frame) {
@@ -176,6 +180,7 @@ export function anyIcon(spec, scale) {
   const s = String(spec || '');
   if (s.startsWith('item:')) return itemIcon(s.slice(5), scale);
   if (s.startsWith('prop:')) return propIcon(s.slice(5), scale);
+  if (s.startsWith('vil:')) return vilIcon(s.slice(4), scale);
   return uiIcon(s.startsWith('ui:') ? s.slice(3) : s, scale);
 }
 

@@ -9,7 +9,7 @@
      bank: 窝空着的时候攒下的热度，下一颗蛋接着用
    } */
 import { PETS, EGGS, PET, ITEMS } from '../data/content.js';
-import { deny, give, coinsMut, has, stat } from './core.js';
+import { deny, give, coinsMut, has, stat, perkSum } from './core.js';
 import { dayIndex } from './time.js';
 import { hashStr, randAt, next, pick } from './rng.js';
 
@@ -80,7 +80,7 @@ export function eggPat(st, a, now, ev) {
   if (p.patDay === day) deny('patted');
   p.patDay = day;
   ev.push({ type: 'egg_pat' });
-  warmMut(st, PET.pat, now, ev);
+  warmMut(st, PET.pat + perkSum(st, 'pat'), now, ev);
 }
 
 /** egg_hatch：热够了，破壳。没有过的先出；都有了就换成铜板 */

@@ -18,14 +18,14 @@ const WANDER = 38;                          /* 平时在家附近多大一圈里
 const REACH = 25;                           /* 剑能够着多远（从胸口算到怪的中心，再加怪的半径） */
 const MOB_R = 7;                            /* 怪的半径 */
 const TOUCH = 10;                           /* 怪和主角离这么近算碰到 */
-const HOPPY = { slime: 1, slimep: 1, puff: 1 };
+const HOPPY = { slime: 1, slimep: 1, puff: 1, mini: 1, gold: 1 };
 const NOOP = { list: () => [], enter() {}, sync() {}, cross() {}, shift() {}, update() {}, queue() {}, draw() {}, frozen: () => false, active: () => false, mobAhead: () => null, mobAt: () => null, swing: () => false, attack: () => false, canSwing: () => false, weapon: () => null, swinging: () => null, swings: () => 0, hint: () => null, hp: () => null, shake: () => ({ x: 0, y: 0 }), hidePlayer: () => false, healFull() {} };
 
 export function createCombat(ctx) {
   try { return makeCombat(ctx); } catch (e) { console.warn('[combat] 打怪没开：' + (e && e.message)); return NOOP; }
 }
 
-function makeCombat({ game, art, player, scene, move, effects, faint }) {
+function makeCombat({ game, art, player, scene, move, effects, faint, levelOf = () => 1 }) {
   const C = game.content, R = game.rules;
   const HUNT = C.HUNT || { hp: 10, swingMs: 300, regenMs: 5000, invulnMs: 1000 };
   const KINDS = C.MOB_KINDS || {};
@@ -59,10 +59,37 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
     const region = regionOf(at);
     packs.clear(); mine = null;
     nums.length = 0; poofs.length = 0; swingT = -1; pushX = pushY = 0; stop = 0;
-    level = (region && WILD_LEVEL[region.map.id]) || 0;
+    level = (region && WILD_LEVEL[region.map.id]) || 0; hearts();
     if (!level) { hp = maxHp; down = false; invuln = 0; emitHp(); return; }
     mine = packOf(region);
     emitHp();
+  }
+  /* 大钟楼盖好了，野外多一颗心 */
+  function hearts() { try { const m = R.heartsOf(game.state, HUNT.hp); if (m > 0 && m !== maxHp) { hp = Math.max(1, Math.min(m, hp + Math.max(0, m - maxHp))); maxHp = m; } } catch (e) { /* 老规则没有 */ } }
+  /* 村庄等级变了（或者刚查到别的镇几级）：没在挨打的怪换成该有的那一档；活动里才有的怪到点放出来、过点收走 */
+  function grow(p) {
+    const town = p.region.town || game.state.town, lv = levelOf(town), t = now();
+    if (!R.mobTier || !art.has('mini_idle_0')) return;
+    if (lv !== p.lv) {
+      p.lv = lv;
+      for (const m of p.mobs) {
+        if (m.event) continue;
+        if (m.state === 'idle' && m.hp < m.def.hp) { p.lv = -1; continue; }     /* 正打着的这只，打完再换 */
+        m.def = R.tierDef(m.kind, R.mobTier(m.kind, Number(m.id.split(':')[2]), lv), KINDS[m.kind]); m.hp = m.def.hp;
+      }
+    }
+    const want = p.level === 1 ? R.eventMobs(town, t, lv) : [];
+    if (!want.length && !p.fest) return;
+    const ids = new Set(want.map((w) => w.id)), homes = p.mobs.filter((m) => !m.event);
+    p.mobs = p.mobs.filter((m) => { if (!m.event || ids.has(m.id)) return true; if (m.state === 'idle') poofs.push({ x: m.x, y: m.y - 6, t: 0 }); return false; });
+    want.forEach((w, i) => {
+      if (p.mobs.some((m) => m.id === w.id) || !R.mobView(game.state, w.id, t).ready) return;
+      /* 落在平时那些怪的旁边：绕着它的家找一块站得住的地方 */
+      const q = homes[(i * 5 + 2) % homes.length]; if (!q) return;
+      let x = q.hx, y = q.hy; for (let k = 0; k < 8; k++) { const a = i * 2.4 + k * 0.9, nx = q.hx + Math.cos(a) * 26, ny = q.hy + Math.sin(a) * 18; if (!wall(p, nx, ny)) { x = nx; y = ny; break; } }
+      p.mobs.push({ ...fresh(w.id, w.kind, R.parseMob(w.id).def, x, y), event: true, fall: w.kind === 'mini' ? 0.5 + (i % 6) * 0.22 : 0 });
+    });
+    p.fest = want.length > 0;
   }
   /** 走着跨进了另一个地方（不黑屏）：怪都不动，只是“我在哪儿”变了。出了野外，心回满、剑收起来、追着的都回头 */
   function cross(at) {
@@ -81,7 +108,9 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
       /* 地方挪了位置、却没人告诉过我（漏了一次 shift）：跟过去 */
       const dx = (region.dx || 0) - p.ox, dy = (region.dy || 0) - p.oy;
       if (dx || dy) slide(p, dx, dy);
+      grow(p);
     }
+    hearts();
     for (const p of packs.values()) if (!p.seen && p !== mine) packs.delete(p.key);
   }
   /** 活动坐标的原点换了：怪、数字、烟都跟着平移 */
@@ -98,7 +127,7 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
     const key = keyOf(region); let p = packs.get(key);
     if (p) { p.region = region; return p; }
     p = { key, region, level: WILD_LEVEL[region.map.id], ox: region.dx || 0, oy: region.dy || 0, mobs: hatch(region.map, region.dx || 0, region.dy || 0), seen: true };
-    packs.set(key, p); return p;
+    packs.set(key, p); grow(p); return p;
   }
   function hatch(map, ox, oy) {
     const mobs = [], s = game.state, t = now();
@@ -106,12 +135,12 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
       const def = KINDS[sp.kind]; if (!def) continue;
       let ready = true, left = 0;
       try { const v = R.mobView(s, sp.id, t); ready = v.ready; left = v.msLeft; } catch (e) { /* 规则不认识就当在 */ }
-      const m = { id: sp.id, kind: sp.kind, def, hx: sp.x + ox, hy: sp.y + oy, x: sp.x + ox, y: sp.y + oy, hp: def.hp, state: ready ? 'idle' : 'gone', backAt: ready ? 0 : t + left,
-        gait: Math.random(), think: Math.random() * 2, gx: sp.x + ox, gy: sp.y + oy, kx: 0, ky: 0, stun: 0, flash: 0, cool: 0, flip: Math.random() < 0.5, mode: 'idle', ph: Math.random() * 10, st: 0 };
-      mobs.push(m);
+      mobs.push({ ...fresh(sp.id, sp.kind, def, sp.x + ox, sp.y + oy), state: ready ? 'idle' : 'gone', backAt: ready ? 0 : t + left });
     }
     return mobs;
   }
+  const fresh = (id, kind, def, x, y) => ({ id, kind, def, hx: x, hy: y, x, y, hp: def.hp, state: 'idle', backAt: 0,
+    gait: Math.random(), think: Math.random() * 2, gx: x, gy: y, kx: 0, ky: 0, stun: 0, flash: 0, cool: 0, flip: Math.random() < 0.5, mode: 'idle', ph: Math.random() * 10, st: 0 });
 
   /* ---------------- 每帧 ---------------- */
   function update(dt, paused) {
@@ -151,6 +180,7 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
       return;
     }
     if (m.state === 'dying') { m.st += dt; if (m.st > 0.2) { m.state = 'gone'; m.st = 0; } return; }
+    if (m.fall > 0) { m.fall -= dt; if (m.fall <= 0 && art.anim('dust')) effects.push({ anim: 'dust', x: Math.round(m.x), y: Math.round(m.y), t: 0 }); return; }   /* 史莱姆雨：正从天上掉下来 */
     if (m.flash > 0) m.flash -= dt;
     if (m.cool > 0) m.cool -= dt;
     /* 被打飞 */
@@ -277,17 +307,18 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
     m.state = 'dying'; m.st = 0; m.stun = 0;
     m.backAt = now() + (m.def.cdMs || 240000);
     poofs.push({ x: m.x, y: m.y - 6, t: 0 });
-    report(m.id, 0);
+    const town = mine && mine.region.town;
+    report({ type: 'hunt', mob: m.id, quiet: true, ...(m.def.tier ? { tier: m.def.tier } : null), ...(town && town !== game.state.town ? { town } : null) }, 0);
   }
-  async function report(id, tries) {
-    const res = await game.act({ type: 'hunt', mob: id, quiet: true });
+  async function report(a, tries) {
+    const res = await game.act(a);
     if (res && res.ok) {
       const e = (res.events || []).find((x) => x.type === 'hunt');
       if (e && e.full && !fullSaid) { fullSaid = true; game.ui.toast('今天从怪身上拿够了，再打也不掉东西了，明天再来', 'info'); }
       return;
     }
     const code = res && res.error && res.error.code;
-    if (code === 'too_fast_hunt' && tries < 3) { setTimeout(() => report(id, tries + 1), 1500); return; }
+    if (code === 'too_fast_hunt' && tries < 3) { setTimeout(() => report(a, tries + 1), 1500); return; }
     if (code === 'mob_gone' || code === 'too_fast_hunt') return;
     if (res && res.error && res.error.msg) game.ui.toast(res.error.msg, 'bad');
   }
@@ -314,12 +345,12 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
   function hint(m) {
     if (!m) return null;
     const w = tierNow();
-    return { text: '打' + name(m.kind) + (w === 'stick' ? ' · 木棍' : ''), can: true };
+    return { text: '打' + (m.def.name || name(m.kind)) + (w === 'stick' ? ' · 木棍' : ''), can: true };
   }
 
   /* ---------------- 画 ---------------- */
   function mobFrame(m) {
-    const pre = xmas && (m.kind === 'slime' || m.kind === 'slimep') ? m.kind + 'x' : m.kind;
+    const pre = m.def.tier && art.has('t' + m.def.tier + '_' + m.kind + '_idle_0') ? 't' + m.def.tier + '_' + m.kind : xmas && (m.kind === 'slime' || m.kind === 'slimep') ? m.kind + 'x' : m.kind;
     if (m.stun > 0 && m.state === 'idle') return pre + (m.flash > 0 ? '_flash' : '_hit');
     if (m.moving || (HOPPY[m.kind] && m.gait % 1 > 0.05 && m.gait % 1 < 0.95 && m.mode !== 'idle')) {
       if (HOPPY[m.kind]) { const p = m.gait % 1; return pre + (p < 0.2 ? '_hop_0' : p < 0.45 ? '_hop_1' : p < 0.72 ? '_hop_2' : p < 0.86 ? '_hop_3' : '_idle_0'); }
@@ -337,7 +368,7 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
     for (const m of line) {
       const f = mobFrame(m);
       if (!art.has(f)) continue;
-      blend.add(art.frame(f), Math.round(m.x), Math.round(m.y), zOf(m.y), { flipX: m.flip });
+      blend.add(art.frame(f), Math.round(m.x), Math.round(m.y - (m.fall > 0 ? m.fall * m.fall * 90 + m.fall * 160 : 0)), zOf(m.y), { flipX: m.flip });
     }
     /* 剑和弧光跟着人一起画（world/held.js） */
     for (const p of poofs) {
