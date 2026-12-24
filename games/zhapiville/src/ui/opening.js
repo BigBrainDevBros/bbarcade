@@ -278,6 +278,8 @@ export function playOpening(game, o) {
     if (e.code === 'Tab') { trap(e); return; }
     if (typing) { if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); if (!e.repeat && form && form.give) form.give(); } return; }
     if (btn && /^(Space|Enter)$/.test(e.code)) return;       /* 按钮自己会按 */
+    /* 写门牌的时候光标不在框里：回车照样算写好了，别的键先把光标放回去 */
+    if (shot === 'name') { if (/Enter$/.test(e.code)) { e.preventDefault(); if (!e.repeat && form && form.give) form.give(); } else { const i = layer.querySelector('.tn-op-in'); if (i && !e.metaKey && !e.ctrlKey && !e.altKey) i.focus({ preventScroll: true }); } return; }
     if (/^(Space|Enter|NumpadEnter|KeyE|ArrowRight)$/.test(e.code)) { e.preventDefault(); if (!e.repeat) next(); return; }
     if (!e.metaKey && !e.ctrlKey && !e.altKey && !/^F\d+$/.test(e.code)) e.preventDefault();
   }
