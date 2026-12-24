@@ -57,7 +57,7 @@ function station(C, by) {
  * 页的记号：道具就是道具 id，“任意一条鱼”是 'tag:fish'。
  */
 export function recipeBook(game, { card, tagCard, turned }) {
-  useCss('tn-r-css', new URL('./panels-recipes.css?v=635e3f526730', import.meta.url).href);
+  useCss('tn-r-css', new URL('./panels-recipes.css?v=4c8fa03927df', import.meta.url).href);
   let trail = [];
 
   const book = {

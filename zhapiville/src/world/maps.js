@@ -105,6 +105,8 @@ export function buildTown() {
   m.prop('workbench', 24.5, 30.6, { kind: 'workbench' }); m.spots.push({ kind: 'workbench', x: px(24.5), y: px(31), r: 16 });
   m.prop('loom', 30.5, 30.6, { kind: 'loom' }); m.spots.push({ kind: 'loom', x: px(30.5), y: px(31), r: 16 });
   m.prop('project_sign', 35.5, 27.2, { kind: 'project' }); m.spots.push({ kind: 'project', x: px(35.5), y: px(27.6), r: 14 });
+  /* 喷泉南边的钟：敲一下，全镇一起玩一局 */
+  m.prop('bell', 28, 29.3, { kind: 'bell' }); m.spots.push({ kind: 'bell', x: px(28), y: px(29.6), r: 15 });
   /* 工程盖好以后出现的建筑放哪儿（世界按进度往场景里加） */
   m.projectSites = { clock_tower: { x: px(35.5), y: px(25.4) }, fountain: { x: px(28), y: px(26.2) }, boat: { x: px(57.5), y: px(42.6) } };
 
@@ -128,11 +130,13 @@ export function buildTown() {
     for (let y = oy + 4; y <= oy + 10; y++) { m.prop('fence_v', ox + 0.5, y + 1.25, { fence: 1 }); m.prop('fence_v', ox + 9.5, y + 1.25, { fence: 1 }); }
     for (let x = ox; x <= ox + 9; x++) { if (x === ox + 4 || x === ox + 5) continue; m.prop('fence_h', x + 0.5, oy + 11.75, { fence: 1 }); }
     m.prop('plot_sign', ox + 3.4, oy + 12.7, { kind: 'sign', slot });
-    const plot = { slot, ox, oy, farm, door: { x: px(ox + 5), y: px(oy + 4) + 6 }, gate: { x: px(ox + 5), y: px(oy + 12) }, sign: { x: px(ox + 3.4), y: px(oy + 12.7) } };
+    m.prop('nest', ox + 6.7, oy + 12.7, { kind: 'nest', slot });              /* 门右边的窝：里头有颗蛋 */
+    const plot = { slot, ox, oy, farm, nest: { x: px(ox + 6.7), y: px(oy + 12.7) }, door: { x: px(ox + 5), y: px(oy + 4) + 6 }, gate: { x: px(ox + 5), y: px(oy + 12) }, sign: { x: px(ox + 3.4), y: px(oy + 12.7) } };
     m.plots.push(plot);
     m.spots.push({ kind: 'door', slot, x: plot.door.x, y: plot.door.y, r: 12 });
     m.spots.push({ kind: 'stove', slot, x: px(ox + 8.5), y: px(oy + 4.5), r: 13 });
     m.spots.push({ kind: 'mailbox', slot, x: px(ox + 1.2), y: px(oy + 4.5), r: 11 }); /* 自家信箱：镇长的信 */
+    m.spots.push({ kind: 'nest', slot, x: plot.nest.x, y: plot.nest.y + 2, r: 12 });
     m.spots.push({ kind: 'sign', slot, x: plot.sign.x, y: plot.sign.y + 4, r: 10 });
   });
 

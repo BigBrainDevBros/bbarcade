@@ -99,6 +99,7 @@ export function fishStart(st, a, now, ev) {
   const k = (hasGear(st, 'rod2') ? GEAR.rod2.bite : 1) * perkMul(st, 'bite') * (1 - craftStars(st, 'fish') * CRAFT_UP.fishBite);
   const biteAt = now + Math.max(1000, Math.round(nextInt(st, FISHING.biteMin, FISHING.biteMax) * k));
   st.fishing = { token: token(st), spot: a.spot, startedAt: now, biteAt };
+  if (ev.tired) st.fishing.tired = true;      // 甩竿的时候没体力了：钓上来经验减半
   ev.push({ type: 'fish_start', spot: a.spot, biteAt });
 }
 
@@ -123,6 +124,7 @@ export function fishFinish(st, a, now, ev) {
   if (!f) deny('not_fishing');
   if (typeof a.token !== 'string' || a.token !== f.token) deny('bad_token');
   const q = a.quality;
+  if (f.tired) ev.tired = true;
   if (typeof q !== 'number' || !Number.isFinite(q) || q < 0 || q > 1) deny('bad_quality');
   st.fishing = null;
   if (now < f.biteAt) {

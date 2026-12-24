@@ -18,7 +18,7 @@
   'use strict';
   var BB = root.BB || {}, A = BB.auth || null, cfg = BB.BACKEND || {};
   var TABLE = 'cz_saves';
-  var SIDE = ['town.letter.v1', 'town.guide.v1', 'town.crafts.nag.v1', 'town.lessons.v1']; /* 游戏直接写在 localStorage 里、也该跟着账号走的几项 */
+  var SIDE = ['town.letter.v1', 'town.guide.v1', 'town.crafts.nag.v1', 'town.lessons.v1', 'town.today.v1', 'town.story.v1']; /* 游戏直接写在 localStorage 里、也该跟着账号走的几项 */
   var OLD = ['town.pos.v1', 'cz.owner'];                                /* 以前记“上次站在哪儿”用的，现在每次都从家门口开始：顺手清掉 */
   var MAX_BYTES = 700000;
 

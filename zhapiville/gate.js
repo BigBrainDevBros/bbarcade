@@ -317,7 +317,7 @@
   var asked = null;
   function askSaved() { try { var n = JSON.parse(CZ.storage.getItem('town.save.v1')).name; if (typeof n === 'string' && n) asked = { name: n, p: allowed(n) }; } catch (e) { asked = null; } }
 
-  /* 游戏建好、界面还没建时调用：新号先起个名字（进镇以后在衣柜里还能改）；名字不能用的，换好了才往下走。
+  /* 游戏建好、界面还没建时调用：新号的名字用登录名，不能用才请人起一个（进镇以后在衣柜里还能改）；名字不能用的，换好了才往下走。
      没问到（断网、库里还没装词表）就照常进：别人看到的名字由数据库把关 */
   CZ.afterBoot = function (game) {
     try {
@@ -325,7 +325,8 @@
       if (!s) return Promise.resolve();
       var fresh = !!login && s.name === '新来的' && !(s.xp > 0);
       return (fresh ? allowed(login) : asked && asked.name === s.name ? asked.p : allowed(s.name)).then(function (v) {
-        if (fresh) return nameCard(game, v === false ? '' : login, false).then(unmount);
+        /* 新号：不在这儿拦着问，名字在开头剧情里写在门牌上（ui/story.js），登录名先替他填好；写好之前别人看到的是“新来的” */
+        if (fresh) { root.TOWN_LOGIN = v === false ? '' : login; return; }
         if (v === false) return nameCard(game, '', true).then(unmount);
       }).then(function () {}, function () {});
     } catch (e) { /* 名字改不了不耽误玩 */ }

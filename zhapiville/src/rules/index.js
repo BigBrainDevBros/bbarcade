@@ -23,6 +23,10 @@ import { xmasOf, xmasPhase, xmasGiveMut, xmasMarkMut, goodXmas } from './xmas.js
 import { fishKind, fishMarks, fishGrade } from './fishsize.js';
 import { hunt, faint, parseMob, allMobs, mobView, weaponOf, hitDamage, huntQuota } from './hunt.js';
 import { shoesOf, runOf } from './shoes.js';
+import { newPet, goodPet, petView, eggPat, eggHatch, eggBuy, petOut, petGift } from './pet.js';
+import { goodToday, todayView, trackTodayMut } from './today.js';
+import { goodParty, partyView, partyEnd } from './party.js';
+import { goodStory, storyView, storyRead } from './story.js';
 
 export { CONTENT };
 export { time, MSG };
@@ -38,6 +42,8 @@ export { parseMob, allMobs, mobView, weaponOf, hitDamage, huntQuota };
 export { shoesOf, runOf };
 // 鱼的大小、圣诞礼物
 export { fishKind, fishMarks, fishGrade, xmasOf, xmasPhase };
+// 蛋和小动物、今天的小事、敲钟玩一局
+export { petView, todayView, partyView, storyView };
 
 export const STATE_VERSION = 1;
 
@@ -55,6 +61,9 @@ const ACTIONS = {
   trial_end: trialEnd,
   // 打怪
   hunt, faint,
+  // 蛋和小动物、敲钟
+  egg_pat: eggPat, egg_hatch: eggHatch, egg_buy: eggBuy, pet_out: petOut, pet_gift: petGift,
+  party_end: partyEnd, story_read: storyRead,
 };
 
 /** trial_end：结束体验日。换日以后界面发一个（apply 开头已经结束了，这里只是让状态落地）；体验日里发 = 不体验了。 */
@@ -94,7 +103,7 @@ export function newState({ uid, name, look, town, slot, now } = {}) {
     stamina: CONTENT.STAMINA.max,
     staminaDay: time.dayIndex(now),
     inv: kitPlus(STARTER.inv, TRIAL.kit),
-    plot: { cells: {} },
+    plot: { cells: ripeCells(now) },
     nodes: {},
     fishing: null,
     stats: { harvested: 0, fished: 0, cooked: 0, sold: 0, gathered: 0 },
@@ -117,7 +126,15 @@ export function newState({ uid, name, look, town, slot, now } = {}) {
     hunt: { day: time.dayIndex(now), n: 0 },
     // 体验日：所有手艺今天都算精通（见 content.js TRIAL）
     trial: newTrial(now),
+    // 门口的蛋、今天的小事（null = 今天还没动过）、敲钟
+    pet: newPet(), today: null, party: goodParty(null), story: goodStory(null),
   };
+}
+/** 新玩家的地里先长好的那几格 */
+function ripeCells(now) {
+  const out = {}, { crop, cells } = STARTER.ripe, ms = CONTENT.CROPS[crop].growMs;
+  for (const [x, y] of cells) out[x + ',' + y] = { tilled: true, wetUntil: now + CONTENT.WATER.wetMs, crop: { id: crop, plantedAt: now - ms, at: now, grown: ms, harvests: 0 } };
+  return out;
 }
 function kitPlus(a, b) {
   const out = { ...a };
@@ -191,6 +208,12 @@ export function normalize(st) {
   if (!out.hunt || typeof out.hunt !== 'object' || Array.isArray(out.hunt)) out.hunt = { day: -1, n: 0 };
   // 体验日：这次更新以前的老存档没有这个字段 → null（不补体验日）
   out.trial = goodTrial(out.trial, out.crafts);
+  // 门口的蛋和小动物、今天的小事、敲钟（以前的存档没有：蛋从头给一颗）
+  out.pet = goodPet(out.pet);
+  out.today = goodToday(out.today);
+  out.party = goodParty(out.party);
+  out.story = goodStory(out.story);
+  if (!(out.xpBit > 0 && out.xpBit < 1)) delete out.xpBit;
   // 圣诞礼物：领过哪样（没领过就没有这个字段）
   const xm = goodXmas(out.xmas);
   if (xm) out.xmas = xm; else delete out.xmas;
@@ -210,6 +233,7 @@ export function apply(state, action, now) {
     expireTrialMut(st, now, events);       // 体验日过了就先结束（只看传进来的 now，重放一样）
     ACTIONS[action.type](st, action, now, events);
     trackTrialMut(st, events);             // 这一步碰到了哪些体验步骤
+    trackTodayMut(st, now, events);        // 今天的小事往前推
   } catch (e) {
     if (e instanceof RuleError) return { ok: false, error: { code: e.code, msg: e.msg } };
     // 规则自己的 bug：别把堆栈给玩家看，但要让开发者看得到

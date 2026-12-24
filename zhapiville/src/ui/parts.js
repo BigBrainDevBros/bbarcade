@@ -6,7 +6,9 @@
    第三批：invite（邀请朋友 invite；城里只有真人玩家，靠它把朋友请来）。
    xmas：圣诞树下拆礼物。
    chat：左下角的聊天框（按 Y），不是面板，开着也能走路。
+   today：今天的三件小事和窝里的蛋（左边一张小卡），隔了一阵回来时上面一条「你不在的时候」，都不是面板。
    way：指路。左上角的小卡、快捷栏右边的剑，不是面板；世界里的光带和牌子在 world/guide.js。
    lessons：一步一步教新玩家（快捷栏上面那一条、指着按钮的小手），课表在 src/guide/lessons.js；要排在 way 后面。
-   不是面板的共用文件（info.js、fishcard.js、sheet2d.js）不登记，谁用谁 import。 */
-export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite', 'xmas', 'chat', 'way', 'lessons'];
+   story：开头剧情（opening.js 演）、信箱和上一个住户的信（letter.js 是那张信纸）；排在 lessons 后面。
+   不是面板的共用文件（info.js、fishcard.js、sheet2d.js、letter.js、opening.js）不登记，谁用谁 import。 */
+export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite', 'xmas', 'chat', 'pet', 'party', 'today', 'way', 'lessons', 'story'];

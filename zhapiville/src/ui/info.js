@@ -5,8 +5,8 @@ import { CRAFT_KINDS, craftSkill, WEAPONS, SHOES, HUNT } from '../data/content.j
 
 /** 第二批面板的样式（类名一律 .tn-v-*）；B 的 panels-b.css 也顺手挂上，好复用卡片里的原料小条 */
 export function cssV2() {
-  useCss('tn-b-css', new URL('./panels-b.css?v=635e3f526730', import.meta.url).href);
-  useCss('tn-v-css', new URL('./panels-v2.css?v=635e3f526730', import.meta.url).href);
+  useCss('tn-b-css', new URL('./panels-b.css?v=4c8fa03927df', import.meta.url).href);
+  useCss('tn-v-css', new URL('./panels-v2.css?v=4c8fa03927df', import.meta.url).href);
 }
 
 /** 手艺的顺序就是内容表 CRAFT_KINDS 的顺序（以后加手艺，这里自动多一张卡） */

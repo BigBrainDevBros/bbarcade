@@ -72,7 +72,7 @@ export default function register(ui, game) {
         nextNew.length ? h('span', { class: 'tn-muted tn-small tn-b-next' }, '下一季是' + SEASON_ZH[next] + '天，' + nextNew.map((id) => C.CROPS[id].name).join('、') + '就能种了') : null,
       ),
     ));
-    body.appendChild(h('p', { class: 'tn-hint-line tn-b-rule' }, uiIcon('clock'), '每天凌晨 4 点体力回满 · 一周换一季'));
+    body.appendChild(h('p', { class: 'tn-hint-line tn-b-rule' }, uiIcon('clock'), '每天凌晨 4 点换新的小事 · 一周换一季'));
 
     // ---------------- 两页
     const online = st.status === 'ok' ? st.rows.filter((m) => m.online).length : null;

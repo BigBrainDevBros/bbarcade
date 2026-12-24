@@ -5,6 +5,7 @@
      画布从页面上拿掉以后自己停；系统设了“减少动态效果”就停在一帧好看的地方，不动。
    图没加载出来时只留一块纸色的底，不影响旁边的字。 */
 import { h } from './core.js';
+import { paintPix } from './pix.js';
 import { ASSET_V } from '../engine/gfx.js';
 
 const FILES = { terrain: 'terrain', props: 'props', crops: 'crops', combat: 'combat', fx: 'fx', items: 'items', icons: 'ui_icons', shoes: 'shoes' };
@@ -49,6 +50,7 @@ class Brush {
   prop(name, cx, foot, o) { const f = this.s.props && this.s.props.f[name]; if (f) this.put('props', name, cx - f.w / 2, foot - f.h, o); }
   item(id, x, y, o) { this.put(id.startsWith('shoe_') ? 'shoes' : 'items', 'item_' + id, x, y, o); }
   icon(id, x, y, o) { this.put('icons', 'icon_' + id, x, y, o); }
+  pix(name, x, y) { paintPix(this.g, name, Math.round(x), Math.round(y)); }
   crop(id, stage, x, y) { this.put('crops', 'crop_' + id + '_' + stage, x, y - 16); }
   fx(name, x, y, o) { this.put('fx', name, x, y, o); }
   rect(x, y, w, hh, c) { this.g.fillStyle = c; this.g.fillRect(x, y, w, hh); }
@@ -100,25 +102,15 @@ const PALS = [
 
 // ---------------------------------------------------------------- 每张画：still 是不动的时候停在第几秒
 const SCENES = {
-  // 睡一觉，体力从空涨到满
-  stamina: { still: 3.4, draw(d, t, me) {
-    d.rect(0, 0, 64, 20, '#3A3560');
-    for (let x = 0; x < 64; x += 16) d.put('terrain', x === 16 ? 'wall_in_window' : 'wall_in', x, 4);
-    d.rect(18, 6, 12, 11, '#2E3A66'); d.rect(25, 8, 3, 3, '#FFF1A8'); d.rect(20, 9, 1, 1, CREAM); d.rect(22, 13, 1, 1, CREAM);
-    d.rect(23, 6, 1, 11, INK); d.rect(18, 11, 12, 1, INK);
-    d.rect(0, 0, 64, 20, 'rgba(43,34,72,.35)');
-    d.floor(['floor_wood', 'floor_wood_b'], 0, 20);
-    d.rect(0, 20, 64, 24, 'rgba(43,34,72,.28)');
-    // 床：枕头在左，人侧躺，被子盖到脖子
-    d.prop('f_bed', 24, 41);
-    const w = d.game.world, sp = w && w.charSprite ? w.charSprite(me, 'idle_side_0') : null, g = d.g;
-    if (sp) { g.save(); g.translate(20, 27); g.rotate(-Math.PI / 2); g.drawImage(sp.canvas, sp.x + 2, sp.y + sp.h - 32, 20, 16, -10, -10, 20, 16); g.restore(); }
-    const br = beat(t, 1.5) % 2;
-    d.rect(26, 23 - br, 13, 13 + br, INK); d.rect(26, 24 - br, 12, 11 + br, '#E5677D'); d.rect(26, 24 - br, 3, 11 + br, CREAM); d.rect(30, 26 - br, 7, 1, '#F58A9E'); d.rect(26, 34, 12, 1, '#B9445C');
-    d.fx('emote_zzz', 26, 6 - (beat(t, 2) % 2));
-    const f = lerp(0.1, 1, seq(t, 4.4) / 3.2);
-    d.icon('stamina', 45, 15); d.bar(44, 32, 17, f, GOLD);
-    if (f >= 1) d.fx('sparkle_' + (beat(t, 6) % 3), 45, 14);
+  // 体力见底了照样锄；咬一口吃的，又涨满
+  stamina: { still: 3.9, draw(d, t, me) {
+    d.grass(); d.prop('fence_h', 8, 14); d.prop('deco_flower_a', 58, 41);
+    const c = seq(t, 4.8), eat = c >= 2.6, hit = seq(t, 0.7) > 0.35, f = !eat ? lerp(0.55, 0, c / 1.5) : lerp(0, 1, (c - 3.1) / 0.8);
+    d.put('terrain', 'soil_dry', 0, 27); d.put('terrain', 'soil_dry', 16, 27); if (c > 1) d.put('terrain', 'soil_dry', 32, 27);
+    if (!eat) { d.who(me, 'use', 'right', hit ? 1 : 0, 18, 40); d.item('hoe', hit ? 26 : 22, hit ? 24 : 9, hit ? { rot: 1 } : null); if (hit) d.fx('dust_' + (beat(t, 8) % 3), 32, 30); }
+    else { d.who(me, 'idle', 'down', t * 2, 18, 40); if (c < 3.2) d.item('grilled_fish', lerp(30, 12, (c - 2.6) / 0.5), lerp(6, 22, (c - 2.6) / 0.5)); else if (c < 4.4) d.fx('emote_heart', 24, 0 - (beat(t, 2) % 2)); }
+    d.icon('stamina', 44, 6); d.bar(43, 23, 18, f, GOLD);
+    if (eat && f >= 1) d.fx('sparkle_' + (beat(t, 6) % 3), 44, 5);
   } },
   // 灶台上咕嘟咕嘟，菜跳出来
   cook: { still: 2.6, draw(d, t, me) {
@@ -351,13 +343,13 @@ const SCENES = {
     d.who(me, 'use', got ? 'down' : 'right', got ? 0 : c > 0.6 ? 1 : 0, 20, 40);
     if (got) { const p = (c - 1) / 0.4; d.item('turnip', lerp(32, 12, p), lerp(22, 0, p) + hop(p, 6)); if (p > 1) d.fx('sparkle_' + (beat(t, 6) % 3), 22, -2); }
   } },
-  // 鱼递进收购站，铜板跳出来
+  // 一样东西递进收购站，铜板跳出来
   sell: { still: 2.1, draw(d, t, me) {
     d.floor(['paving_15_a', 'paving_15_b', 'paving_15_c', 'paving_15_a']);
     d.put('props', 'station', 12, -18); d.prop('crate', 60, 42);
     const c = seq(t, 3.2), p = c / 0.9;
     d.who(me, c < 1 ? 'hold' : 'use', c < 1 ? 'up' : 'down', c < 1 ? t * 2 : 0, 22, 43);
-    if (p < 1) d.item('crucian', lerp(16, 36, p), lerp(16, 12, p) + hop(p, 8));
+    if (p < 1) d.item('turnip', lerp(16, 36, p), lerp(16, 12, p) + hop(p, 8));
     else for (let i = 0; i < 4; i++) { const q = (c - 1 - i * 0.18) / 0.6; if (q > 0) d.item('coin', q < 1 ? lerp(36, 6 + i * 9, q) : 6 + i * 9, (q < 1 ? lerp(12, 2, q) + hop(q, 8) : 2) - (q > 1 && beat(t + i * 0.2, 3) % 2 ? 1 : 0)); }
   } },
   // 圣诞树下的盒子打开
@@ -386,6 +378,45 @@ const SCENES = {
     d.who(me, 'use', 'right', done ? 2 : hit ? 1 : 0, 18, 41);
     if (!done) { d.item('axe', hit ? 25 : 22, hit ? 23 : 8, hit ? { rot: 1 } : null); if (hit) d.put('combat', 'hit_' + Math.min(2, beat(seq(t, 0.6) - 0.3, 9)), 32, 24); }
     else { const p = (c - 1.8) / 0.5; d.item('wood', 28, 22 + hop(p, 12)); d.item('wood', 38, 26 + hop(p - 0.2, 10)); if (p > 1) d.fx('sparkle_' + (beat(t, 6) % 3), 30, 14); }
+  } },
+  // 走到熟了的地里：小人走过去，萝卜在等着
+  stroll: { still: 1.5, draw(d, t, me) {
+    d.grass(); d.floor(['dirt_15_a', 'dirt_15_b', 'dirt_15_d'], 0, 28, 26); d.prop('fence_h', 8, 14); d.prop('fence_h', 24, 14); d.prop('deco_flower_a', 58, 14);
+    for (let i = 0; i < 2; i++) { d.put('terrain', 'soil_wet', 28 + i * 16, 27); d.crop('turnip', 4, 28 + i * 16, 26 - (beat(t, 3) % 4 === i ? 1 : 0)); }
+    const c = seq(t, 2.6), x = lerp(-4, 18, c / 1.5);
+    d.who(me, c < 1.5 ? 'walk' : 'idle', 'right', c < 1.5 ? t * 8 : t * 2, x, 40);
+    if (c > 1.6) { d.fx('sparkle_' + (beat(t, 6) % 3), 30, 14); d.fx('sparkle_' + ((beat(t, 6) + 1) % 3), 46, 16); }
+  } },
+  // 门口窝里的蛋：摸一摸，冒小心心
+  pat: { still: 1.6, draw(d, t, me) {
+    d.grass(); d.floor(['dirt_15_a', 'dirt_15_b', 'dirt_15_d'], 0, 32); d.prop('house_b', 14, 26); d.prop('fence_h', 44, 20); d.prop('fence_h', 58, 20); d.prop('deco_flower_b', 60, 43);
+    const c = seq(t, 3), rub = at(c, 0.7, 2.1), wob = rub ? (beat(t, 6) % 2 ? 1 : -1) : 0;
+    d.shadow(43, 40, 16);
+    d.pix('egg', 35 + wob, 19 + (c > 2.1 && c < 2.3 ? -2 : 0)); d.pix('nest', 35, 25);
+    d.who(me, rub ? 'use' : 'idle', 'right', rub ? 1 : t * 2, 22, 41);
+    if (c > 1) { const p = (c - 1) / 1.4; d.fx('emote_heart', 36, lerp(8, -1, p)); if (c > 1.5) d.icon('heart', 48, lerp(16, 5, (c - 1.5) / 1.2)); }
+  } },
+  // 敲一下，镇上的人都跑过来
+  bell: { still: 2.3, draw(d, t, me) {
+    d.floor(['paving_15_a', 'paving_15_b', 'paving_15_c', 'paving_15_a']); d.prop('flag_line', 48, 12);
+    const c = seq(t, 3.8), ring = c > 0.5, sw = ring && c < 3 ? [0, 1, 2, 1, 0, -1, -2, -1][beat(c, 12) % 8] : 0;
+    // 架子：两根柱子一根梁，钟挂在中间，底下露着，人站在右边拉
+    d.shadow(15, 39, 30);
+    for (const x of [1, 25]) { d.rect(x, 5, 5, 35, INK); d.rect(x + 1, 6, 3, 33, WOOD); d.rect(x + 1, 6, 1, 33, WOOD_L); }
+    d.rect(-2, 2, 35, 6, INK); d.rect(-1, 3, 33, 4, WOOD); d.rect(-1, 3, 33, 1, WOOD_L);
+    d.pix('bell', 7 + sw, 9);
+    if (ring && c < 3) for (let i = 0; i < 2; i++) { const q = seq(c * 1.6 + i / 2, 1), r = Math.round(9 + q * 8), k = 'rgba(255,241,168,' + (1 - q * 0.8).toFixed(2) + ')'; for (let y = -3; y < 4; y++) { const e = Math.abs(y) > 1 ? 1 : 0; d.rect(15 - r + e, 17 + y, 1, 1, k); d.rect(15 + r - e, 17 + y, 1, 1, k); } }
+    const f = (c - 0.9) / 1.1;
+    if (f > 0) { d.who(PALS[1], f < 1 ? 'walk' : 'use', f < 1 ? 'left' : 'down', f < 1 ? t * 8 : 0, lerp(78, 44, f), 30); d.who(PALS[0], f < 1 ? 'walk' : 'use', f < 1 ? 'left' : 'down', f < 1 ? t * 8 + 2 : 0, lerp(84, 55, (c - 1.1) / 1.2), 42); }
+    d.who(me, c < 0.9 ? 'use' : 'idle', c < 0.9 ? 'left' : 'down', c < 0.9 ? (c > 0.4 ? 1 : 0) : t * 2, 33, 42);
+  } },
+  // 镜子前面换一身：衣服、头发一下一个样
+  look: { still: 0.4, draw(d, t, me) {
+    for (let x = 0; x < 64; x += 16) d.put('terrain', x === 48 ? 'wall_in_window' : 'wall_in', x, 0);
+    d.floor(['floor_wood', 'floor_wood_b'], 0, 16); d.put('props', 'f_rug', 16, 24, null); d.prop('f_wardrobe', 10, 30); d.prop('f_plant', 58, 29);
+    const n = beat(t, 0.8), p = seq(t, 1.25), set = [me, { ...me, hair: (me.hair + 3) % 8, shirt: 1 }, { ...me, hairStyle: (me.hairStyle + 1) % 4, shirt: 2, pants: 1 }, { ...me, hair: (me.hair + 5) % 8, hairStyle: (me.hairStyle + 2) % 4, shirt: 0, pants: 2 }];
+    d.who(set[n % 4], p < 0.3 ? 'use' : 'idle', 'down', p < 0.3 ? 0 : t * 2, 32, 41 + (p < 0.12 ? -1 : 0));
+    if (p < 0.55) { d.fx('sparkle_' + (beat(p, 6) % 3), 15, 12); d.fx('sparkle_' + ((beat(p, 6) + 1) % 3), 35, 18); }
   } },
   // 领奖台
   contest: { still: 0.6, draw(d, t, me) {

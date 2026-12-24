@@ -9,8 +9,12 @@ import { createSolo, MARKET_KEY } from './town-solo.js';
 import { createLive } from './town-live.js';
 import { createXmas } from './xmas.js';
 import { createChat } from './chat.js';
+import { createFun } from './fun.js';
 import { BAD_NAME } from './names.js';
 import { createOps, OPS_KEY } from './ops.js';
+
+/* 只在这个标签页里记着的一张小纸条（刷新还在，关了就没）。没有 sessionStorage 就不记 */
+const tabNote = (key) => { const s = () => (typeof sessionStorage !== 'undefined' ? sessionStorage : null); return { get() { try { return s() && s().getItem(key); } catch (e) { return null; } }, set(v) { try { if (s()) { if (v) s().setItem(key, v); else s().removeItem(key); } } catch (e) { /* 隐私模式：不记 */ } } }; };
 
 export const SAVE_KEY = 'town.save.v1';
 export const SALES_KEY = 'town.sales.v1';
@@ -81,6 +85,7 @@ export function createLocal(opts = {}) {
   // ---- 完整版的那些（野外被抢、摊位、工程、比赛、家、帮浇水、好友、留言）
   const xmas = createXmas({ P, clock, getState: () => state, setState, commit });
   const chat = createChat({ P, getState: () => state });
+  const fun = createFun({ P, getState: () => state, clock, keep: tabNote('town.fun.v1') });   // 敲钟玩一局
   const v2 = createLocalV2({ store, clock, P, getState: () => state, setState, commit, ops: () => ops, emit: (evt, d) => bus.emit(evt, d) });
 
   /* 挂单、买、撤单、捐、租摊：每件带一个操作号，库里做成了没做成都对得上账，一件只算一次（见 ops.js）。
@@ -322,6 +327,7 @@ export function createLocal(opts = {}) {
     invite: v2.invite,
     xmas,
     chat,
+    fun,
     /** 城里别的人是不是真人玩家（联网了）：'live' | 'solo' */
     people: P.kind,
     persistent: store.persistent,
@@ -337,7 +343,7 @@ export function createLocal(opts = {}) {
       const uid = P.uid || 'u_' + Math.floor(clock()).toString(36) + Math.floor(Math.random() * 1e9).toString(36);
       setState(rules.newState({ uid, name: '新来的', town: state.town, slot: state.slot, now: clock() }), []);
     },
-    destroy() { if (timer) clearInterval(timer); timer = null; chat.stop(); try { P.destroy(); } catch (e) { /* 不管 */ } },
+    destroy() { if (timer) clearInterval(timer); timer = null; chat.stop(); fun.stop(); try { P.destroy(); } catch (e) { /* 不管 */ } },
   };
 
   /* 进城：联网时去认领自己的门牌（哪座城、第几户）。认下来的和存档里的不一样，就按认下来的改。

@@ -12,7 +12,7 @@ import { showCatch, loadCatchArt } from './fishcard.js';
 
 function useCss() {
   if (document.getElementById('tn-b-css')) return;
-  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=635e3f526730', import.meta.url).href }));
+  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=4c8fa03927df', import.meta.url).href }));
 }
 
 // fx 图集（鱼漂、水花、感叹号）：运行时读 JSON，读不到就用纯色小方块顶着

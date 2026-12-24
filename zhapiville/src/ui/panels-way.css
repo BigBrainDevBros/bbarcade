@@ -1,13 +1,15 @@
 /* 指路：左上角的小卡、收起来的小路牌、快捷栏右边的剑、面板里要点的那一行。
    皮肤和尺寸都用 ui.css 那一套：1 美术像素 = --u，动画都用 steps()。 */
-.tn-w-card { pointer-events: auto; position: relative; display: flex; align-items: stretch; justify-self: stretch; min-width: calc(80 * var(--u)); max-width: calc(116 * var(--u)); color: var(--text);
-  border-style: solid; border-color: transparent; border-image: url(../../assets/ui/card.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated;
-  border-width: calc(2 * var(--u)) calc(3 * var(--u)); }
-.tn-w-card[hidden], .tn-w-mini[hidden], .tn-w-sword[hidden], .tn-w-say[hidden], .tn-w-parts[hidden], .tn-w-pips[hidden], .tn-w-b[hidden] { display: none; }
-.tn-w-card:has(.tn-w-main:hover) { border-image-source: url(../../assets/ui/inset.png); }
-.tn-w-card.tap { border-image-source: url(../../assets/ui/button.png); border-width: calc(2 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u)); }
-.tn-w-card.tap:has(.tn-w-main:hover) { border-image-source: url(../../assets/ui/button_hover.png); }
-.tn-w-card.ok { border-image-source: url(../../assets/ui/slot_selected.png); }
+/* 要做的事只有一张卡：上半是眼下这一件，下半是今天三件 + 窝里的蛋（today.js），中间一道细线 */
+.tn-todo { justify-self: stretch; display: grid; justify-items: stretch; width: calc(108 * var(--u)); box-sizing: border-box; color: var(--text); pointer-events: none !important;
+  border-style: solid; border-color: transparent; border-image: url(../../assets/ui/card.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; border-width: calc(3 * var(--u)); }
+#ui.tn-fresh:not(.f-today):not(.tn-w-on) .tn-todo { display: none; }
+#ui.tn-w-on .tn-todo .tn-y-card { border-top: var(--u) solid #DCC59A; margin-top: calc(1 * var(--u)); padding-top: calc(2 * var(--u)); }
+.tn-w-card { pointer-events: auto; position: relative; display: flex; align-items: stretch; min-width: 0; color: var(--text); image-rendering: pixelated; padding: 0 calc(1 * var(--u)); }
+.tn-w-card[hidden], .tn-w-mini[hidden], .tn-w-sword[hidden], .tn-w-say[hidden], .tn-w-parts[hidden], .tn-w-b[hidden] { display: none; }
+.tn-w-card .tn-w-main:hover .tn-w-ico { transform: translateY(calc(-1 * var(--u))); }
+.tn-w-card.tap { padding: 0; border-style: solid; border-color: transparent; border-image: url(../../assets/ui/button.png) 8 fill / calc(8 * var(--u)) stretch; border-width: calc(2 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u)); }
+.tn-w-card.tap:hover { border-image-source: url(../../assets/ui/button_hover.png); }
 .tn-w-card.pop { animation: tn-w-pop 180ms steps(4) both; }
 @keyframes tn-w-pop { from { transform: translateX(calc(-6 * var(--u))); opacity: 0; } to { transform: none; opacity: 1; } }
 
@@ -30,13 +32,6 @@
 .tn-w-chip.one:not(.ok) .tn-ico { opacity: .55; }
 .tn-w-tick { position: absolute; right: calc(-1 * var(--u)); bottom: calc(-1 * var(--u)); line-height: 0; }
 .tn-w-chip .tn-w-tick .tn-ico { --s: 1; opacity: 1; }
-/* 体验日：七门手艺，做完一件亮一枚 */
-.tn-w-pips { display: flex; gap: calc(1 * var(--u)); }
-.tn-w-pips i { line-height: 0; opacity: .3; filter: grayscale(1); }
-.tn-w-pips i .tn-ico { --s: 1; }
-.tn-w-pips i.on { opacity: 1; filter: none; }
-.tn-w-pips i.cur { opacity: 1; filter: none; box-shadow: 0 calc(1 * var(--u)) 0 var(--orange); }
-
 .tn-w-side { flex: none; display: flex; flex-direction: column; justify-content: space-between; margin: calc(-1 * var(--u)) calc(-2 * var(--u)) calc(-1 * var(--u)) calc(2 * var(--u)); }
 .tn-w-b { position: relative; display: grid; place-items: center; width: calc(11 * var(--u)); height: calc(11 * var(--u)); padding: 0; background: none; border: 0; line-height: 0; opacity: .6; }
 .tn-w-b .tn-ico { --s: calc(var(--px) - 1); }
@@ -64,7 +59,7 @@
 @keyframes tn-w-draw { from { transform: translate(calc(-5 * var(--u)), calc(5 * var(--u))); opacity: 0; } to { transform: none; } }
 .tn-w-sword.hot .tn-w-smark { animation: tn-w-press 460ms steps(1) infinite; }
 @keyframes tn-w-press { 50% { transform: translateY(var(--u)); } }
-.tn-w-say { position: absolute; right: calc(-3 * var(--u)); bottom: calc(100% + 5 * var(--u)); display: inline-flex; align-items: center; gap: calc(2 * var(--u)); white-space: nowrap; font-size: 15px; font-weight: 800; color: var(--text);
+.tn-w-say { position: absolute; width: max-content; left: calc(-3 * var(--u)); bottom: calc(100% + 5 * var(--u)); display: inline-flex; align-items: center; gap: calc(2 * var(--u)); white-space: nowrap; font-size: 15px; font-weight: 800; color: var(--text);
   border-style: solid; border-color: transparent; border-width: calc(2 * var(--u)) calc(4 * var(--u)); padding: 0 calc(1 * var(--u)); min-height: calc(16 * var(--u)); border-image: url(../../assets/ui/tooltip.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; animation: tn-w-pop 180ms steps(4) both; }
 .tn-w-say .tn-ico { --s: calc(var(--px) - 1); }
 
@@ -75,7 +70,6 @@
 @keyframes tn-w-glow { 0%, 60% { border-image-source: url(../../assets/ui/slot_selected.png); } 61% { border-image-source: url(../../assets/ui/card.png); } }
 
 @media (max-width: 719px) {
-  .tn-w-card { max-width: calc(120 * var(--u)); }
   .tn-w-sword.tn-slot { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

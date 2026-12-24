@@ -5,6 +5,7 @@
    出错只关掉它自己，不影响走路。 */
 import { THREE, loadAtlas, TILE, Z } from '../engine/gfx.js';
 import { makeRoute, createTrail } from './trail.js';
+import { paintPix } from '../ui/pix.js';
 
 const NEAR = 40;             // 离目的地这么近：牌子换成按键
 const OFF = 26;              // 离线这么远算走岔了，重新找路
@@ -63,15 +64,18 @@ function paint() {
     q(0, 0, 6, 3, INK); q(0, 0, 3, 6, INK); q(1, 1, 4, 1, BUTTER); q(1, 1, 1, 4, BUTTER);
   }
   frame('g_cell', 1, 82, 20, 20, 10, 10);
+  /* 图集里没有的几个小图（窝、蛋、钟、留言本、脚印），牌子上也要用 */
+  ['egg', 'nest', 'bell', 'book', 'paw'].forEach((n, i) => { paintPix(g, n, 24 + i * 17, 86); frame('pix:' + n, 24 + i * 17, 86, 16, 16, 8, 8); });
   const t = new THREE.Texture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.premultiplyAlpha = false; t.needsUpdate = true;
   const atlas = { name: 'guide', texture: t, image: c, size: [W, H], frames, anims: {} };
   for (const k in frames) frames[k].atlas = atlas;
   return atlas;
 }
 
-/** w = { cur(), scenes, player, view, plot(), help(), gone(), project(), target(), hint(), mobs(), fishing(), base } */
+/** w = { cur(), scenes, player, view, plot(), help(), gone(), project(), target(), hint(), mobs(), fishing(), offering(), base } */
 export function createGuide({ gfx, art, game, w, base }) {
   const own = paint();
+  let quiet = false;
   let icons = null;
   loadAtlas(base, 'ui_icons').then((a) => { if (!a.missing) icons = a; });
   const trail = createTrail(gfx, gfx.scene);
@@ -192,6 +196,7 @@ export function createGuide({ gfx, art, game, w, base }) {
   /* ---------------- 画 ---------------- */
   function iconFrame(name) {
     const s = String(name || '');
+    if (s.startsWith('pix:')) return own && own.frames[s];
     if (s.startsWith('ui:')) return icons && icons.frames['icon_' + s.slice(3)];
     const f = s.startsWith('item:') ? 'item_' + s.slice(5) : s;
     return art.has(f) ? art.frame(f) : null;
@@ -200,7 +205,7 @@ export function createGuide({ gfx, art, game, w, base }) {
   function putIcon(dyn, name, cx, cy, z) { const f = iconFrame(name); if (f) dyn.add(f, Math.round(cx - f.w / 2), Math.round(cy - f.h / 2), z, { noAnchor: true }); return !!f; }
 
   function draw(dyn, soft) {
-    if (!own || !step || !T || game.paused || w.fishing()) { trail.hide(); return; }
+    if (!own || !step || !T || quiet || game.paused || w.fishing()) { trail.hide(); return; }
     const v = gfx.view, p = w.player, z = Z.fx + 0.4;
     const pop = Math.min(1, (time - shown) / 0.25), rise = Math.round((1 - pop) * 5);
     /* ---- 脚下的光带 ---- */
@@ -214,11 +219,13 @@ export function createGuide({ gfx, art, game, w, base }) {
     const topY = Math.max(T.top, t + 30);                                   /* 高的东西（树、房子）顶出了画面：牌子往下挪一点 */
     if (seen(hx, T.y) && !hidden(hx, topY - 14)) {
       if (T.kind === 'spot' && T.spot.kind === 'xmas_tree' && step.spot === 'xmas_tree') return;   /* 圣诞树头顶本来就有一个晃着的礼物盒 */
+      const nest = T.kind === 'spot' && T.spot.kind === 'nest';
+      if (nest && !(near() && facing()) && w.offering && w.offering()) return;                      /* 窝边叼着东西的小动物头顶已经有一个泡泡，不再叠一块牌子 */
       const y = topY - 3 + bob - rise, cy = y - 14;
       const at = arrived(), tool = at && step.tool && game.tool !== step.tool ? step.tool : null;
       if (T.py !== undefined && near() && Math.floor(time * 2.4) % 2) soft.add(own.frames.g_cell, T.px, T.py, Z.shadow + 0.3);
-      /* 怪到了跟前：牌子会挡住自己的脸，只留一枚 E */
-      if (near() && String(T.id).startsWith('mob:')) { const h = w.hint(); if (h && h.can) put(dyn, 'g_keyE' + (Math.floor(time * 2.4) % 2 ? '_d' : ''), hx - 6, y + 1, z + 0.02); return; }
+      /* 怪到了跟前、走到窝边：牌子会挡住自己的脸、地里最下面那行菜，只留一枚 E */
+      if (near() && (String(T.id).startsWith('mob:') || (nest && facing()))) { const h = w.hint(); if (h && h.can) put(dyn, 'g_keyE' + (Math.floor(time * 2.4) % 2 ? '_d' : ''), hx - 6, y + 1, z + 0.02); return; }
       put(dyn, 'g_pin', hx, y, z);
       if (tool) {
         putIcon(dyn, 'item:' + tool, hx, cy, z + 0.01);
@@ -231,7 +238,7 @@ export function createGuide({ gfx, art, game, w, base }) {
       return;
     }
     /* 不在画面里：沿着路走，停在快出画面的地方 */
-    const box = { x0: l + 30, x1: r - 30, y0: t + 42, y1: b - 54 };
+    const box = { x0: l + 30, x1: r - 30, y0: t + 42, y1: b - 64 };                /* 底下让出快捷栏和它上头那句提示 */
     const cx = p.x, cy = p.y - 12, inside = (x, y) => x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1 && !hidden(x, y);
     let ex = null, ey = null, ax = T.x - cx, ay = T.y - cy;
     if (path) {
@@ -257,8 +264,10 @@ export function createGuide({ gfx, art, game, w, base }) {
   return {
     /** 换一个要去的地方（goals.js 的 step；null = 不指了） */
     set(s) { const k = s ? JSON.stringify([s.scene, s.spot, s.own, s.nodes, s.mobs, s.water, s.tool, s.exit, s.cells && 'c', s.points && 'p']) : ''; step = s && (s.scene || s.exit) ? s : null; if (k !== sig) { sig = k; T = null; path = null; seekAt = 0; } else if (step) seekAt = Math.min(seekAt, time); },
+    /** 先别画（敲钟玩一局的时候）：要去哪儿照样记着，玩完接着指 */
+    hush(on) { quiet = !!on; },
     /** 正在指着什么（圣诞树的边上箭头看见这个就让开） */
-    busy: () => !broken && !!step && !!T,
+    busy: () => !broken && (quiet || (!!step && !!T)),
     /** 给界面看的：走到没有、还差多远、目的地是什么 */
     info: safe(() => ({ on: !!T, id: T && T.id, near: near(), arrived: arrived(), dist: Math.round(dist()), facing: facing(), x: T && T.x, y: T && T.y }), { on: false }),
     path: () => path,

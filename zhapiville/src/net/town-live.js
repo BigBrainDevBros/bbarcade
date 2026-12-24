@@ -14,10 +14,11 @@
    看得见彼此走动：每个地方一个 Realtime 频道 'cz:<地方>'。presence 报“谁在这儿、长什么样”，
    broadcast 报位置（动了才报，每秒最多 4 次；人多就慢一点；有新人进来时补报一次）。Realtime 连不上时退一步：每 5 秒把位置写进 cz_players，
    别人每 4 秒读一次 —— 慢一点，但还是看得见。 */
-import { CROPS, FURNITURE, ITEMS, LOOK, PLOT, ECON } from '../data/content.js';
+import { CROPS, FURNITURE, ITEMS, LOOK, PLOT, ECON, PETS } from '../data/content.js';
 import { cleanText } from '../rules/text.js';
 import { liveXmas } from './xmas.js';
 import { liveChat } from './chat.js';
+import { funWire } from './fun.js';
 import { askName, peerNames } from './names.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,9 +32,13 @@ const POS_MS = 250;           // 位置广播的最小间隔（人少的时候�
 const POS_EACH_MS = 100;      // 人多了就报得慢一点：每多一个人，间隔加这么多（实时连接每秒能走的条数有上限）
 const KEEP_MS = 15000;        // 站着不动时多久补报一次
 const PUBLISH_MS = 8000;      // 公开资料最多多久交一次
+const IDLE_MS = 180000;       // 这么久没碰过键盘鼠标：人走开了，别再让别人看见我杵在那儿
+const HIDE_MS = 15000;        // 切到别的标签页这么久：也算走开了（切一下就回来的不算）
 
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const int = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
+/** 别人身边带着的小动物：'cat:1' 这样的一小截，不认识的当没有 */
+export const petTag = (v) => { const m = typeof v === 'string' && /^([a-z]{1,12}):([0-9])$/.exec(v); return m && has(PETS, m[1]) && +m[2] < PETS[m[1]].c ? v : ''; };
 const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 /* ---------- 别人写的东西，读进来先洗 ---------- */
@@ -343,12 +348,13 @@ export function createLive(opts) {
 
   /* ---------- 在场：看得见同一个地方的别的玩家 ---------- */
   let channel = null, sceneKey = '', meta = null, pos = { x: 0, y: 0, dir: 'down', anim: 'idle' };
+  let away = false;              // 人走开了（见下面“人走开了没有”）
   let live = false, joinedAt = 0, lastPos = 0, lastSent = '', posTimer = null, beatTimer = null, pollTimer = null, helloTimer = null;
   const peerSubs = new Set();
   const rt = new Map();      // Realtime 来的：uid → { name, look, x, y, dir, anim, emote, emoteAt }
   let slow = new Map();      // 读库来的（Realtime 不通时）
   const small = (v, hi) => (Number.isInteger(v) && v > 0 && v <= hi ? v : 0);
-  const cleanPos = (p) => ({ x: Math.round(num(p && p.x)), y: Math.round(num(p && p.y)), dir: ['up', 'down', 'left', 'right'].includes(p && p.dir) ? p.dir : 'down', anim: p && p.anim === 'use' ? 'use' : 'idle', emote: p && typeof p.emote === 'string' && /^emote_[a-z]{1,12}$/.test(p.emote) ? p.emote : '', emoteAt: num(p && p.emoteAt), w: small(p && p.w, 5), s: small(p && p.s, 999), shoe: small(p && p.shoe, 4), run: small(p && p.run, 1) });
+  const cleanPos = (p) => ({ x: Math.round(num(p && p.x)), y: Math.round(num(p && p.y)), dir: ['up', 'down', 'left', 'right'].includes(p && p.dir) ? p.dir : 'down', anim: p && p.anim === 'use' ? 'use' : 'idle', emote: p && typeof p.emote === 'string' && /^emote_[a-z]{1,12}$/.test(p.emote) ? p.emote : '', emoteAt: num(p && p.emoteAt), w: small(p && p.w, 5), s: small(p && p.s, 999), shoe: small(p && p.shoe, 4), run: small(p && p.run, 1), pet: petTag(p && p.pet) });
   /* w = 在野外手上拿着哪一档（0 没拿，1 木棍 … 5 金剑），s = 挥到第几下了：只认不大的整数，别的当 0。
      shoe = 跑鞋是第几档（0 没穿），run = 是不是在跑。老页面不认这几样，会自己丢掉 */
   function firePeers() {
@@ -380,7 +386,7 @@ export function createLive(opts) {
   }
   function sendPos(force) {
     posTimer = null;
-    if (!channel || !live) return;
+    if (!channel || !live || away) return;
     const p = cleanPos(pos), text = JSON.stringify(p);
     if (!force && text === lastSent) return;
     lastSent = text; lastPos = Date.now();
@@ -389,7 +395,7 @@ export function createLive(opts) {
   /** 隔一阵报一次“我还在这儿”（顺便对一下服务器的钟）。Realtime 不通时报得勤一点，别人靠它看见我 */
   let beatGen = 0;
   function beat(now) {
-    if (dead) return;
+    if (dead || away) return;
     if (beatTimer) { clearTimeout(beatTimer); beatTimer = null; }
     const gen = ++beatGen;
     const run = async () => {
@@ -403,7 +409,8 @@ export function createLive(opts) {
         } catch (e) { /* 下次再报 */ }
       }
       // 等回话的当口又起了新的一轮（换了地方）或者已经关了：这一轮到此为止，不然每换一次地方就多一轮，越报越勤
-      if (dead || gen !== beatGen) return;
+      if (away && !dead) signOff();
+      if (dead || away || gen !== beatGen) return;
       beatTimer = setTimeout(run, live ? BEAT_MS : BEAT_SLOW_MS);
       if (beatTimer && typeof beatTimer.unref === 'function') beatTimer.unref();
     };
@@ -422,6 +429,45 @@ export function createLive(opts) {
       firePeers();
     } catch (e) { /* 下次再读 */ }
   }
+  const track = (ch) => { try { Promise.resolve(ch.track({ ...meta, ...cleanPos(pos) })).then(() => {}, () => {}); } catch (e) { /* 不管 */ } };
+  /* ---------- 人走开了没有 ----------
+     页面一直开着、人早就不在了：以前会一直“在线”，别人看见他站在那儿不动，喊也不应。
+     现在三分钟没碰键盘鼠标、或者切到别的标签页一会儿，就从大家眼前消失、好友那边也不亮；一动马上回来。
+     库里的列没有变：走开就是 scene 写成空的（和以前“不在任何地方”一样），之后不再报“我还在”。 */
+  function page() { const p = opts.page || {}; return { win: p.win || (typeof window !== 'undefined' ? window : null), doc: p.doc || (typeof document !== 'undefined' ? document : null) }; }
+  function goAway() {
+    if (away || dead) return;
+    away = true;
+    if (beatTimer) { clearTimeout(beatTimer); beatTimer = null; }
+    if (posTimer) { clearTimeout(posTimer); posTimer = null; }
+    beatGen++;
+    if (channel && live) { try { Promise.resolve(channel.untrack && channel.untrack()).then(() => {}, () => {}); } catch (e) { /* 不管 */ } }
+    signOff();
+  }
+  /** 库里记成“不在任何地方”。回话的当口人又回来了：再报一次，免得两张条子在路上换了先后 */
+  async function signOff() {
+    if (!me) return;
+    try { await q(T('cz_players').update({ scene: '' }).eq('uid', uid)); } catch (e) { /* 断着：反正过一分多钟就不算在线了 */ }
+    if (!away && !dead) beat(true);
+  }
+  function comeBack() {
+    if (!away || dead) return;
+    away = false; lastSent = '';
+    if (channel && live) { track(channel); sendPos(true); }
+    if (sceneKey) beat(true);
+  }
+  const { win, doc } = page(), INPUTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'];
+  const watching = !!(win && win.addEventListener && doc && doc.addEventListener);
+  let inputAt = Date.now(), hiddenAt = 0, idleTimer = null;
+  const touch = () => { inputAt = Date.now(); if (away && !doc.hidden) comeBack(); };
+  const onVis = () => { if (doc.hidden) hiddenAt = Date.now(); else { hiddenAt = 0; touch(); } };
+  function checkIdle() { const t = Date.now(); if (inputAt > t) inputAt = t; if (t - inputAt >= IDLE_MS || (doc.hidden && t - (hiddenAt || (hiddenAt = t)) >= HIDE_MS)) goAway(); }
+  if (watching) {
+    for (const e of INPUTS) win.addEventListener(e, touch, { passive: true, capture: true });
+    doc.addEventListener('visibilitychange', onVis);
+    idleTimer = setInterval(checkIdle, 5000); if (idleTimer && typeof idleTimer.unref === 'function') idleTimer.unref();
+  }
+
   const presence = {
     join(key, info = {}) {
       presence.leave();
@@ -447,7 +493,7 @@ export function createLive(opts) {
           if (channel !== ch) return;
           if (status === 'SUBSCRIBED') {
             live = true; slow = new Map();
-            try { Promise.resolve(ch.track({ ...meta, ...cleanPos(pos) })).then(() => {}, () => {}); } catch (e) { /* 不管 */ }
+            if (!away) track(ch);
             sendPos(true);
           } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
             if (live) { live = false; beat(true); }
@@ -492,13 +538,15 @@ export function createLive(opts) {
     nameOk: (name) => askName(db, name),
     xmas: liveXmas(q, db),
     chat: liveChat(q, db, { cleanName, cleanLook }),
+    fun: funWire(db), skew: () => skew,
     reset() { card = ''; },
     destroy() {
       dead = true;
       names.stop();
       presence.leave();
       for (const t of [pubTimer, beatTimer]) if (t) clearTimeout(t);
-      for (const t of [pollTimer, keepTimer]) if (t) clearInterval(t);
+      for (const t of [pollTimer, keepTimer, idleTimer]) if (t) clearInterval(t);
+      if (watching) { for (const e of INPUTS) win.removeEventListener(e, touch, { capture: true }); doc.removeEventListener('visibilitychange', onVis); }
       pubTimer = beatTimer = pollTimer = keepTimer = null;
     },
   };
