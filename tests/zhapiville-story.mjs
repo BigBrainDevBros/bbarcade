@@ -45,10 +45,10 @@ if (!CASE) {
   const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'zv-story-')), 'save.json');
   const run = (id) => new Promise((done) => { const p = spawn(process.execPath, [fileURLToPath(import.meta.url), GAME, modules, '--case', id, tmp]); let out = '', err = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { err += d; }); const t = setTimeout(() => p.kill(), 120e3); p.on('close', (code) => { clearTimeout(t); done({ out, err, code }); }); });
   const show = (name, r) => { console.log(name); const lines = r.out.split('\n').filter((l) => /^ {2}[✓✗]/.test(l)); for (const l of lines) { console.log(l); if (l.includes('✓')) pass++; else fail++; } if (r.code !== 0 && !lines.some((l) => l.includes('✗')) || !lines.length) ok(false, '没跑完：' + r.err.slice(-500)); };
-  const first = run('step');                                    /* “刷新”要用它留下的存档 */
-  const rest = [['auto', '什么都不按'], ['skip', '跳过'], ['half', '看到一半刷新'], ['old', '老号'], ['wild', '一进来在野外'], ['replay', '再看一遍开头'], ['mail', '后面几封信'], ['still', '系统里关了动画'], ['noart', '图取不到'], ['broken', '脚本出错'], ['hang', '名字交上去没回音']].map(([id, name]) => [name, run(id)]);
-  show('新号第一次进来', await first); show('刷新', await run('again'));
-  for (const [name, p] of rest) show(name, await p);
+  const list = [['step', '新号第一次进来'], ['again', '刷新'], ['auto', '什么都不按'], ['skip', '跳过'], ['half', '看到一半刷新'], ['old', '老号'], ['wild', '一进来在野外'], ['replay', '再看一遍开头'], ['mail', '后面几封信'], ['still', '系统里关了动画'], ['noart', '图取不到'], ['broken', '脚本出错'], ['hang', '名字交上去没回音']], got = {};
+  const line = async (ids) => { for (const id of ids) got[id] = await run(id); };       /* 三个三个地跑，别把机器占满；again 要用 step 留下的存档，排在它后头 */
+  await Promise.all([line(['step', 'again', 'skip', 'half']), line(['mail', 'old', 'still', 'noart', 'broken']), line(['replay', 'auto', 'wild', 'hang'])]);
+  for (const [id, name] of list) show(name, got[id]);
   fs.rmSync(path.dirname(tmp), { recursive: true, force: true });
   console.log(`\n${pass} 项通过，${fail} 项没过`); process.exit(fail ? 1 : 0);
 }
@@ -144,6 +144,7 @@ if (CASE === 'step') {
   ok(shot() === 'name' && !$('.tn-op-bad').hidden && $('.tn-op-bad').textContent.length <= 10 && $('.tn-op-in').value === '坏名字', '不能用的名字：「' + $('.tn-op-bad').textContent + '」，留在这儿换一个');
   type('a<b'); await hit('Enter'); await go(200); ok(shot() === 'name' && !$('.tn-op-bad').hidden, '规则不认的字也一样');
   $('.tn-op-dice').click(); await go(60); ok($('.tn-op-in').value && $('.tn-op-in').value !== 'a<b', '骰子随便起一个：' + $('.tn-op-in').value);
+  $('.tn-op-in').blur(); type(''); await hit('Enter'); await go(60); ok(!$('.tn-op-bad').hidden && doc.activeElement === $('.tn-op-in'), '光标不在框里按回车：也算，光标回到框里');
   type('小麦'); $('.tn-op-ok').click(); await go(300); ok(game.state.name === '小麦', '好名字：写上了'); await go(900); ok(shot() === 'dawn', '天亮');
   await go(6000, () => over(game)); ok(over(game) && doc.activeElement === doc.body, '收干净了，焦点还给游戏');
   await go(600); ok(game.state.story.read.join() === 'arrive' && JSON.parse(win.localStorage.getItem('town.story.v1')).seen === 1, '记下看过了：存档一份，这台设备一份');
