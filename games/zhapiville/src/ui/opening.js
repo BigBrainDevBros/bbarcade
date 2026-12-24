@@ -171,7 +171,7 @@ export function playOpening(game, o) {
       const s = t / 1000, x = Math.round(W / 2 - 49), y = Math.round(H * 0.4 - 34);
       if (t < 560 && !still) { g.fillStyle = 'rgba(20,16,36,.4)'; g.fillRect(x + 4, y + 5, 98, 67); D('folded', x, y); D('nail', x + 45, y + 4); }
       else if (!sheet.el.parentNode) { seat.textContent = ''; seat.appendChild(sheet.el); }
-      for (let i = 0; i < 4; i++) if (t >= LINE_AT[i] && sheet.shown <= i) sheet.next();
+      if (still) sheet.all(); else for (let i = 0; i < 4; i++) if (t >= LINE_AT[i] && sheet.shown <= i) sheet.next();
       snow(46, -10, 22, 200); edge(t, 1e9, 240, 1); void s;
     } },
     /* 五、写门牌 */
@@ -241,7 +241,7 @@ export function playOpening(game, o) {
       if (busy || over || painted) return; const name = input.value.trim();
       if (!name) return no('还空着呢');
       busy = true; el.classList.add('busy'); let r = null;
-      try { r = await game.act({ type: 'set_name', name, quiet: true }); } catch (e) { r = null; }
+      try { r = await Promise.race([game.act({ type: 'set_name', name, quiet: true }), new Promise((no) => later(8000, () => no(null)))]); } catch (e) { r = null; }     /* 8 秒没回音也不干等 */
       busy = false; el.classList.remove('busy'); if (over) return;
       if (!r || !r.ok) {
         const e = r && r.error, code = e && e.code;
@@ -296,7 +296,7 @@ export function playOpening(game, o) {
       if (!shot) return; const S = SHOTS[shot]; clock += dt; st += dt;
       while (S.cues && cued < S.cues.length && st >= S.cues[cued][0]) sfx(S.cues[cued++][1]);
       if (S.say && st >= S.sayAt && !say.textContent) { say.textContent = S.say; say.classList.add('on'); }
-      if (still) { if (shot === 'letter' && sheet && !sheet.el.parentNode) { seat.appendChild(sheet.el); sheet.all(); } if (shot === 'dawn' && st > 700) end(); return; }
+      if (still) { if (shot === 'dawn' && st > 700) end(); return; }
       if (st >= S.dur) return step(); paint();
     });
   }

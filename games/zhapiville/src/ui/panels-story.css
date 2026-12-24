@@ -69,7 +69,7 @@
 button.tn-m-env:hover .tn-m-pic, button.tn-m-env:focus-visible .tn-m-pic { transform: translateY(calc(-3 * var(--u))); }
 .tn-m-env.jump .tn-m-pic { animation: tn-m-jump 900ms steps(1) infinite; }
 @keyframes tn-m-jump { 0%, 40%, 100% { transform: none; } 10% { transform: translateY(calc(-3 * var(--u))); } 20% { transform: translateY(calc(-5 * var(--u))); } 30% { transform: translateY(calc(-2 * var(--u))); } }
-.tn-m-tag { position: absolute; font-size: 15px; font-weight: 800; line-height: 1; color: #FFF4DF; text-shadow: var(--tn-numedge); pointer-events: none; }
+.tn-m-tag { position: absolute; font-size: 18px; font-weight: 800; line-height: 1; color: #FFF4DF; text-shadow: var(--tn-numedge); pointer-events: none; }
 .tn-m-tag.two { left: 0; right: 0; top: calc(69 * var(--u)); text-align: center; }
 .tn-m-still { position: absolute; display: flex; align-items: flex-end; pointer-events: none; }
 
