@@ -42,10 +42,10 @@ section('史莱姆分档');
   ok([1, 2, 3].every((lv) => [0, 1, 2, 3, 4, 5, 6, 7].every((i) => def(lv, i) === 0)), '一到三级：和从前一样');
   ok([4, 7, 10, 12].map((lv) => def(lv, 0)).join() === '1,2,3,4' && [4, 7, 10, 12].every((lv) => def(lv, 3) === 0 && def(lv, 7) === 0) && R.mobTier('shroom', 0, 13) === 0, '四、七、十、十二级各高一档；每四个里总有一个最软的；蘑菇怪不分档');
   const hit = (s, a, now) => act(s, { type: 'hunt', mob: 'm1:slime:0', ...a }, now);
-  const rich = { inv: { sword_gold: 1 } };
+  const rich = { inv: { sword_gold: 1 } }, paid = (lv) => mk(lv, { ...rich, pass: { day: R.dayIndex(NOW), towns: { T2: { nodes: {}, mobs: {} } } } });   // 去别的镇要有今天的票
   ok(hit(mk(1, rich)).ok && code(hit(mk(1, rich), { tier: 1 })) === 'bad_mob' && code(hit(mk(4, rich), { tier: 2 })) === 'bad_mob' && code(hit(mk(13, rich), { tier: 5 })) === 'bad_mob' && code(hit(mk(13, rich), { tier: -1 })) === 'bad_mob' && code(hit(mk(13, rich), { tier: 'x' })) === 'bad_mob', '报高了、乱报的档：不认');
   ok(hit(mk(13, rich), { tier: 4 }).ok && hit(mk(13, rich)).ok, '报得对就认；不报档的（旧网页）照旧打得到');
-  ok(code(hit(mk(13, rich), { tier: 4, town: 'T2', lv: 1 })) === 'bad_mob' && hit(mk(1, rich), { tier: 4, town: 'T2', lv: 12 }).ok, '在别的镇的野外：看的是那个镇几级');
+  ok(code(hit(paid(13), { tier: 4, town: 'T2', lv: 1 })) === 'bad_mob' && hit(paid(1), { tier: 4, town: 'T2', lv: 12 }).ok && code(hit(mk(1, rich), { town: 'T2', lv: 12 })) === 'no_ticket', '在别的镇的野外：看的是那个镇几级');
   let same = true, coins = [0, 0], more = 0;
   for (let i = 0; i < 1500; i++) {
     const a = mk(1, rich), b = mk(12, rich); a.rng = { s: Math.imul(i + 1, 0x9e3779b1) >>> 0, n: 0 }; b.rng = { ...a.rng };

@@ -30,7 +30,7 @@
 .tn-g-needs { display: grid; grid-template-columns: 1fr 1fr; gap: calc(2 * var(--u)); margin-top: calc(3 * var(--u)); }
 .tn-g-need { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: calc(1 * var(--u)) calc(3 * var(--u)); padding: 0 calc(1 * var(--u)); }
 .tn-g-need.full { grid-template-columns: auto minmax(0, 1fr) auto; }
-.tn-g-need.full .tn-v-bar > i { background-image: url(../../assets/ui/bar_fill_stamina.png); }
+.tn-g-need.full .tn-v-bar > i { background-image: url(../../assets/ui/bar_fill.png); }
 .tn-g-nm { font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tn-g-give { grid-column: 1 / -1; display: flex; align-items: center; gap: calc(2 * var(--u)); min-height: calc(16 * var(--u)); }
 .tn-g-mine { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); }

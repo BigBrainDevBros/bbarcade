@@ -58,8 +58,8 @@ export const TIER_DROPS = {
 
 /* 活动里才有的怪：不进平时的名单，只在那一阵认。一人一只只算一回（cdMs 不到一天，第二天又能打） */
 export const EVENT_MOBS = {
-  mini: { ev: 'rain', count: 12, def: { name: '小史莱姆', hp: 2,  atk: 1, speed: 40, cdMs: 20 * HOUR, stamina: 0, xp: 1, drop: [['gel', 1]] } },
-  gold: { ev: 'gold', count: 1,  def: { name: '金史莱姆', hp: 30, atk: 2, speed: 50, cdMs: 20 * HOUR, stamina: 0, xp: 12, drop: [['gel', 3], ['ore_gold', 1]] } },
+  mini: { ev: 'rain', count: 12, def: { name: '小史莱姆', hp: 2,  atk: 1, speed: 40, cdMs: 20 * HOUR, xp: 1, drop: [['gel', 1]] } },
+  gold: { ev: 'gold', count: 1,  def: { name: '金史莱姆', hp: 30, atk: 2, speed: 50, cdMs: 20 * HOUR, xp: 12, drop: [['gel', 3], ['ore_gold', 1]] } },
 };
 
 /* 小活动：哪天有、是哪一种，按“镇 + 日期”算，谁算都一样，不用服务器。from 几级才轮得到；h 几点到几点（UTC+8，跨零点写 27 = 次日 3 点；没写 = 一整天） */
