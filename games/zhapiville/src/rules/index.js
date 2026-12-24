@@ -26,6 +26,7 @@ import { shoesOf, runOf } from './shoes.js';
 import { newPet, goodPet, petView, eggPat, eggHatch, eggBuy, petOut, petGift } from './pet.js';
 import { goodToday, todayView, trackTodayMut } from './today.js';
 import { goodParty, partyView, partyEnd } from './party.js';
+import { goodStory, storyView, storyRead } from './story.js';
 
 export { CONTENT };
 export { time, MSG };
@@ -42,7 +43,7 @@ export { shoesOf, runOf };
 // 鱼的大小、圣诞礼物
 export { fishKind, fishMarks, fishGrade, xmasOf, xmasPhase };
 // 蛋和小动物、今天的小事、敲钟玩一局
-export { petView, todayView, partyView };
+export { petView, todayView, partyView, storyView };
 
 export const STATE_VERSION = 1;
 
@@ -62,7 +63,7 @@ const ACTIONS = {
   hunt, faint,
   // 蛋和小动物、敲钟
   egg_pat: eggPat, egg_hatch: eggHatch, egg_buy: eggBuy, pet_out: petOut, pet_gift: petGift,
-  party_end: partyEnd,
+  party_end: partyEnd, story_read: storyRead,
 };
 
 /** trial_end：结束体验日。换日以后界面发一个（apply 开头已经结束了，这里只是让状态落地）；体验日里发 = 不体验了。 */
@@ -126,7 +127,7 @@ export function newState({ uid, name, look, town, slot, now } = {}) {
     // 体验日：所有手艺今天都算精通（见 content.js TRIAL）
     trial: newTrial(now),
     // 门口的蛋、今天的小事（null = 今天还没动过）、敲钟
-    pet: newPet(), today: null, party: goodParty(null),
+    pet: newPet(), today: null, party: goodParty(null), story: goodStory(null),
   };
 }
 /** 新玩家的地里先长好的那几格 */
@@ -211,6 +212,7 @@ export function normalize(st) {
   out.pet = goodPet(out.pet);
   out.today = goodToday(out.today);
   out.party = goodParty(out.party);
+  out.story = goodStory(out.story);
   if (!(out.xpBit > 0 && out.xpBit < 1)) delete out.xpBit;
   // 圣诞礼物：领过哪样（没领过就没有这个字段）
   const xm = goodXmas(out.xmas);

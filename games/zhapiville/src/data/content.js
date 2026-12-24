@@ -591,6 +591,15 @@ export const PARTY = {
   xp: { paid: 8, more: 2 },
 };
 
+/* 上一个住这儿的人留下的信（need = 做过几次才会出现，看 st.stats；text 一行一句；gift = 第一次看完给什么） */
+export const STORY = [
+  { id: 'arrive', need: {}, text: ['你来了就好。', '萝卜熟了，记得摘。', '窝里那颗蛋怕冷，每天摸摸它。', '广场的钟很久没响了，帮我敲敲看。'] },
+  { id: 'hatched', need: { hatched: 1 }, text: ['它真的出来了？', '我走的那年，它还是一颗凉凉的蛋。', '带它去广场走走，它听得见钟声。'], gift: { coins: 60 } },
+  { id: 'stars', need: { parties: 3 }, text: ['你看见了吧，钟一响，星星就往下掉。', '以前每天晚上都这样，全镇的人一起捡。'], gift: { coins: 100 } },
+  { id: 'slime', need: { parties: 8 }, text: ['大史莱姆不是坏东西。', '它偷吃了太多星星，肚子胀。', '帮它拍一拍，吐出来就好了。'], gift: { egg: 'star' } },
+  { id: 'awake', need: { parties: 15, hatched: 3 }, text: ['钟里睡着一颗最大的星星。', '镇上的人走光了，它才睡着的。', '现在有你们，它该醒了。', '这间房子不用还我，门牌上早就是你的名字。'], gift: { egg: 'gold' } },
+];
+
 // ---------------------------------------------------------------------------
 // 物品总表：由上面几张表拼出来，id → { name, cat, value, sell, buy, stamina }
 //   cat: 'crop' | 'seed' | 'fish' | 'forage' | 'food' | 'tool' | 'junk'
@@ -659,7 +668,7 @@ export const CONTENT = {
   CRAFT_KINDS, MASTERY, CRAFT_UP, SMALL_XP, TRIAL, WILD_LEVELS, NODES2, NODES3, FORAGE2, GEAR, CLOTHES, WARDROBE_FREE, HOME, FURNITURE, HOME_START,
   CRAFTS, MATERIALS, ECON, HELP, PROJECTS, PERKS, CONTESTS, PRIZES, SOCIAL, TOWN_NAMES, townName,
   ORES, LOOT, WEAPONS, MOVE, SHOES, HUNT, MOB_KINDS, MOBS, craftSkill,
-  FISH_SIZE, FISH_KIND, XMAS, PETS, EGGS, PET, TODAY, PARTY,
+  FISH_SIZE, FISH_KIND, XMAS, PETS, EGGS, PET, TODAY, PARTY, STORY,
   // 小写别名，给界面写起来顺手
   items: ITEMS, crops: CROPS, fish: FISH, nodes: NODES, recipes: RECIPES, spots: SPOTS, crafts: CRAFTS, furniture: FURNITURE,
 };

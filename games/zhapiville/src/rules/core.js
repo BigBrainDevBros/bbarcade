@@ -102,6 +102,7 @@ export const MSG = {
   bad_egg: '没有这种蛋',
   eggs_full: '排着队的蛋够多了',
   bad_pet: '没有这只小动物',
+  no_letter: '这封信还没寄到',
   no_gift: '今天的已经拿过了',
   bad_party: '这一局不算数',
   party_soon: '上一局刚完，歇一下',

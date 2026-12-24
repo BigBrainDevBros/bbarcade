@@ -269,6 +269,7 @@ function make({ game, art, effects, player, peers, view, cur, myUid, blocked }) 
     if (w > 0) { if (v.phase === 'after') game.ui.toast('歇一下，' + Math.ceil(w / 1000) + ' 秒以后再敲', 'info'); else game.ui.toast('这一局还没完', 'info'); return false; }
     if (!which) { if (self.picker) return self.picker(); which = (game.state && game.state.party && game.state.party.n % 2) ? 'slime' : 'star'; }
     if (!f.ring(which)) return false;
+    game.emit('ring');
     player.play('use', 260); return true;
   }
   function bellHint() { const f = bind(), v = f.view(); if (v.phase === 'after') return { text: '钟 · 歇一下', can: false }; return v.phase === 'none' ? { text: '敲钟玩一局', can: true } : { text: PARTY.games[v.game].name, can: false }; }

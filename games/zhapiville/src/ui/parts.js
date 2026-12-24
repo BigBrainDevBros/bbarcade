@@ -9,5 +9,6 @@
    today：今天的三件小事和窝里的蛋（左边一张小卡），隔了一阵回来时上面一条「你不在的时候」，都不是面板。
    way：指路。左上角的小卡、快捷栏右边的剑，不是面板；世界里的光带和牌子在 world/guide.js。
    lessons：一步一步教新玩家（快捷栏上面那一条、指着按钮的小手），课表在 src/guide/lessons.js；要排在 way 后面。
+   story：开头剧情和上一个住户的信。
    不是面板的共用文件（info.js、fishcard.js、sheet2d.js）不登记，谁用谁 import。 */
 export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite', 'xmas', 'chat', 'pet', 'party', 'today', 'way', 'lessons'];

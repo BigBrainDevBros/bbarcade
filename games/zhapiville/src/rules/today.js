@@ -8,7 +8,7 @@ import { warmMut } from './pet.js';
 
 function choose(st, day) {
   if (Number.isFinite(st.createdAt) && dayIndex(st.createdAt) === day) return TODAY.first.slice();
-  const seed = hashStr('today:' + st.uid), left = Object.keys(TODAY.pool), out = [];
+  const seed = hashStr('today:' + st.uid), left = Object.keys(TODAY.pool).filter((k) => k !== 'craft' || (st.crafts || []).some((c) => c === 'wood' || c === 'tailor')), out = [];
   for (let i = 0; out.length < TODAY.count && left.length; i++) out.push(left.splice(Math.floor(randAt(seed, day * 8 + i) * left.length), 1)[0]);
   return out;
 }

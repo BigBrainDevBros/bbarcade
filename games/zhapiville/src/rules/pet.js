@@ -25,7 +25,7 @@ export function goodPet(p) {
   const e = p.egg;
   if (e === null) out.egg = null;
   else if (e && typeof e === 'object' && has(EGGS, e.kind)) { const need = int(e.need, 1, 99, EGGS[e.kind].need); out.egg = { kind: e.kind, warm: int(e.warm, 0, need, 0), need }; }
-  out.next = Array.isArray(p.next) ? p.next.filter((k) => typeof k === 'string' && has(EGGS, k)).slice(0, PET.queue) : [];
+  out.next = Array.isArray(p.next) ? p.next.filter((k) => typeof k === 'string' && has(EGGS, k)).slice(0, PET.queue + 4) : [];
   out.own = Array.isArray(p.own) ? p.own.filter((o) => o && typeof o === 'object' && typeof o.id === 'string' && has(PETS, o.id) && Number.isInteger(o.c) && o.c >= 0 && o.c < PETS[o.id].c)
     .filter((o, i, a) => a.findIndex((x) => x.id === o.id && x.c === o.c) === i).map((o) => ({ id: o.id, c: o.c, day: int(o.day, -1, 1e7, -1) })) : [];
   out.out = int(p.out, -1, out.own.length - 1, out.own.length ? 0 : -1);
@@ -108,6 +108,13 @@ export function eggBuy(st, a, now, ev) {
   coinsMut(st, -EGGS[a.kind].coins, ev);
   if (p.egg) p.next.push(a.kind); else { p.egg = newEgg(a.kind); settle(p); }
   ev.push({ type: 'egg_buy', kind: a.kind, queued: p.next.length });
+}
+
+/** 送一颗好蛋：窝空着就放进去，不然排队（送的不受排队上限管） */
+export function gainEggMut(st, kind, now, ev) {
+  const p = open(st, now);
+  if (p.egg) p.next.push(kind); else { p.egg = newEgg(kind); settle(p); }
+  ev.push({ type: 'egg_gain', kind, queued: p.next.length });
 }
 
 /** pet_out { i }：带哪一只出门（-1 = 都留在家） */
