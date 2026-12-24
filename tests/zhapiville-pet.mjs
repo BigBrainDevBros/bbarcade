@@ -121,11 +121,14 @@ section('旧存档、写坏的存档');
   let bad = null;
   for (const p of bads) try {
     const s = rules.normalize({ ...fresh(), pet: JSON.parse(JSON.stringify(p)) }), q = s.pet, v = view(s);
-    if (q.egg && !(EGGS[q.egg.kind] && q.egg.warm >= 0 && q.egg.warm <= q.egg.need)) throw new Error('蛋不对'); if (q.next.length > PET.queue || q.own.some((o) => !PETS[o.id] || !(o.c < PETS[o.id].c)) || q.out >= q.own.length || q.bank > 99) throw new Error('没洗干净');
+    if (q.egg && !(EGGS[q.egg.kind] && q.egg.warm >= 0 && q.egg.warm <= q.egg.need)) throw new Error('蛋不对'); if (q.next.length > PET.queue + 4 || q.own.some((o) => !PETS[o.id] || !(o.c < PETS[o.id].c)) || q.out >= q.own.length || q.bank > 99) throw new Error('没洗干净');
     if (!v || JSON.stringify(petRules.goodPet(q)) !== JSON.stringify(q)) throw new Error('洗两遍不一样');
     act(s, { type: 'egg_pat' });
   } catch (e) { bad = JSON.stringify(p) + '：' + e.message; break; }
   ok(!bad, bads.length + ' 种写坏的都洗得干净' + (bad ? '：' + bad : ''));
+  /* 买蛋最多排 PET.queue 颗；送的蛋不受这个管，存档里多留 4 颗的地方，再多就是写坏的 */
+  const line = petRules.goodPet({ next: Array(40).fill('gold') }).next, gifts = fresh(); for (let i = 0; i < PET.queue + 1; i++) petRules.gainEggMut(gifts, 'star', NOW, []);
+  ok(line.length === PET.queue + 4 && rules.normalize(gifts).pet.next.length === PET.queue + 1, '排队的蛋：最多认 ' + (PET.queue + 4) + ' 颗；送来的超过买蛋的上限也一颗不丢');
   ok(petRules.goodPet(bads[10]).own.length === 1 && petRules.goodPet(bads[10]).out === 0, '写坏的一串里，好的那只还在');
 }
 

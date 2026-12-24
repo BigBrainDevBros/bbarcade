@@ -356,10 +356,14 @@ section('帮浇水');
   /* 没体力的人 */
   const tired = await enter({ name: '累坏了', patch: { stamina: 0, staminaDay: today() } });
   await tired.b.town.members('T1');
-  ok(tired.st.town === 'T2' && code(await tired.b.help.water(B.uid, 5, 1)) === 'no_stamina' && rowsOf('cz_helps').length === 9, '没体力：帮不了，库里也没记（跨城串门也一样）');
+  const tx = tired.st.xp;
+  r = await tired.b.help.water(B.uid, 5, 1);
+  ok(tired.st.town === 'T2' && r.ok && rowsOf('cz_helps', (h) => h.from_uid === tired.uid && h.x === 5 && h.y === 1).length === 1 && rowsOf('cz_helps').length === 10, '没体力：照样帮得成，库里记了一笔（跨城串门也一样）');
+  ok(rules.staminaNow(tired.st, clock.now) === 0 && tired.st.helps.n === 1 && tired.st.xp === tx && tired.st.xpBit === C.SMALL_XP.help * C.STAMINA.tiredXp, '体力不会变成负的，经验只有一半（零头先攒着），一样算今天帮过一次');
+  ok(code(await tired.b.help.water(B.uid, 5, 1)) === 'not_dry' && rowsOf('cz_helps').length === 10, '没体力也不能把同一格刷两遍');
   tired.b.destroy();
   await B.b._settle();
-  ok(B.evs('helped').reduce((a, e) => a + e.n, 0) === 10 && Object.values(B.st.plot.cells).filter((c) => c.wetUntil > clock.now).length === 10, 'B 把 10 格都收下了');
+  ok(B.evs('helped').reduce((a, e) => a + e.n, 0) === 11 && Object.values(B.st.plot.cells).filter((c) => c.wetUntil > clock.now).length === 11, 'B 把 11 格都收下了（阿明 10 格，累坏了 1 格）');
 }
 
 /* ================================================================== 留言本 */
