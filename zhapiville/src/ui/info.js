@@ -5,8 +5,8 @@ import { CRAFT_KINDS, craftSkill, WEAPONS, SHOES, HUNT } from '../data/content.j
 
 /** 第二批面板的样式（类名一律 .tn-v-*）；B 的 panels-b.css 也顺手挂上，好复用卡片里的原料小条 */
 export function cssV2() {
-  useCss('tn-b-css', new URL('./panels-b.css?v=4c8fa03927df', import.meta.url).href);
-  useCss('tn-v-css', new URL('./panels-v2.css?v=4c8fa03927df', import.meta.url).href);
+  useCss('tn-b-css', new URL('./panels-b.css?v=1226ab91a251', import.meta.url).href);
+  useCss('tn-v-css', new URL('./panels-v2.css?v=1226ab91a251', import.meta.url).href);
 }
 
 /** 手艺的顺序就是内容表 CRAFT_KINDS 的顺序（以后加手艺，这里自动多一张卡） */
@@ -96,8 +96,8 @@ export function itemUse(id, C) {
   const it = C.ITEMS[id];
   if (!it) return '';
   const fixed = {
-    kit2: '背包里有它就能进二级野外，不会用掉。',
-    kit3: '背包里有它就能进三级野外，不会用掉。',
+    kit2: '背包里有它就能进深林，不会用掉。',
+    kit3: '背包里有它就能进雪山，不会用掉。',
     hoe2: '背包里有它，锄地不费体力。',
     can2: '背包里有它，浇一次水多湿 2 小时。',
     rod2: '背包里有它，咬钩更快，钓得更好。',
@@ -109,17 +109,17 @@ export function itemUse(id, C) {
     f_train: '摆在家里，小火车一圈圈地跑。也能拿去交易行，和别人换铜板。',
     ore_copper: '锻造剑和跑鞋的料。野外带橙色矿纹的石头里挖，打史莱姆有时也掉。',
     ore_iron: '锻造好剑好跑鞋的料。精通采矿才挖得动，打蘑菇怪、紫史莱姆有时也掉。',
-    ore_gold: '锻造金剑、金翅靴的料。二级野外的金矿，精通采矿才挖得动。',
+    ore_gold: '锻造金剑、金翅靴的料。深林里的金矿，精通采矿才挖得动。',
     gel: '史莱姆身上掉的，锻造铜剑、铜扣靴要用，也能卖。',
     spore: '蘑菇怪身上掉的，锻造铁剑、铁掌靴要用，也能卖。',
-    fluff: '三级野外雪绒球身上掉的，锻造金剑、金翅靴要用。',
+    fluff: '雪山上雪绒球身上掉的，锻造金剑、金翅靴要用。',
   };
   if (fixed[id]) return fixed[id];
-  if (WEAPONS[id]) return '放在背包里就行，出了镇门会自动把最好的一把拿在手上，按 E 挥。一刀 ' + WEAPONS[id].dmg + ' 点' + (WEAPONS[id].dmg > HUNT.unskilled ? '（没精通打怪只算 ' + HUNT.unskilled + ' 点）' : '') + '。';
+  if (WEAPONS[id]) return '放在背包里就行，到了野外会自动把最好的一把拿在手上，按 E 挥。一刀 ' + WEAPONS[id].dmg + ' 点' + (WEAPONS[id].dmg > HUNT.unskilled ? '（没精通打怪只算 ' + HUNT.unskilled + ' 点）' : '') + '。';
   if (SHOES[id]) return '背包里有就穿着，自动穿最好的一双。按住 Shift 跑，' + runText(SHOES[id].run) + '。';
   if (it.cat === 'cloth') return it.slot === 'hat' ? '“穿上”以后解锁这顶帽子，在衣柜里随时换。' : '“穿上”以后解锁这个颜色，在衣柜里随时换。';
   if (it.cat === 'furniture') return '回家以后在快捷栏里选它，对着地板按 E 摆。';
-  if (it.cat === 'forage' && it.rare) return (it.rare === 3 ? '三级' : '二级') + '野外才有的好东西，做高级工具、衣服、新菜要用。';
+  if (it.cat === 'forage' && it.rare) return (it.rare === 3 ? '雪山' : '深林') + '里才有的好东西，做高级工具、衣服、新菜要用。';
   return '';
 }
 

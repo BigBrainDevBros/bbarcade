@@ -12,7 +12,10 @@
    所以别人写的东西读进来一律先洗一遍（名字、外观、地、家具、留言），形状不对的丢掉，绝不直接拿来用。
 
    看得见彼此走动：每个地方一个 Realtime 频道 'cz:<地方>'。presence 报“谁在这儿、长什么样”，
-   broadcast 报位置（动了才报，每秒最多 4 次；人多就慢一点；有新人进来时补报一次）。Realtime 连不上时退一步：每 5 秒把位置写进 cz_players，
+   broadcast 报位置（动了才报，每秒最多 4 次；人多就慢一点；有新人进来时补报一次）。
+   大地图上地方和地方是连着的：我只在自己站的那个地方报（在场和位置），画面边上看得见的隔壁几个地方只听不说；
+   走过边界时先进新的、再出旧的，频道不断（见下面“在场”那一段）。
+   Realtime 连不上时退一步：每 5 秒把位置写进 cz_players，
    别人每 4 秒读一次 —— 慢一点，但还是看得见。 */
 import { CROPS, FURNITURE, ITEMS, LOOK, PLOT, ECON, PETS } from '../data/content.js';
 import { cleanText } from '../rules/text.js';
@@ -30,7 +33,19 @@ const BEAT_SLOW_MS = 5000;    // Realtime 不通时多久把位置写一次库
 const POLL_MS = 4000;         // Realtime 不通时多久读一次别人的位置
 const POS_MS = 250;           // 位置广播的最小间隔（人少的时候）
 const POS_EACH_MS = 100;      // 人多了就报得慢一点：每多一个人，间隔加这么多（实时连接每秒能走的条数有上限）
+const ROOM_PER_S = 80;        // 眼前这些人全在走的时候，大家加起来每秒最多过多少条（免费档整个项目每秒 100 条，收和发都算）
+const POS_SLOW_MS = 5000;     // 再挤，自己的位置也至少这么久报一次
 const KEEP_MS = 15000;        // 站着不动时多久补报一次
+const SEEN_MS = 30000;        // 读库时多久没动静的人不算在场：实时通着的人 25 秒才写一次库，比这再短他就会一闪一闪
+const WATCH_MAX = 4;          // 除了自己站的地方，最多再听几个地方
+const LINGER_MAX = 3;         // 刚走开、还没退掉的最多留几个
+const DROP_MS = 10000;        // 不用听了以后多久才真的退出来：在边界上来回走，不会一直进进出出
+const GRACE_MS = 2000;        // 从一个地方出来、还没在另一个地方出现的人，先替他留这么久
+const EARLY_MS = 3000;        // 位置比“他进来了”先到的人，先认这么久
+const OUT_MS = 3000;          // 新地方迟迟进不去：最多等这么久，就从旧的那边出来（人已经不在那儿了）
+const CALLS = 4, CALL_MS = 6500;   // 一个频道里报“我在 / 我走了”的次数：服务器一条频道只给 5 次、每 6 秒补 1 次，用完了会把频道关掉；这里留一点余地
+const SETTLE_MS = 3000;       // 站定这么久，就把站的地方写进库里：刚开始听这个地方的人靠它知道我站哪儿
+const SETTLE_GAP = 10000;     // 这种写法最多多久一次
 const PUBLISH_MS = 8000;      // 公开资料最多多久交一次
 const IDLE_MS = 180000;       // 这么久没碰过键盘鼠标：人走开了，别再让别人看见我杵在那儿
 const HIDE_MS = 15000;        // 切到别的标签页这么久：也算走开了（切一下就回来的不算）
@@ -346,52 +361,235 @@ export function createLive(opts) {
     return rows.length ? { ok: true } : { ok: false, code: 'not_mine' };
   }
 
-  /* ---------- 在场：看得见同一个地方的别的玩家 ---------- */
-  let channel = null, sceneKey = '', meta = null, pos = { x: 0, y: 0, dir: 'down', anim: 'idle' };
+  /* ---------- 在场：看得见附近的别的玩家 ----------
+     places：现在开着的频道，一个地方一个。own 是我站的那个地方：只有它知道“我在这儿”、只往它那里报位置，坐标是那个地方自己的。
+     别的都是只听不说的：watch() 点名要的，和刚走开、还没退掉的。
+     没刷新的老页面只认“presence 里有的人 + pos 广播”，所以走到新的地方照旧是 track + pos，老页面照样看得见。
+
+     服务器对 track / untrack 管得很紧（每条频道 5 次、6 秒补 1 次，超了就关频道）。在边界上来回走几趟就用完了，
+     所以自己记着数：快没了就把这条频道退掉重进一次 —— 退掉等于 untrack，重进以后次数是满的。这样永远不会有“人走了、影子还留在那边”。 */
+  const places = new Map();      // key → { key, ch, up 通没通, upAt, openedAt, synced, tracked 我报没报在这儿, fullAt, dropAt, folk, gone, timer, dead }
+  const closing = new Map();     // key → 正在退的那一条。同一个名字没退干净就再要，supabase 给的还是旧的那条，永远接不通；所以要等
+  let own = null, sceneKey = '', meta = null, pos = { x: 0, y: 0, dir: 'down', anim: 'idle' }, wanted = [];
   let away = false;              // 人走开了（见下面“人走开了没有”）
-  let live = false, joinedAt = 0, lastPos = 0, lastSent = '', posTimer = null, beatTimer = null, pollTimer = null, helloTimer = null;
+  let lastPos = 0, lastSent = '', gapMs = POS_MS, posTimer = null, posSoon = false, beatTimer = null, pollTimer = null, helloTimer = null, outTimer = null, peekTimer = null;
+  let movedAt = 0, beatAt = 0, rowAt = '', settleTimer = null, sweepTimer = null, sweepAt = 0;
   const peerSubs = new Set();
-  const rt = new Map();      // Realtime 来的：uid → { name, look, x, y, dir, anim, emote, emoteAt }
-  let slow = new Map();      // 读库来的（Realtime 不通时）
+  const lastAt = new Map();      // uid → { at 上次说他在哪儿, was 再上次, since }
+  let crowd = [];                // 上次交出去的那些人最近一次挪地方是什么时候（算报得多勤用）
+  const live = () => !!(own && own.up);
+  const quiet = (p) => { try { return Promise.resolve(p).then(() => {}, () => {}); } catch (e) { return Promise.resolve(); } };
+  const unref = (t) => { if (t && typeof t.unref === 'function') t.unref(); return t; };
   const small = (v, hi) => (Number.isInteger(v) && v > 0 && v <= hi ? v : 0);
   const cleanPos = (p) => ({ x: Math.round(num(p && p.x)), y: Math.round(num(p && p.y)), dir: ['up', 'down', 'left', 'right'].includes(p && p.dir) ? p.dir : 'down', anim: p && p.anim === 'use' ? 'use' : 'idle', emote: p && typeof p.emote === 'string' && /^emote_[a-z]{1,12}$/.test(p.emote) ? p.emote : '', emoteAt: num(p && p.emoteAt), w: small(p && p.w, 5), s: small(p && p.s, 999), shoe: small(p && p.shoe, 4), run: small(p && p.run, 1), pet: petTag(p && p.pet) });
   /* w = 在野外手上拿着哪一档（0 没拿，1 木棍 … 5 金剑），s = 挥到第几下了：只认不大的整数，别的当 0。
      shoe = 跑鞋是第几档（0 没穿），run = 是不是在跑。老页面不认这几样，会自己丢掉 */
-  function firePeers() {
-    const out = new Map(live ? rt : slow);
-    out.delete(uid);
-    for (const fn of peerSubs) { try { fn(out); } catch (e) { /* 不管 */ } }
+
+  /* ---- 开频道、退频道 ---- */
+  function shut(key, ch) {
+    let r = null;
+    try { r = db.removeChannel(ch); } catch (e) { /* 不管 */ }
+    const p = quiet(r).then(() => { if (closing.get(key) === p) closing.delete(key); });      // 最多十秒一定有回话（supabase 自己会算超时）
+    closing.set(key, p);
   }
+  function open(key) {
+    let c = places.get(key);
+    if (!c) { c = { key, ch: null, up: false, upAt: 0, openedAt: Date.now(), synced: false, tracked: false, fullAt: 0, dropAt: 0, folk: new Map(), gone: new Map(), timer: null, dead: false }; places.set(key, c); wire(c); }
+    c.dropAt = 0;
+    return c;
+  }
+  function close(c) {
+    c.dead = true; places.delete(c.key);
+    if (c.timer) { clearTimeout(c.timer); c.timer = null; }
+    const ch = c.ch; c.ch = null; c.up = c.tracked = false;
+    if (ch) shut(c.key, ch);
+  }
+  /** 退掉重进（人还留着，看不出来）：“我在 / 我走了”的次数用完的时候 */
+  function swap(c) { const ch = c.ch; c.ch = null; c.up = c.tracked = false; c.openedAt = Date.now(); if (ch) shut(c.key, ch); wire(c); }
+  function wire(c) {
+    if (c.dead || dead || c.ch || !db.channel) return;
+    const wait = closing.get(c.key);
+    if (wait) { wait.then(() => wire(c)); return; }
+    let ch;
+    try { ch = db.channel('cz:' + c.key, { config: { presence: { key: uid }, broadcast: { self: false } } }); } catch (e) { return; }
+    c.ch = ch;
+    try {
+      ch.on('presence', { event: 'sync' }, () => syncPresence(c, ch));
+      ch.on('broadcast', { event: 'pos' }, (msg) => { if (c.ch === ch) onPos(c, msg && msg.payload); });
+      ch.subscribe((status) => {
+        if (c.ch !== ch) return;
+        if (status === 'SUBSCRIBED') {
+          c.up = true; c.upAt = Date.now(); c.synced = c.tracked = false; c.fullAt = 0;     // 断了自己接回来的也走这里：服务器那边是新的一条，要重新报到
+          if (c === own) stepIn();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          const was = c.up; c.up = c.tracked = false;
+          /* 出错、超时 supabase 会自己再连；CLOSED 是服务器把这条关了，不会自己回来，过一会儿重新开 */
+          if (status === 'CLOSED') { c.ch = null; if (c.timer) clearTimeout(c.timer); c.timer = unref(setTimeout(() => { c.timer = null; wire(c); }, 5000 + Math.floor(Math.random() * 5000))); }
+          if (was && c === own) beat(true);
+        }
+      });
+    } catch (e) { c.ch = null; }
+  }
+
+  /* ---- 我在这儿 / 我走了 ---- */
+  /** 这条频道还能不能再报一次在场（和服务器一样的算法） */
+  function spend(c) { const now = Date.now(), t = Math.max(c.fullAt, now); if (t - now > (CALLS - 1) * CALL_MS) return false; c.fullAt = t + CALL_MS; return true; }
+  /** 这里的人站在哪儿我都已经知道了（听了一阵了）：报到时带上 k，大家就不用为我各自补报一遍 */
+  function known(c) { if (!c.synced) return false; if (Date.now() - c.upAt > KEEP_MS * 2) return true; for (const e of c.folk.values()) if (e.heard < 2) return false; return true; }
+  function trackMe(c) {
+    if (!c.up || away || !meta) return;
+    if (!spend(c)) { swap(c); return; }                 // 接上以后会再走到 stepIn
+    c.tracked = true;
+    let r = null;
+    try { r = c.ch.track({ ...meta, ...cleanPos(pos), ...(known(c) ? { k: 1 } : {}) }); } catch (e) { /* 不管 */ }
+    quiet(r).then(() => { if (own === c && c.tracked) stepOut(); });
+  }
+  function untrackMe(c) {
+    if (!c.tracked) return;
+    c.tracked = false;
+    if (!c.up) return;
+    if (!spend(c)) { swap(c); return; }
+    try { quiet(c.ch.untrack && c.ch.untrack()); } catch (e) { /* 不管 */ }
+  }
+  /** 我站的地方通了（或者人回来了）：报到，再报位置 */
+  function stepIn() {
+    if (away || !live()) return;
+    if (own.tracked) stepOut(); else trackMe(own);
+    sendPos(true);
+  }
+  /** 新地方已经报上到了：从别的地方出来 */
+  function stepOut() { if (outTimer) { clearTimeout(outTimer); outTimer = null; } for (const c of [...places.values()]) if (c !== own) untrackMe(c); }
+
+  /* ---- 收 ---- */
   /* 名字以库里的为准，presence 里报的只用来看“是不是改过名” */
-  const names = peerNames(people, () => { for (const [key, p] of rt) rt.set(key, { ...p, name: names.get(key) }); if (live) firePeers(); });
-  function syncPresence(ch) {
-    if (channel !== ch) return;
-    const st = (ch.presenceState && ch.presenceState()) || {};
-    const here = new Set(), said = [];
-    let newcomer = false;
+  const names = peerNames(people, () => firePeers());
+  function syncPresence(c, ch) {
+    if (c.ch !== ch) return;
+    const st = (ch.presenceState && ch.presenceState()) || {}, now = Date.now(), first = !c.synced;
+    const here = new Set();
+    let newcomer = false, ask = false;
     for (const [key, metas] of Object.entries(st)) {
       if (key === uid || !UUID.test(key) || !Array.isArray(metas) || !metas.length) continue;
       const m = metas[metas.length - 1] || {};
       here.add(key);
-      const old = rt.get(key);
-      if (!old) newcomer = true;
-      said.push([key, cleanName(m.name)]);
-      rt.set(key, { ...(old || cleanPos(m)), name: names.get(key), look: cleanLook(m.look) });
+      let old = c.folk.get(key);
+      if ((!old || old.early) && m.k !== 1) newcomer = true;
+      /* heard：他的位置有多可信。2 = 听他自己报的；1 = 刚进来时报的、或者库里记的；0 = 我来之前他就在了，presence 里那个是他进来时的位置，早就不对了 */
+      if (!old) old = { ...cleanPos(m), seen: now, movedAt: now, heard: first ? 0 : 1 };
+      if (!old.heard) ask = true;
+      c.folk.set(key, { ...old, look: cleanLook(m.look), said: cleanName(m.name), name: '', early: 0, polled: false });
+      c.gone.delete(key);
     }
-    names.sync(said);
-    for (const key of [...rt.keys()]) if (!here.has(key)) rt.delete(key);
+    c.synced = true;
+    for (const [key, e] of [...c.folk]) {
+      if (here.has(key) || (e.early && now - e.early < EARLY_MS)) continue;
+      c.folk.delete(key);
+      if (places.size > 1) { c.gone.set(key, { e, until: now + GRACE_MS }); wake(now + GRACE_MS); }       // 也许正往隔壁走：等一等。只听一个地方的时候等了也没用
+    }
+    sayNames();
     // 刚进来的人还不知道我站哪儿：补报一次。错开一点，别一屋子人同一刻一起发
-    if (newcomer && live && !helloTimer) helloTimer = setTimeout(() => { helloTimer = null; sendPos(true); }, 200 + Math.floor(Math.random() * 1000));
+    if (newcomer && c === own && c.up && !helloTimer) helloTimer = setTimeout(() => { helloTimer = null; sendPos(true); }, 200 + Math.floor(Math.random() * 1000));
+    /* 只听不说的地方，那边的人不知道我在听，不会补报：去库里看一眼他们站在哪儿（老页面也写库，一样管用） */
+    if (ask && c !== own && !peekTimer) peekTimer = setTimeout(() => { peekTimer = null; peek(); }, 60);
     firePeers();
   }
+  const sayNames = () => { const l = new Map(); for (const c of places.values()) for (const [id, e] of c.folk) if (!e.polled) l.set(id, e.said); names.sync([...l]); };
+  /** 在别的地方（或者刚从哪儿出来）的这个人 */
+  function elsewhere(id) { for (const c of places.values()) { const e = c.folk.get(id) || (c.gone.get(id) || {}).e; if (e && !e.polled) return e; } return null; }
+  function onPos(c, p) {
+    if (!p || typeof p.u !== 'string' || p.u === uid) return;
+    const now = Date.now();
+    let e = c.folk.get(p.u);
+    if (!e) {      // 位置比“他进来了”先到（那种消息服务器要攒一攒才发）：是我认得的人就先认下，不认得的照旧不理
+      const o = elsewhere(p.u); if (!o) return;
+      e = { look: o.look, said: o.said, name: '', early: now, movedAt: now }; wake(now + EARLY_MS);
+    }
+    const n = cleanPos(p);
+    c.folk.set(p.u, { ...e, ...n, seen: now, heard: 2, movedAt: n.x !== e.x || n.y !== e.y ? now : e.movedAt });
+    firePeers();
+  }
+  async function peek() {
+    const cs = [...places.values()].filter((c) => c.up && c !== own && [...c.folk.values()].some((e) => !e.heard));
+    if (!cs.length) return;
+    let rows = null;
+    try { rows = await q(T('cz_players').select('uid,scene,x,y,dir').in('scene', cs.map((c) => c.key)).gt('seen_at', new Date(serverNow() - ONLINE_MS).toISOString()).limit(80)); } catch (e) { return; }
+    if (dead) return;
+    const at = new Map((rows || []).map((r) => [String(r.uid), r]));
+    let changed = false;
+    for (const c of cs) for (const [id, e] of c.folk) {
+      if (e.heard) continue;                                   // 等回话的当口他自己报过了：听他的
+      const r = at.get(id), v = r && r.scene === c.key ? cleanPos(r) : null;
+      c.folk.set(id, { ...e, ...(v ? { x: v.x, y: v.y, dir: v.dir } : {}), heard: 1 }); if (v) changed = true;
+    }
+    if (changed) firePeers();
+  }
+  /** 几个地方合成一份：一个人只出现一次，听最新的那一处；刚出来还没到的，先留在原地一小会儿 */
+  function firePeers() {
+    if (dead) return;
+    const now = Date.now(), best = new Map(), out = new Map();
+    for (const c of places.values()) for (const [id, e] of c.folk) { const b = best.get(id); if (!b || e.seen > b.e.seen) best.set(id, { e, at: c.key }); }
+    const left = new Map();
+    for (const c of places.values()) for (const [id, g] of c.gone) { if (best.has(id) || g.until <= now) continue; const b = left.get(id); if (!b || g.e.seen > b.e.seen) left.set(id, { e: g.e, at: c.key }); }
+    for (const [id, b] of left) best.set(id, b);
+    best.delete(uid);
+    crowd = [];
+    for (let [id, b] of best) {
+      const l = lastAt.get(id);
+      if (!l) lastAt.set(id, { at: b.at, was: '', since: now });
+      else if (l.at !== b.at) {
+        /* 刚说他到了 B，紧跟着又来一条 A 的：多半是旧的那条在路上落在了后面，不信；真的走回去了，马上会有下一条 */
+        const c = l.was === b.at && now - l.since < 600 ? places.get(l.at) : null, still = c && c.folk.get(id);
+        if (still) { b = { e: still, at: l.at }; wake(l.since + 600); } else lastAt.set(id, { at: b.at, was: l.at, since: now });
+      }
+      const { seen, heard, movedAt: mv, early, polled, said, name, ...p } = b.e;
+      crowd.push(mv);
+      out.set(id, { ...p, name: polled ? name : names.get(id), at: b.at });
+    }
+    for (const id of [...lastAt.keys()]) if (!out.has(id)) lastAt.delete(id);
+    for (const fn of [...peerSubs]) { try { fn(new Map(out)); } catch (e) { /* 不管 */ } }
+  }
+  /** 到点要收拾的事（留着的人到时候了、不用听的地方该退了）：只定一个闹钟，定在最早的那件 */
+  function wake(at) { if (dead || (sweepTimer && sweepAt <= at)) return; if (sweepTimer) clearTimeout(sweepTimer); sweepAt = at; sweepTimer = unref(setTimeout(sweep, Math.max(1, at - Date.now()))); }
+  function sweep() {
+    sweepTimer = null;
+    const now = Date.now();
+    let next = Infinity;
+    for (const c of [...places.values()]) {
+      if (c !== own && c.dropAt) { if (c.dropAt <= now) { close(c); continue; } next = Math.min(next, c.dropAt); }
+      for (const [id, g] of c.gone) { if (g.until <= now) c.gone.delete(id); else next = Math.min(next, g.until); }
+      for (const [id, e] of c.folk) if (e.early) { if (now - e.early >= EARLY_MS) c.folk.delete(id); else next = Math.min(next, e.early + EARLY_MS); }
+    }
+    if (next < Infinity) wake(next);
+    firePeers();
+  }
+
+  /* ---- 发 ---- */
   function sendPos(force) {
-    posTimer = null;
-    if (!channel || !live || away) return;
+    if (posTimer) { clearTimeout(posTimer); posTimer = null; }
+    if (!live() || away) return;
     const p = cleanPos(pos), text = JSON.stringify(p);
     if (!force && text === lastSent) return;
     lastSent = text; lastPos = Date.now();
-    try { channel.send({ type: 'broadcast', event: 'pos', payload: { u: uid, ...p } }); } catch (e) { /* 不管 */ }
+    try { quiet(own.ch.send({ type: 'broadcast', event: 'pos', payload: { u: uid, ...p } })); } catch (e) { /* 不管 */ }
   }
+  /** 隔多久报一次位置。一条广播算 1 + 听的人数 条，整个项目每秒能过的条数有上限：
+      看得见的人越多越慢（和从前一样）；而且要是这么多人都在走，再按大家加起来不超过 ROOM_PER_S 算。只会比从前慢，不会比从前快。 */
+  function posGap() {
+    const now = Date.now(), n = crowd.length;
+    let m = 1; for (const t of crowd) if (now - t < gapMs * 2 + 1500) m++;
+    return (gapMs = Math.min(POS_SLOW_MS, Math.max(POS_MS, n * POS_EACH_MS, (m * (n + 1) * 1000) / ROOM_PER_S)));
+  }
+  /** 站定了就把位置写进库里一次（平时 25 秒才写一次，刚开始听这个地方的人会看到我还在半路上） */
+  function settle(ms) {
+    if (settleTimer || dead || away) return;
+    settleTimer = unref(setTimeout(() => {
+      settleTimer = null;
+      if (!live() || away || dead || rowAt === rowText()) return;
+      const wait = Math.max(movedAt + SETTLE_MS, beatAt + SETTLE_GAP) - Date.now();
+      if (wait > 0) settle(wait); else beat(true);
+    }, ms));
+  }
+  const rowText = () => { const p = cleanPos(pos); return sceneKey + '|' + p.x + '|' + p.y; };
   /** 隔一阵报一次“我还在这儿”（顺便对一下服务器的钟）。Realtime 不通时报得勤一点，别人靠它看见我 */
   let beatGen = 0;
   function beat(now) {
@@ -402,34 +600,44 @@ export function createLive(opts) {
       beatTimer = null;
       if (me) {
         const p = cleanPos(pos);
+        beatAt = Date.now(); rowAt = rowText();
         try {
           const rows = await q(T('cz_players').update({ scene: sceneKey.slice(0, 60), x: p.x, y: p.y, dir: p.dir }).eq('uid', uid).select('seen_at'));
           const t = Date.parse(rows && rows[0] && rows[0].seen_at);
           if (Number.isFinite(t)) skew = t - Date.now();
-        } catch (e) { /* 下次再报 */ }
+        } catch (e) { rowAt = ''; /* 没写进去，下次再报 */ }
       }
       // 等回话的当口又起了新的一轮（换了地方）或者已经关了：这一轮到此为止，不然每换一次地方就多一轮，越报越勤
       if (away && !dead) signOff();
       if (dead || away || gen !== beatGen) return;
-      beatTimer = setTimeout(run, live ? BEAT_MS : BEAT_SLOW_MS);
-      if (beatTimer && typeof beatTimer.unref === 'function') beatTimer.unref();
+      beatTimer = unref(setTimeout(run, live() ? BEAT_MS : BEAT_SLOW_MS));
     };
-    if (now) run(); else { beatTimer = setTimeout(run, live ? BEAT_MS : BEAT_SLOW_MS); if (beatTimer && typeof beatTimer.unref === 'function') beatTimer.unref(); }
+    if (now) run(); else beatTimer = unref(setTimeout(run, live() ? BEAT_MS : BEAT_SLOW_MS));
   }
+  /** Realtime 没通的那几个地方（自己站的、在听的都算）：读库 */
+  let polling = 0;                 // 上一次什么时候开始读的（0 = 读完了）；网慢的时候别叠着读
   async function pollPeers() {
-    if (!sceneKey || live || Date.now() - joinedAt < 3500) return;
-    const key = sceneKey;
+    const cs = [...places.values()].filter((c) => !c.up && Date.now() - c.openedAt >= 3500);
+    if (!cs.length || (polling && Date.now() - polling < 20000)) return;
+    const mine = polling = Date.now();
     try {
-      const since = new Date(serverNow() - 16000).toISOString();
-      const rows = (await q(T('cz_players').select('uid,name,look,x,y,dir,scene,seen_at').eq('scene', key).gt('seen_at', since).limit(40))) || [];
-      if (key !== sceneKey || live) return;
-      const next = new Map();
-      for (const r of rows) { if (String(r.uid) === uid) continue; next.set(String(r.uid), { ...cleanPos(r), name: cleanName(r.name), look: cleanLook(r.look) }); }
-      slow = next;
-      firePeers();
+      const since = new Date(serverNow() - SEEN_MS).toISOString();
+      const rows = (await q(T('cz_players').select('uid,name,look,x,y,dir,scene,seen_at').in('scene', cs.map((c) => c.key)).gt('seen_at', since).limit(40 * cs.length))) || [];
+      const now = Date.now();
+      for (const c of cs) {
+        if (c.dead || c.up) continue;
+        const next = new Map();
+        for (const r of rows) {
+          const id = String(r.uid); if (id === uid || r.scene !== c.key) continue;
+          const p = cleanPos(r), old = c.folk.get(id), same = old && old.x === p.x && old.y === p.y;       // 没挪过的不算新消息：别盖过别处刚听到的
+          next.set(id, { ...p, look: cleanLook(r.look), name: cleanName(r.name), said: '', early: 0, polled: true, heard: 1, seen: same ? old.seen : now, movedAt: same ? old.movedAt : now });
+        }
+        c.folk = next; c.gone.clear();
+      }
+      if (!dead) firePeers();
     } catch (e) { /* 下次再读 */ }
+    if (polling === mine) polling = 0;
   }
-  const track = (ch) => { try { Promise.resolve(ch.track({ ...meta, ...cleanPos(pos) })).then(() => {}, () => {}); } catch (e) { /* 不管 */ } };
   /* ---------- 人走开了没有 ----------
      页面一直开着、人早就不在了：以前会一直“在线”，别人看见他站在那儿不动，喊也不应。
      现在三分钟没碰键盘鼠标、或者切到别的标签页一会儿，就从大家眼前消失、好友那边也不亮；一动马上回来。
@@ -441,7 +649,7 @@ export function createLive(opts) {
     if (beatTimer) { clearTimeout(beatTimer); beatTimer = null; }
     if (posTimer) { clearTimeout(posTimer); posTimer = null; }
     beatGen++;
-    if (channel && live) { try { Promise.resolve(channel.untrack && channel.untrack()).then(() => {}, () => {}); } catch (e) { /* 不管 */ } }
+    for (const c of [...places.values()]) untrackMe(c);
     signOff();
   }
   /** 库里记成“不在任何地方”。回话的当口人又回来了：再报一次，免得两张条子在路上换了先后 */
@@ -453,7 +661,7 @@ export function createLive(opts) {
   function comeBack() {
     if (!away || dead) return;
     away = false; lastSent = '';
-    if (channel && live) { track(channel); sendPos(true); }
+    stepIn();
     if (sceneKey) beat(true);
   }
   const { win, doc } = page(), INPUTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'];
@@ -468,59 +676,77 @@ export function createLive(opts) {
     idleTimer = setInterval(checkIdle, 5000); if (idleTimer && typeof idleTimer.unref === 'function') idleTimer.unref();
   }
 
+  const keyText = (key) => String(key || '').slice(0, 60);
+  const metaOf = (info) => ({ name: cleanName(info && info.name), look: cleanLook(info && info.look) });
+  /** 不用听的地方排好队等着退；攒多了就先退最早的 */
+  function letGo() {
+    const now = Date.now();
+    for (const c of places.values()) { if (c === own || wanted.includes(c.key)) c.dropAt = 0; else if (!c.dropAt) { c.dropAt = now + DROP_MS; wake(c.dropAt); } }
+    const l = [...places.values()].filter((c) => c.dropAt).sort((a, b) => a.dropAt - b.dropAt);
+    while (l.length > LINGER_MAX) close(l.shift());
+  }
   const presence = {
+    /** 传送：别的地方全退掉，进这一个。先 update(新坐标) 再 join */
     join(key, info = {}) {
       presence.leave();
-      sceneKey = String(key || '').slice(0, 60);
-      meta = { name: cleanName(info.name), look: cleanLook(info.look) };
-      joinedAt = Date.now(); live = false; lastSent = '';
+      if (dead || !keyText(key)) return;
+      sceneKey = keyText(key); meta = metaOf(info); lastSent = '';
+      own = open(sceneKey);
       beat(true);
-      if (!pollTimer && typeof setInterval === 'function') { pollTimer = setInterval(pollPeers, POLL_MS); if (pollTimer && typeof pollTimer.unref === 'function') pollTimer.unref(); }
-      if (!db.channel) return;
-      let ch;
-      try { ch = db.channel('cz:' + sceneKey, { config: { presence: { key: uid }, broadcast: { self: false } } }); } catch (e) { return; }
-      channel = ch;
-      try {
-        ch.on('presence', { event: 'sync' }, () => syncPresence(ch));
-        ch.on('broadcast', { event: 'pos' }, (msg) => {
-          if (channel !== ch) return;
-          const p = msg && msg.payload;
-          if (!p || typeof p.u !== 'string' || p.u === uid || !rt.has(p.u)) return;
-          rt.set(p.u, { ...rt.get(p.u), ...cleanPos(p) });
-          firePeers();
-        });
-        ch.subscribe((status) => {
-          if (channel !== ch) return;
-          if (status === 'SUBSCRIBED') {
-            live = true; slow = new Map();
-            if (!away) track(ch);
-            sendPos(true);
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-            if (live) { live = false; beat(true); }
-          }
-        });
-      } catch (e) { channel = null; }
+      if (!pollTimer && typeof setInterval === 'function') pollTimer = unref(setInterval(pollPeers, POLL_MS));
     },
-    update(p = {}) {
-      pos = { ...pos, ...p };
-      if (!channel || !live) return;
-      const wait = Math.max(POS_MS, rt.size * POS_EACH_MS) - (Date.now() - lastPos);
-      if (wait <= 0) sendPos(false);
-      else if (!posTimer) posTimer = setTimeout(() => sendPos(false), wait);
-    },
-    onPeers(fn) { peerSubs.add(fn); try { fn(new Map()); } catch (e) { /* 不管 */ } return () => peerSubs.delete(fn); },
-    leave() {
+    /** 走过边界：先进新的，再出旧的，中间不断。旧的那个地方接着听（过一阵没人要再退）。先 update(新坐标) 再 move */
+    move(key, info = {}) {
+      key = keyText(key);
+      if (dead || !key) return;
+      if (!own) { presence.join(key, info); return; }
+      const m = metaOf(info), renamed = JSON.stringify(m) !== JSON.stringify(meta);
+      meta = m;
+      if (key === own.key) { if (renamed && live() && !away) trackMe(own); return; }
       if (posTimer) { clearTimeout(posTimer); posTimer = null; }
       if (helloTimer) { clearTimeout(helloTimer); helloTimer = null; }
-      const ch = channel;
-      channel = null; live = false; rt.clear(); slow = new Map(); sceneKey = '';
-      if (ch) { try { Promise.resolve(db.removeChannel(ch)).then(() => {}, () => {}); } catch (e) { /* 不管 */ } }
-      if (!dead) firePeers();   // 走了：告诉界面这里的人都不在眼前了（不然上一个地方的人影会留着）
+      sceneKey = key; lastSent = '';
+      own = open(key);
+      letGo();
+      beat(true);
+      if (outTimer) clearTimeout(outTimer);
+      outTimer = unref(setTimeout(stepOut, OUT_MS));
+      stepIn();                                              // 本来就在听的：现在就报到；还没通的，通了再报
+      firePeers();
+    },
+    /** 除了自己站的地方，还要听哪几个（每次给整份名单，近的在前，最多 4 个）。只听，不说我在那儿。同样的名单叫多少次都行 */
+    watch(keys) {
+      if (dead || !own) return;
+      const l = [];
+      for (const k of Array.isArray(keys) ? keys : []) { const key = keyText(k); if (key && key !== own.key && !l.includes(key) && l.length < WATCH_MAX) l.push(key); }
+      if (l.length === wanted.length && l.every((k, i) => k === wanted[i] && places.has(k))) return;
+      wanted = l;
+      for (const k of l) open(k);
+      letGo();
+    },
+    update(p = {}) {
+      const x = pos.x, y = pos.y;
+      pos = { ...pos, ...p };
+      if (pos.x !== x || pos.y !== y) { movedAt = Date.now(); settle(SETTLE_MS); }
+      if (!live() || away || posTimer) return;
+      const wait = posGap() - (Date.now() - lastPos);
+      if (wait > 0) posTimer = setTimeout(() => { posTimer = null; sendPos(false); }, wait);
+      /* 晚一丁点再发：过边界时是“先 update 新坐标、紧接着 move”，马上发就会把新地方的坐标发到旧地方去，别人看见我闪到老远 */
+      else if (!posSoon) { posSoon = true; Promise.resolve().then(() => { posSoon = false; sendPos(false); }); }
+    },
+    /** fn(Map uid → { name, look, x, y, dir, anim, emote, emoteAt, w, s, shoe, run, pet, at })：at = 他在哪个地方，x、y 是那个地方自己的坐标 */
+    onPeers(fn) { peerSubs.add(fn); try { fn(new Map()); } catch (e) { /* 不管 */ } return () => peerSubs.delete(fn); },
+    leave() {
+      for (const t of [posTimer, helloTimer, outTimer, peekTimer, settleTimer, sweepTimer]) if (t) clearTimeout(t);
+      posTimer = helloTimer = outTimer = peekTimer = settleTimer = sweepTimer = null;
+      own = null; sceneKey = ''; wanted = [];
+      for (const c of [...places.values()]) close(c);
+      firePeers();   // 走了：告诉界面这里的人都不在眼前了（不然上一个地方的人影会留着）
     },
   };
   /* 站着不动也隔一阵补报一次：万一哪一条在路上丢了，别人看到的位置不会一直是错的 */
   let keepTimer = null;
-  if (typeof setInterval === 'function') { keepTimer = setInterval(() => { if (channel && live && Date.now() - lastPos >= KEEP_MS - 1000) sendPos(true); }, KEEP_MS); if (keepTimer && typeof keepTimer.unref === 'function') keepTimer.unref(); }
+  if (typeof setInterval === 'function') keepTimer = unref(setInterval(() => { if (live() && Date.now() - lastPos >= KEEP_MS - 1000) sendPos(true); }, KEEP_MS));
 
   function inviteLink(state) {
     let base = opts.base || '';

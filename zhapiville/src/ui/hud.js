@@ -245,7 +245,7 @@ export function initHud(ui, game) {
   let slots = [];        // 当前快捷栏里的 id，按顺序
   let sig = '';
 
-  /** 现在在哪：'farm'（自己城 / 野外，列种子）、'home'（自己家，列家具）、'away'（广场、别人城、别人家，只有工具） */
+  /** 现在在哪：'farm'（自己城 / 野外 / 镇外的大路，列种子）、'home'（自己家，列家具）、'away'（广场、别人城、别人家，只有工具；坐车去的、走着去的都一样） */
   function mode() {
     const w = game.world;
     if (!w) return 'farm';
@@ -413,7 +413,7 @@ export function initHud(ui, game) {
         toast(who(e.name) + ' 接受了你的邀请，' + (e.town && e.town === game.state.town ? '搬进了' + where + '，成了你的邻居' : where ? '搬进了' + where : '搬来扎啤小镇了'), 'good', 5200);
         aloneAt = 0; drawInvite();
       } else if (e.type === 'invite_welcome') {
-        toast('你和 ' + who(e.name) + ' 成了好友，' + (e.sameTown ? '你们住在同一个镇上' : '对方住在别的镇，坐电车能去串门'), 'good', 5200);
+        toast('你和 ' + who(e.name) + ' 成了好友，' + (e.sameTown ? '你们住在同一个镇上' : '对方住在别的镇，坐电车或者沿大路走过去都能串门'), 'good', 5200);
       }
     }
   });

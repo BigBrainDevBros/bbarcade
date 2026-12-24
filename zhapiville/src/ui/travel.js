@@ -34,7 +34,7 @@ function registerTram(ui, game) {
     const C = game.content, s = game.state, w = game.world || {};
     const fare = (C.ECON && C.ECON.tramFare) || 2;
     const view = w.view || { town: s.town, visiting: false };
-    const here = w.scene === 'plaza' ? 'plaza' : (view.town || s.town);
+    const here = w.scene === 'plaza' ? 'plaza' : w.scene === 'road' ? '' : (view.town || s.town);   /* 在镇外的大路上：哪一站都不是 */
     const tn = (id) => (C.townName ? C.townName(id) : id);
 
     // 顶上：一节电车停在站台上 + 车票价

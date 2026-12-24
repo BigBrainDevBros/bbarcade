@@ -2,9 +2,11 @@
    - 圣诞树：能走过去拆礼物；还没拆时树上头漂着一个小盒子，树在画面外就在屏幕边上指路；
    - 圣诞帽：戴着的人走到哪儿雪花飘到哪儿（自己和别的真人玩家都一样）；
    - 家里的雪花水晶球（整间屋子下雪）和玩具小火车（绕着圈跑）。
+   附近每个地方的树都画（站在镇外也看得见）；屏幕边上的箭头只指我现在这个镇的那棵。飘着的雪花记的是活动坐标，换了原点由 shift 平移。
    领礼物本身在 net/xmas.js，拆的画面在 ui/xmas.js。这里出了错只关掉这里，不影响别的。 */
 import { TILE, Z, zOf } from '../engine/gfx.js';
 import { HOME_W, HOME_H, HOME_ORIGIN } from './maps.js';
+import { dxOf, dyOf } from './near.js';
 
 const BOX = ['mini_r', 'mini_g', 'mini_b'];
 const FLAKES = 54;                       /* 屋里同时飘着几片雪 */
@@ -27,7 +29,12 @@ export function createXmasWorld({ game, art, gfx, effects }) {
     open = !!(v && v.phase === 'open' && !v.mine);
     return open;
   }
-  const treesOf = (scene) => (scene && scene.map.spots ? scene.map.spots.filter((s) => s.kind === 'xmas_tree') : []);
+  /* 每张地图里的树：树在搭地图时就摆好了，找一次记着 */
+  const trees = new WeakMap(), none = [];
+  function treesOf(scene) {
+    const map = scene && scene.map; if (!map || !map.spots) return none;
+    let l = trees.get(map); if (!l) trees.set(map, (l = map.spots.filter((s) => s.kind === 'xmas_tree'))); return l;
+  }
 
   /** 点在树身上也算点到树（树很高，只认脚底那一小块不好点） */
   function treeAt(scene, wx, wy) {
@@ -62,6 +69,8 @@ export function createXmasWorld({ game, art, gfx, effects }) {
     if (!told && time > 2.5 && scene.map.id === 'town' && !game.paused && claimable()) { told = true; game.ui.toast('圣诞树下有你的一份礼物！', 'good'); }
   }
   const leave = () => { flakes.length = 0; };
+  /** 活动坐标的原点换了：身后飘着的雪花一起平移 */
+  function shift(dx, dy) { for (const f of flakes) { f.x += dx; f.y += dy; f.foot += dy; } }
 
   /* 第 i 节车现在在哪儿、朝哪边：绕椭圆顺时针开，车与车隔着差不多一样长的一段路 */
   function carAt(f, i) {
@@ -71,8 +80,9 @@ export function createXmasWorld({ game, art, gfx, effects }) {
     return { x: f.px - ax + cx + rx * Math.cos(a), y: f.py - ay + cy + ry * Math.sin(a), d: ((Math.round(h / (Math.PI / 4)) % 8) + 8) % 8, v: cy + ry * Math.sin(a) };
   }
 
-  /** 画（在 dyn.begin 和 dyn.end 之间叫） */
-  function draw(dyn, scene, furn) {
+  /** 画（在 dyn.begin 和 dyn.end 之间叫）。scene = 我现在这个地方；regions = 附近的地方（不给就只有这一个） */
+  const alone = [null];
+  function draw(dyn, scene, furn, regions) {
     if (!ok) return;
     const v = gfx.view, z = Z.fx - 0.2;
     for (const f of flakes) dyn.add(art.frame('xflake_' + f.k), f.x, f.y, z);
@@ -92,19 +102,20 @@ export function createXmasWorld({ game, art, gfx, effects }) {
       }
       return;
     }
-    const trees = treesOf(scene); if (!trees.length || !claimable()) return;
-    let seen = false;
-    for (const s of trees) {
-      const bob = Math.round(Math.sin(time * 3 + s.x) * 2), y = s.y - s.tall - 13 + bob;
-      dyn.add(art.frame(BOX[Math.floor(time * 0.8) % 3]), s.x, y, Z.fx);
-      dyn.add(art.frame('xptr_2'), s.x, y + 9, Z.fx);
+    if (!claimable()) return;
+    let seen = false; if (!regions) { alone[0] = scene; regions = alone; }
+    for (const r of regions) for (const s of treesOf(r)) {
+      const sx = s.x + dxOf(r), sy = s.y + dyOf(r), bob = Math.round(Math.sin(time * 3 + s.x) * 2), y = sy - s.tall - 13 + bob;
+      dyn.add(art.frame(BOX[Math.floor(time * 0.8) % 3]), sx, y, Z.fx);
+      dyn.add(art.frame('xptr_2'), sx, y + 9, Z.fx);
       const k = Math.floor(time * 3), a = art.anim('xspark');
-      if (a) dyn.add(art.frame(a.frames[Math.floor(time * a.fps) % a.frames.length]), s.x - 14 + ((k * 11) % 29), s.y - 4 - ((k * 23) % Math.max(20, s.tall - 6)), z);
-      if (s.x > v.x + 6 && s.x < v.x + v.w - 6 && y > v.y + 8 && s.y - s.tall * 0.5 < v.y + v.h) seen = true;
+      if (a) dyn.add(art.frame(a.frames[Math.floor(time * a.fps) % a.frames.length]), sx - 14 + ((k * 11) % 29), sy - 4 - ((k * 23) % Math.max(20, s.tall - 6)), z);
+      if (sx > v.x + 6 && sx < v.x + v.w - 6 && y > v.y + 8 && sy - s.tall * 0.5 < v.y + v.h) seen = true;
     }
-    if (seen || scene.map.id !== 'town' || game.paused || (game.world && game.world.guide && game.world.guide.busy())) return;
+    const s = treesOf(scene)[0];
+    if (!s || seen || scene.map.id !== 'town' || game.paused || (game.world && game.world.guide && game.world.guide.busy())) return;
     /* 树不在画面里：在屏幕边上指一下（正在指路时让开，免得两个箭头打架） */
-    const s = trees[0], cx = v.x + v.w / 2, cy = v.y + v.h / 2, dx = s.x - cx, dy = s.y - s.tall * 0.5 - cy;
+    const cx = v.x + v.w / 2, cy = v.y + v.h / 2, dx = s.x + dxOf(scene) - cx, dy = s.y + dyOf(scene) - s.tall * 0.5 - cy;
     const mx = v.w / 2 - 20, top = v.h / 2 - 34, bot = v.h / 2 - 48, my = dy < 0 ? top : bot;
     const k = Math.min(mx / Math.max(1, Math.abs(dx)), my / Math.max(1, Math.abs(dy)), 1), d = ((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8;
     const push = Math.round(Math.abs(Math.sin(time * 4)) * 2), ang = d * (Math.PI / 4), px = cx + dx * k, py = cy + dy * k;
@@ -113,5 +124,5 @@ export function createXmasWorld({ game, art, gfx, effects }) {
   }
 
   const wrap = (fn, d) => { let broken = false; return (...a) => { if (broken) return d; try { return fn(...a); } catch (e) { broken = true; console.warn('[xmas] 出错，先关掉：' + (e && e.message)); return d; } }; };
-  return { hint: wrap(hint, '圣诞树'), claimable: wrap(claimable, false), treeAt: wrap(treeAt, null), tick: wrap(tick), draw: wrap(draw), leave };
+  return { hint: wrap(hint, '圣诞树'), claimable: wrap(claimable, false), treeAt: wrap(treeAt, null), tick: wrap(tick), draw: wrap(draw), leave, shift: wrap(shift) };
 }

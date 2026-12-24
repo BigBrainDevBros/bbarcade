@@ -4,6 +4,9 @@
      抢星星        走过去就捡到，先到先得；蓝的大星值三颗
      大史莱姆进镇   靠近了按 E 或者点它，空手也能打；地上亮红圈的时候躲开，砸到只会被弹开，不掉血
    在别的场景（家里、野外、广场）只收到横幅，按“去”自己走回来（go）。
+   一张大地图：一局只在一个镇里（频道是哪个镇的，f.town）。那个镇在画面附近就画（站在镇外的路上也看得见），人在那个镇里才能捡、能打。
+   走出那个镇不马上断：过几秒没回来才换频道，正玩着的多等一会儿（在边界上来回走不会一断一连）；真走了，玩到哪儿算到哪儿，别人照玩。
+   星星、史莱姆的位置记的是活动坐标：照那个镇现在在哪儿（region.dx / dy）算，原点换了由 shift 平移。
    出错就只关掉这一块：钟还在，别的照常玩。 */
 import { TILE, Z, zOf } from '../engine/gfx.js';
 import { T as G } from './maps.js';
@@ -11,6 +14,7 @@ import { PARTY } from '../data/content.js';
 import { STAR, BOSS, slimePlan, starPlan } from '../rules/party.js';
 import { createFun } from '../net/fun.js';
 import { createLit, nightOf } from './lit.js';
+import { createNear, dxOf, dyOf } from './near.js';
 
 /* ---------------- 位置：只看地图，不看图集，也不看运行时加的东西 ---------------- */
 /* 高的东西背后别落星星（会被挡住）：[多宽, 往上多高]。没写的按小东西算 */
@@ -57,21 +61,22 @@ const HIT_FAR = 30;                       /* 离它的身子多近够得着 */
 const BODY = { rx: 31, ry: 11 };          /* 脚下那一圈：站不进它肚子里 */
 const SLAM = { rx: 52, ry: 30 };          /* 砸下来弹开多大一圈（和地上的红圈差不多） */
 const CROWN_MS = 12000;
+const STAY = 2.5, STAY_PLAY = 9;          /* 进了另一个镇几秒才换频道；正玩着一局的时候 */
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function createParty(ctx) {
-  const { game, art, player, effects } = ctx;
-  const off = { enter() {}, tick() {}, draw() {}, ahead: () => null, at: () => null, hint: () => null, use() {}, bellHint: () => null, ring() {}, go() {}, playing: () => false, lean: () => null, fun: null };
-  let P; try { P = make(ctx); } catch (e) { console.warn('[party] 没开起来：' + (e && e.message)); return { ...off, draw: (dyn) => drawBell(ctx, dyn, 0, 0) }; }
+  const { game, art } = ctx, near = createNear(ctx);
+  const off = { enter() {}, shift() {}, tick() {}, draw() {}, ahead: () => null, at: () => null, hint: () => null, use() {}, bellHint: () => null, ring() {}, go() {}, playing: () => false, lean: () => null, fun: null };
+  let P; try { P = make(ctx, near); } catch (e) { console.warn('[party] 没开起来：' + (e && e.message)); return { ...off, draw: (dyn) => drawBells(art, near, dyn, null, 0) }; }
   let broken = false;
   const safe = (fn, dflt) => (...a) => {
     if (broken) return dflt;
     try { return fn(...a); } catch (e) { broken = true; console.warn('[party] 出错，先关掉敲钟玩一局：' + (e && e.message)); game.emit('party', { type: 'off' }); return dflt; }
   };
   return {
-    enter: safe(P.enter), tick: safe(P.tick), ahead: safe(P.ahead, null), at: safe(P.at, null), hint: safe(P.hint, null), use: safe(P.use), ring: safe(P.ring, false), bellHint: safe(P.bellHint, null), go: safe(P.go),
+    enter: safe(P.enter), shift: safe(P.shift), tick: safe(P.tick), ahead: safe(P.ahead, null), at: safe(P.at, null), hint: safe(P.hint, null), use: safe(P.use), ring: safe(P.ring, false), bellHint: safe(P.bellHint, null), go: safe(P.go),
     /* 钟单独画：这一块坏了，钟也还挂在架子上 */
-    draw(dyn, soft) { try { drawBell(ctx, dyn, broken ? 0 : P.swing(), broken ? 0 : P.ringing()); } catch (e) { /* 没有图 */ } if (!broken) safe(P.draw)(dyn, soft); },
+    draw(dyn, soft) { try { drawBells(art, near, dyn, broken ? null : P.site(), broken ? 0 : P.swing()); } catch (e) { /* 没有图 */ } if (!broken) safe(P.draw)(dyn, soft); },
     get fun() { return broken ? null : P.fun(); },
     /** 界面（ui/party.js）装好了：敲钟时让它打开挑玩法的小窗 */
     onPick(fn) { P.picker = fn; },
@@ -85,28 +90,50 @@ export function createParty(ctx) {
   };
 }
 
-let bellAt = null;
-function drawBell({ art, cur }, dyn, a) {
-  const sc = cur(); if (!sc || sc.map.id !== 'town' || !art.has('bell_b0')) return;
-  if (!bellAt || bellAt.map !== sc.map) { const p = sc.map.props.find((q) => q.frame === 'bell'); bellAt = { map: sc.map, p }; }
-  const p = bellAt.p; if (!p) return;
-  const k = Math.abs(a) < 0.12 ? 0 : (Math.abs(a) < 0.55 ? 1 : 2) + (a < 0 ? 2 : 0), z = zOf(p.y) + 0.0004;
-  dyn.add(art.frame('bell_b' + k), p.x, p.y - 30, z);
-  if (typeof window !== 'undefined' && window.TOWN_XMAS && art.has('bell_snow')) dyn.add(art.frame('bell_snow'), p.x, p.y, z + 0.0002);
+/* 附近每个镇都有一口钟；只有正在玩（刚敲）的那个镇的在晃：site = 那个镇的地方，a = 晃到多歪 */
+const bellOf = new WeakMap();
+function drawBells(art, near, dyn, site, a) {
+  if (!art.has('bell_b0')) return;
+  for (const t of near.towns()) {
+    const map = t.region.map; let p = bellOf.get(map);
+    if (p === undefined) { p = map.props.find((q) => q.frame === 'bell') || null; bellOf.set(map, p); }
+    if (!p) continue;
+    const s = t.region === site ? a : 0, k = Math.abs(s) < 0.12 ? 0 : (Math.abs(s) < 0.55 ? 1 : 2) + (s < 0 ? 2 : 0), x = p.x + dxOf(t.region), y = p.y + dyOf(t.region), z = zOf(y) + 0.0004;
+    dyn.add(art.frame('bell_b' + k), x, y - 30, z);
+    if (typeof window !== 'undefined' && window.TOWN_XMAS && art.has('bell_snow')) dyn.add(art.frame('bell_snow'), x, y, z + 0.0002);
+  }
 }
 
-function make({ game, art, gfx, effects, player, peers, view, cur, myUid, blocked }) {
+function make(ctx, near) {
+  const { game, art, gfx, effects, player, peers, view, cur, myUid, blocked } = ctx;
   if (!art.has('star_0') || !art.has('boss_idle_0')) throw new Error('没有 party 图集');
   let own = null, bound = null, unbind = null;          /* 后端没有 fun（老后端、测试）：自己带一个，一个人玩 */
   const fun = () => { const f = game.backend && game.backend.fun; if (f) return f; return own || (own = createFun({ P: {}, getState: () => game.state, clock: () => game.now() })); };
-  let time = 0, ringAt = -99, tollAt = -99, tollK = 0, map = null, spots = null, key = '', places = null, plan = null, hops = null;
-  let flies = [], bits = [], waves = [], nums = [], crowns = [], hitT = -9, flashT = -9, holding = false, hitN = 0, landed = -1, push = null, paying = false, payAt = 0, going = 0, sceneT = 0, counted = 9, gone = null, burstDone = '', lastV = { phase: 'none', t: 0 }, wentTo = '';
+  let time = 0, ringAt = -99, tollAt = -99, tollK = 0, spots = null, mid = null, key = '', places = null, plan = null, hops = null;
+  let flies = [], bits = [], waves = [], nums = [], crowns = [], hitT = -9, flashT = -9, holding = false, hitN = 0, landed = -1, push = null, paying = false, payAt = 0, going = 0, was = null, away = 1e9, ox = 0, oy = 0, sceneT = 0, counted = 9, gone = null, burstDone = '', lastV = { phase: 'none', t: 0 }, wentTo = '';
   const self = {}, lit = createLit(gfx);
   const hour = () => { const h = game.world && game.world.hour ? game.world.hour() : 12; return Number.isFinite(h) ? h : 12; };
-  const inTown = () => { const c = cur(); return !!c && c.map.id === 'town'; };
+  /* 这一局在哪个镇：那个镇的地方（在画面附近才有）。inTown = 我就站在那个镇里 */
+  let ground = null;
+  const here = () => !!ground;
+  const inTown = () => !!ground && cur() === ground;
+  /** 每帧、每次传送以后找一下；它挪了位置（传送过来、漏了一次 shift）就把记着的都挪过去 */
+  function findGround() {
+    const t = (bound && bound.town) || (view && view.town); ground = null;
+    for (const n of near.towns()) if (n.town === t) { ground = n.region; break; }
+    if (!ground) return;
+    if (!spots) { spots = starSpots(ground.map); mid = centre(ground.map); }       /* 每个镇的地都一样，算一次就够 */
+    const dx = dxOf(ground) - ox, dy = dyOf(ground) - oy; if (dx || dy) slide(dx, dy);
+  }
+  /** 活动坐标的原点换了：落着的、飞着的、史莱姆要跳的那几处一起平移 */
+  function slide(dx, dy) {
+    ox += dx; oy += dy;
+    if (places) for (const p of places) { p.x += dx; p.y += dy; }
+    for (const l of [flies, bits, waves, nums]) for (const o of l) { o.x += dx; o.y += dy; }
+  }
   const actorOf = (uid) => (uid === myUid() ? player : (peers.get(uid) || {}).actor || null);
   const sfx = (n) => { try { game.sfx.play(n); } catch (e) { /* 不管 */ } };
-  const bell = () => centre(map);
+  const bellAt = { x: 0, y: 0 }, bell = () => { bellAt.x = mid.x + ox; bellAt.y = mid.y + oy; return bellAt; };
 
   /* ---------------- 听消息 ---------------- */
   function bind() {
@@ -115,9 +142,9 @@ function make({ game, art, gfx, effects, player, peers, view, cur, myUid, blocke
   }
   function heard(e) {
     if (e.type === 'ring' || e.type === 'swap') { ringAt = time; counted = 9; crowns = []; sfx('bell'); if (e.by === myUid()) player.say('emote_note', 1.4); }
-    else if (e.type === 'take') { const p = places && places[e.i]; if (p && inTown() && plan) flies.push({ i: e.i, x: p.x, y: p.y - 9, uid: e.uid, big: plan[e.i].big, t: 0, me: e.me }); }
+    else if (e.type === 'take') { const p = places && places[e.i]; if (p && here() && plan) flies.push({ i: e.i, x: p.x, y: p.y - 9, uid: e.uid, big: plan[e.i].big, t: 0, me: e.me }); }
     else if (e.type === 'lost') { if (inTown()) player.say('emote_exclaim', 0.9); }
-    else if (e.type === 'hit') { const b = bossNow(); if (b && inTown()) { hitT = time; if (!e.me) { const a = actorOf(e.uid); splat(b, a ? a.x : b.x + (((hitN * 29) % 40) - 20), a ? a.y : b.y, false); } hitN++; } }
+    else if (e.type === 'hit') { const b = bossNow(); if (b && here()) { hitT = time; if (!e.me) { const a = actorOf(e.uid); splat(b, a ? a.x : b.x + (((hitN * 29) % 40) - 20), a ? a.y : b.y, false); } hitN++; } }
     else if (e.type === 'dead') { sfx('bossdown'); }
     else if (e.type === 'end') { if (e.result.stale) { game.emit('party', e); return; } crowned(e.result); if (e.result.me) sfx(e.result.me.place === 1 && e.result.won ? 'partywin' : 'partyend'); }
     game.emit('party', e);
@@ -128,23 +155,42 @@ function make({ game, art, gfx, effects, player, peers, view, cur, myUid, blocke
   }
 
   /* ---------------- 换场景 ---------------- */
-  function enter(scene) {
-    flies = []; bits = []; waves = []; nums = []; push = null; sceneT = time; look.y = 0;
-    if (scene && scene.map.id === 'town') { map = scene.map; if (!spots) spots = starSpots(map); }
+  function enter() {
+    flies = []; bits = []; waves = []; nums = []; push = null; sceneT = time; look.y = 0; away = 1e9;      /* 坐车过来的：不用等，马上换到这个镇的频道 */
+    was = cur(); findGround();
     if (going > time) step(); else going = 0;
   }
+
+  /* ---------------- 在哪个镇的频道里 ---------------- */
+  const wantTown = () => String(view.town || (game.state && game.state.town) || '');
+  /** 走着换了镇：先不急着换频道，站稳了再换。路上、广场上算自己的镇（view.town），所以往外走两步又回来，什么也没断 */
+  function settle(f, dt) {
+    const want = wantTown(); if (!f.town) { f.join(want); away = 0; return; }
+    if (f.town === want) { away = 0; return; }
+    away += dt;
+    const v = f.view(), on = v.phase === 'lead' || v.phase === 'run' || v.phase === 'settle', busy = on && (v.by === myUid() || wentTo === v.id || f.people().some((p) => p.me));
+    if (away > (busy ? STAY_PLAY : STAY)) moveTo(f, want);
+  }
+  function moveTo(f, want) {
+    away = 0; if (f.town === want) return;
+    f.join(want); lastV = f.view(); holding = false; push = null; flies = []; bits = []; waves = []; nums = [];
+    findGround();
+  }
+  /** 站在这个镇的钟跟前了：不等了，现在就换过来 */
+  function bindHere() { const f = bind(); if (f.town !== wantTown()) moveTo(f, wantTown()); return f; }
 
   /* ---------------- 每帧 ---------------- */
   function tick(dt, paused) {
     time += dt;
-    const f = bind(); f.join(view.town || (game.state && game.state.town)); f.tick();
+    const f = bind(); settle(f, dt); f.tick(); findGround();
+    if (cur() !== was) { was = cur(); sceneT = time; if (going > time) { going = time + 25; step(); } }       /* 走着跨进了下一个地方：接着往钟那儿走 */
     const v = (lastV = f.view());
     if (holding) { const i = game.world && game.world.input; if (!i || !(i.held('KeyE') || i.held('Space'))) holding = false; else if (!paused && time - hitT > BOSS.hitMs / 1000 && !(ahead() || { miss: 1 }).miss) use(); }     /* 按住 E 就一直打 */
-    if (v.id && v.id !== key && map) { key = v.id; landed = -1; gone = null; plan = v.game === 'star' ? starPlan(v.seed) : null; hops = v.game === 'slime' ? slimePlan(v.seed) : null; places = plan ? starPlaces(spots, plan) : bossPlaces(map, hops); }
+    if (v.id && v.id !== key && spots) { key = v.id; landed = -1; gone = null; plan = v.game === 'star' ? starPlan(v.seed) : null; hops = v.game === 'slime' ? slimePlan(v.seed) : null; places = (plan ? starPlaces(spots, plan) : bossPlaces(null, hops)).map((p) => ({ x: p.x + ox, y: p.y + oy })); }
     if (v.phase === 'none') key = v.id ? key : '';
     /* 倒数最后三下，钟轻轻地响 */
     if (v.phase === 'lead') { const s = Math.ceil(-v.t / 1000); if (s <= 3 && s < counted) { counted = s; tollAt = time; tollK = 0.6; sfx('toll'); } }
-    if (v.phase === 'run' && counted < 9 && counted > 0) { counted = 0; tollAt = time; tollK = 1; sfx('partygo'); if (inTown() && v.game === 'star') burst(bell().x, bell().y - 26, 16); }
+    if (v.phase === 'run' && counted < 9 && counted > 0) { counted = 0; tollAt = time; tollK = 1; sfx('partygo'); if (here() && v.game === 'star') burst(bell().x, bell().y - 26, 16); }
     pay(f, v);
     if (going) walkOn();
     leanTo(dt);
@@ -152,9 +198,9 @@ function make({ game, art, gfx, effects, player, peers, view, cur, myUid, blocke
     for (const x of flies) if (!x.life) x.life = 0.34;
     for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.t += dt; if (b.t > b.life) { bits.splice(i, 1); continue; } b.x += b.vx * dt; b.h += b.vh * dt; b.vh -= 420 * dt; if (b.h < 0) { b.h = 0; b.vh = -b.vh * 0.38; b.vx *= 0.5; if (b.vh < 24) b.vh = 0; } }
     for (const x of flies) if (x.t >= 0.3 && !x.done) { x.done = true; const a = actorOf(x.uid); if (a) effects.push({ anim: x.big ? 'party_bpop' : 'party_pop', x: a.x, y: a.y - 22, t: 0 }); if (x.me) { sfx(x.big ? 'bigstar' : 'starget'); nums.push({ n: x.big ? STAR.big : 1, x: a.x, y: a.y - 32, t: 0, life: 0.7, star: true }); } }
-    if (!inTown()) return;
-    if (v.phase === 'run' && v.game === 'star' && !paused) pickUp(f, v);
-    if (hops) boss(v, dt, paused);
+    if (!here()) return;
+    if (v.phase === 'run' && v.game === 'star' && !paused && inTown()) pickUp(f, v);
+    if (hops) boss(v, dt, paused || !inTown());
     if (push) { push.t -= dt; const m = push.v * dt * Math.max(0, push.t / push.d); shove(push.x * m, push.y * m); if (push.t <= 0) push = null; }
   }
   /** 只在脚下走得过去的时候挪：弹开也不会弹进墙里 */
@@ -265,9 +311,10 @@ function make({ game, art, gfx, effects, player, peers, view, cur, myUid, blocke
   /* 离它身子边上多远（美术像素） */
   const far = (b) => Math.hypot(Math.max(0, Math.abs(player.x - b.x) - BODY.rx), Math.max(0, player.y < b.y ? b.y - player.y - 26 : player.y - b.y - 6));
   function ahead() {
+    if (!inTown()) return null;
     const b = hittable(); if (b && far(b) < HIT_FAR) return target(b);
     /* 正追着它打呢（刚打中过）：够不着的时候 E 也算挥空，免得连按 E 把旁边的电车站、留言板按开了 */
-    if (time - hitT < 1.2 || (time - hitT < 10 && lastV.phase === 'run' && inTown())) return { type: 'party', miss: true, reach: 99, wx: player.x, wy: player.y - 3 };
+    if (time - hitT < 1.2 || (time - hitT < 10 && lastV.phase === 'run')) return { type: 'party', miss: true, reach: 99, wx: player.x, wy: player.y - 3 };
     return null;
   }
   function at(wx, wy) { const b = hittable(); return b && Math.abs(wx - b.x) < 38 && wy > b.y - 46 && wy < b.y + 8 ? target(b) : null; }
@@ -295,28 +342,38 @@ function make({ game, art, gfx, effects, player, peers, view, cur, myUid, blocke
 
   /* ---------------- 敲钟 ---------------- */
   function ring(which) {
-    const f = bind(), w = f.waitMs(), v = f.view();
+    const f = bindHere(), w = f.waitMs(), v = f.view();
     if (w > 0) { if (v.phase === 'after') game.ui.toast('歇一下，' + Math.ceil(w / 1000) + ' 秒以后再敲', 'info'); else game.ui.toast('这一局还没完', 'info'); return false; }
     if (!which) { if (self.picker) return self.picker(); which = (game.state && game.state.party && game.state.party.n % 2) ? 'slime' : 'star'; }
     if (!f.ring(which)) return false;
     game.emit('ring');
     player.play('use', 260); return true;
   }
-  function bellHint() { const f = bind(), v = f.view(); if (v.phase === 'after') return { text: '钟 · 歇一下', can: false }; return v.phase === 'none' ? { text: '敲钟玩一局', can: true } : { text: PARTY.games[v.game].name, can: false }; }
+  function bellHint() { const f = bindHere(), v = f.view(); if (v.phase === 'after') return { text: '钟 · 歇一下', can: false }; return v.phase === 'none' ? { text: '敲钟玩一局', can: true } : { text: PARTY.games[v.game].name, can: false }; }
 
   /* ---------------- “去”：走回广场。在家、野外就一道门一道门地走出来，在大广场就坐电车 ---------------- */
   function go() {
-    wentTo = lastV.id || '';
+    wentTo = lastV.id || ''; findGround();
     if (inTown() && Math.hypot(player.x - bell().x, player.y - bell().y) < 60) return;
     going = time + 25; step();
   }
   function step() {
     const w = game.world, c = cur(); if (!w || !c) return;
-    if (c.map.id === 'town') { going = 0; const b = bell(); setTimeout(() => { try { w.walkTo(b.x + ((time * 7) % 36) - 18, b.y + 26); } catch (e) { /* 走不过去就算了 */ } }, sceneT === time ? 60 : 0); return; }
+    /* 走过去的点到时候再算：中间可能又换了原点 */
+    const walk = (at, wait) => setTimeout(() => { try { const p = cur() === c && at(); if (p) w.walkTo(p.x, p.y); } catch (e) { /* 走不过去就算了 */ } }, wait);
+    if (inTown()) { going = 0; walk(() => { const b = bell(); return { x: b.x + ((time * 7) % 36) - 18, y: b.y + 26 }; }, sceneT === time ? 60 : 0); return; }
     if (c.map.id === 'plaza') { going = time + 6; w.travel({ to: 'back' }); return; }
+    /* 外面连成一片：看看下一个地方从哪道门出去，走到门外头一步。隔着两三个地方以上的坐电车 */
+    const key = c.map.key, A = ctx.atlas;
+    if (A && key && !c.map.indoor && A.place(key)) {
+      const n = ctx.townCount ? ctx.townCount() : 1, r = A.route(key, 'town:' + ((bound && bound.town) || wantTown()), n);
+      if (!r || r.length > 4) { going = time + 6; w.travel({ to: 'back' }); return; }
+      const d = A.doors(key, n).find((x) => x.to === r[1]); if (!d) { going = 0; return; }
+      walk(() => A.doorPoint(key, d, -14), 60); return;
+    }
     const ex = ['town', 'wild', 'wild2'].map((to) => c.map.exits.find((e) => e.to === to)).find(Boolean) || c.map.exits[0];
     if (!ex) { going = 0; return; }
-    setTimeout(() => { try { w.walkTo((ex.x0 + ex.x1) / 2, (ex.y0 + ex.y1) / 2); } catch (e) { /* 不管 */ } }, 60);
+    walk(() => ({ x: (ex.x0 + ex.x1) / 2, y: (ex.y0 + ex.y1) / 2 }), 60);
   }
   function walkOn() { const i = game.world && game.world.input; if (time > going) { going = 0; return; } if (i && i.axis) { const a = i.axis(); if (a.x || a.y) going = 0; } }
 
@@ -343,8 +400,8 @@ function make({ game, art, gfx, effects, player, peers, view, cur, myUid, blocke
   function draw(dyn, soft) {
     const v = lastV;
     mark(!game.paused && v.phase === 'run' && playing());
-    lit.begin(inTown() && v.phase !== 'none' ? nightOf(hour()) : 0);
-    if (inTown()) {
+    lit.begin(here() && v.phase !== 'none' ? nightOf(hour()) : 0);
+    if (here()) {
       if (v.phase === 'lead') gather(dyn, soft, v);
       if (plan && v.id === key && (v.phase === 'run' || v.phase === 'lead')) starsNow(dyn, soft, v);
       if (hops && v.id === key) slime(dyn, soft);
@@ -425,10 +482,9 @@ function make({ game, art, gfx, effects, player, peers, view, cur, myUid, blocke
     dyn.add(f, b.x + shake, b.y - b.h, b.h > 10 ? Z.fx - 0.5 : zOf(b.y));
   }
   Object.assign(self, {
-    enter, tick, draw, ahead, at, use, ring, bellHint, go, bossNow, playing, lean: () => look, bellPos: () => (inTown() && map ? bell() : null), picker: null, fun: bind,
+    enter, tick, draw, ahead, at, use, ring, bellHint, go, bossNow, playing, shift: slide, site: () => ground, lean: () => look, bellPos: () => (inTown() ? bell() : null), picker: null, fun: bind,
     hint: (t) => (t && t.miss ? null : { text: '打', can: true }),
     swing() { const a = time - ringAt, b = time - tollAt; let k = 0; if (a < SWING) k = Math.sin(a * 7.4) * (1 - a / SWING) * 1.25; if (b < 0.9) k += Math.sin(b * 7.4) * (1 - b / 0.9) * tollK; return k; },
-    ringing: () => (time - ringAt < SWING ? 1 : 0),
   });
   return self;
 }

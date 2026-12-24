@@ -21,7 +21,7 @@ function read() { try { const v = JSON.parse(localStorage.getItem(KEY)); return 
 
 export default function register(ui, game) {
   cssV2();
-  useCss('tn-lessons-css', new URL('./panels-lessons.css?v=4c8fa03927df', import.meta.url).href);
+  useCss('tn-lessons-css', new URL('./panels-lessons.css?v=1226ab91a251', import.meta.url).href);
   const save = Object.assign({ hits: {}, skip: [], list: [] }, read());
   const write = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* 隐私模式：这一局记得就行 */ } };
   const running = () => !!(save.on || save.tail) && !save.fold;

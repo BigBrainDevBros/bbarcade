@@ -106,7 +106,7 @@ export function lesson(book, st, now, env = {}, at = null) {
   const ready = (l) => { if (!l || finished(l, book, st, now, env)) return null; const goal = goalFor(l.id, book, st, now, env); return goal ? { id: l.id, goal } : null; };
   if (book.one) return ready(lessonOf(book.one));
   if (book.tail) {
-    if (env.scene && env.scene !== 'town') return null;      /* 人在外面玩着就不叫他回来 */
+    if ((env.scene && env.scene !== 'town') || env.visiting) return null;      /* 人在野外、大路上、广场、别人镇上玩着就不叫他回来 */
     for (const l of TAIL) {
       if (known(l.id, st, now, env) || (l.id === 'crafts' && !timeToChoose(st, now))) continue;
       const r = ready(l); if (r) return r;
@@ -152,7 +152,7 @@ const TOOL_SAY = { hoe: '拿起锄头', can: '拿起水壶', rod: '拿起鱼竿'
 const CELL_DO = { hoe: ['hoe', '锄一格地'], can: ['pour', '浇点水'] };
 const SPOT_DO = { station: ['sell', '打开收购站'], seedshop: ['sell', '打开种子铺'], stove: ['cook', '打开灶台'], workbench: ['smith', '打开锻造台'], loom: ['spin', '打开裁缝台'], xmas_tree: ['gift', '拆礼物'], nest: ['pat', '摸摸它'], bell: ['bell', '敲一下'] };
 const NODE_DO = { copper: ['mine', '挖这块铜矿'], rock: ['mine', '敲石头'], tree: ['chop', '砍这棵树'], grass: ['reap', '割一把草'], bush: ['reap', '摘莓果'] };
-const WILD_NAME = { wild: '野外', wild2: '二级野外', wild3: '三级野外' };
+const WILD_NAME = { wild: '野外', wild2: '深林', wild3: '雪山' };
 
 /** 在世界里（没开面板、没在钓鱼）该说哪一句。
     c = { id, goal, scene, info: world.guide.info(), tool, slot: (工具) → 第几格（1 起，0 = 没有）, place, hits, walked: 会走了没有 }
@@ -166,7 +166,7 @@ export function moment(c) {
     : { key: 'open', pic: 'craft', keys: [], text: '挑两门最喜欢的手艺', open: s.panel };
   if (s.scene && s.scene !== c.scene) {
     const out = s.scene !== 'town', home = c.scene === 'home';
-    return { key: 'go:' + s.scene, pic: out ? 'leave' : 'follow', keys: [], text: home ? '跟着光走，先出屋' : out ? '跟着光走，出镇门去' + (WILD_NAME[s.scene] || '野外') : '跟着光走，回镇里' };
+    return { key: 'go:' + s.scene, pic: out ? 'leave' : 'follow', keys: [], text: home ? '跟着光走，先出屋' : i.tram ? (i.near ? '坐电车回镇里' : '跟着光走，去电车站') : out ? '跟着光走，去' + (WILD_NAME[s.scene] || '野外') : '跟着光走，回镇里' };
   }
   /* 头一回：怎么走路就在这一步里教，按键收了就是会了 */
   if (!(i.arrived && i.facing) && !c.walked) return { key: 'walk', pic: c.id === 'harvest' ? 'stroll' : 'walk', keys: ['W', 'A', 'S', 'D'], text: c.id === 'harvest' ? '萝卜熟了，去摘' : '跟着光走' + (c.place ? '，去' + c.place : '') };
@@ -193,7 +193,7 @@ export function payoff(id, c = {}) {
     case 'bell': return ['pix:bell', '谁敲都行，全镇一起玩'];
     case 'look': return ['ui:shirt', '好看，衣柜里随时能换'];
     case 'gift': return ['ui:gift', '送你的，已经在背包里'];
-    case 'sword': return ['item:sword_wood', '出了镇门自动拿在手里'];
+    case 'sword': return ['item:sword_wood', '到了野外自动拿在手里'];
     case 'thread': return ['item:thread', '做衣服、做家具都用得上'];
     case 'copper': return ['item:ore_copper', '攒着，能打铜剑'];
     case 'slime': return ['item:gel', '打小怪掉材料，也掉铜板'];

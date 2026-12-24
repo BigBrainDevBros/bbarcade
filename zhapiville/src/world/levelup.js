@@ -110,5 +110,5 @@ export function createLevelUp({ game }) {
       }
     } catch (e) { dead = true; console.warn('[level]', e && e.message); }
   }
-  return { tick, draw, play, get on() { return t >= 0 || wait >= 0; }, get atlas() { return own || (own = paint()); } };
+  return { tick, draw, play, shift() {} /* 永远画在人身上，不记位置 */, get on() { return t >= 0 || wait >= 0; }, get atlas() { return own || (own = paint()); } };
 }

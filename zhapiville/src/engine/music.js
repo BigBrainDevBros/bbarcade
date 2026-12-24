@@ -221,6 +221,7 @@ function make(sfx, opts) {
 
   function pickVariant(scene, hour) {
     const night = hour >= 19.6 || hour < 5.5;
+    /* 广场和镇外的大路（road）跟镇上一个调子，走过去不断；进了野外才换 */
     if (scene && /^wild/.test(scene)) return { name: 'wild', vol: night ? 0.8 : 1 };
     return { name: night ? 'night' : 'day', vol: scene === 'home' ? 0.7 : 1 };
   }
