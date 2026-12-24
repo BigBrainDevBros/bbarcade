@@ -251,7 +251,7 @@ export default function register(ui, game) {
   function boxes() {
     const g = guide(); if (!g) return;
     g.keys((t) => { const i = ui.hud.slots().indexOf(t); return i >= 0 && i < 9 ? i + 1 : 0; });
-    g.avoid(['.tn-status', '.tn-w-card', '.tn-y-card', '.tn-y-back', '.tn-v-leftrow', '.tn-topright', '.tn-hotbar', '.tn-w-sword', '.tn-w-say', '.tn-l-strip', '.tn-ch-box', '.tn-ch-btn'].map((q) => document.querySelector(q)).filter((e) => e && !e.hidden)
+    g.avoid(['.tn-status', '.tn-w-card', '.tn-y-card', '.tn-y-back', '.tn-v-leftrow', '.tn-topright', '.tn-mm', '.tn-hotbar', '.tn-w-sword', '.tn-w-say', '.tn-l-strip', '.tn-ch-box', '.tn-ch-btn'].map((q) => document.querySelector(q)).filter((e) => e && !e.hidden)
       .map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => [r.left, r.top, r.right, r.bottom]));
   }
 
