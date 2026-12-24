@@ -565,7 +565,7 @@ export function twinkle(img, deco, step) {
 
 /* ---------------- 往地图里摆 ---------------- */
 /* 圣诞树放哪儿（世界像素，脚底）：小城广场西半边、水井左边那块空地；广场图里放在大厅门口两边 */
-const TREE_SPOTS = { town: [{ frame: 'xmas_tree', tx: 20.25, ty: 27.6 }], plaza: [{ frame: 'xmas_tree_s', tx: 20.6, ty: 13.4 }, { frame: 'xmas_tree_s', tx: 29.4, ty: 13.4 }] };
+export const TREE_SPOTS = { town: [{ frame: 'xmas_tree', tx: 20.25, ty: 27.6 }], plaza: [{ frame: 'xmas_tree_s', tx: 20.6, ty: 13.4 }, { frame: 'xmas_tree_s', tx: 29.4, ty: 13.4 }] };
 
 /**
  * 往 map.props 里加牌子和（圣诞时的）装饰。返回 { texts, homes, glows }：

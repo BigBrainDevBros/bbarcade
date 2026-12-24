@@ -286,6 +286,15 @@ export function createGuide({ gfx, art, game, w, base }) {
   const arrived = () => !!(near() && step && (T.final !== undefined ? T.final : !step.scene || step.scene === w.cur().map.id));
   function facing() { const t = w.target(); if (!t || !T) return false; return T.kind === t.type && (T.kind === 'spot' ? t.spot === T.spot : T.kind === 'node' ? !t.node || 'node:' + t.node.id === T.id : T.py !== undefined ? Math.abs(t.wx - T.wx) < 2 && Math.abs(t.wy - T.wy) < 2 : true); }
 
+  /** 站在那格旁边、只是脸没朝着它：按哪边就对上了（'up' | 'down' | 'left' | 'right'；转个身也对不上 = null，得先挪一步）。
+      13 和 world/index.js 的 probeTarget 是同一个数：脸前面 13 像素那一点落在哪格，对着的就是哪格 */
+  const FACE = [['up', 0, -13], ['down', 0, 13], ['left', -13, 0], ['right', 13, 0]];
+  function turn() {
+    if (!T || T.kind !== 'cell' || !arrived() || facing()) return null;
+    const dx = T.wx - w.player.x, dy = T.wy - (w.player.y - 3), f = FACE.find(([, x, y]) => Math.abs(dx - x) < 7 && Math.abs(dy - y) < 7);
+    return f ? f[0] : null;
+  }
+
   /* ---------------- 画 ---------------- */
   function iconFrame(name) {
     const s = String(name || '');
@@ -371,7 +380,7 @@ export function createGuide({ gfx, art, game, w, base }) {
     /** 正在指着什么（圣诞树的边上箭头看见这个就让开） */
     busy: () => !broken && (quiet || (!!step && !!T)),
     /** 给界面看的：走到没有、还差多远、目的地是什么 */
-    info: safe(() => ({ on: !!T, id: T && T.id, near: near(), arrived: arrived(), dist: Math.round(dist()), facing: facing(), gate: !!(T && T.gate), tram: !!(T && T.tram), x: T && T.x, y: T && T.y }), { on: false }),
+    info: safe(() => ({ on: !!T, id: T && T.id, near: near(), arrived: arrived(), dist: Math.round(dist()), facing: facing(), turn: turn(), gate: !!(T && T.gate), tram: !!(T && T.tram), x: T && T.x, y: T && T.y }), { on: false }),
     path: () => path,
     /** 哪些地方被界面挡着（CSS 像素的 [左, 上, 右, 下]），牌子别画到底下 */
     avoid(list) { avoid = list || []; },

@@ -9,5 +9,5 @@ window.TOWN_SERVER = '';
    想强行开或关，直接写 true / false。 */
 window.TOWN_XMAS = (function () { var d = new Date(Date.now() + 8 * 3600000), m = d.getUTCMonth() + 1; return m === 12 || (m === 1 && d.getUTCDate() <= 6); })();
 
-/* 背景音乐（八音盒、软钢琴，夜里有雪橇铃）。只想关音乐、留着音效，就改成 false。 */
+/* 背景音乐（assets/music/ 里的曲子，各处、早晚、四季各有各的）。只想关音乐、留着音效，就改成 false。 */
 window.TOWN_MUSIC = true;

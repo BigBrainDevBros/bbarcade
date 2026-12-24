@@ -26,7 +26,7 @@ export default function register(ui, game) {
   const chat = game.backend && game.backend.chat;
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   if (!chat || !chat.on || coarse) return;      // 本机试玩没有别人；手机上先不放
-  useCss('tn-ch-css', new URL('./panels-chat.css?v=9026032dcf9a', import.meta.url).href);
+  useCss('tn-ch-css', new URL('./panels-chat.css?v=bc2cce41783a', import.meta.url).href);
   const townName = (id) => { try { return game.content.townName(id); } catch (e) { return ''; } };
 
   let open = false, room = 'all', flying = null, failed = null, listing = false, later = null, coolT = null, peekT = null, tickAt = 0, thinT = null;
