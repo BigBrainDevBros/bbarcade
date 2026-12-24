@@ -16,6 +16,7 @@ import { createCombat } from './combat.js';
 import { createHeld, tierNo, tierOf, SWING_SHOW } from './held.js';
 import { createXmasWorld } from './xmas.js';
 import { createPets } from './pets.js';
+import { createLetters } from './letters.js';
 import { createParty } from './party.js';
 import { createMusic } from '../engine/music.js';
 import { createGuide } from './guide.js';
@@ -42,9 +43,9 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   const gfx = createGfx(canvas);
   const input = createInput(canvas);
   const base = new URL('../../assets/', import.meta.url).href;
-  const [terrain, props, crops, items, fx, chars, combatArt, xmasArt, charsXmas, heldArt, shoeArt, petArt, partyArt] = await Promise.all(['terrain', 'props', 'crops', 'items', 'fx', 'chars', 'combat', 'xmas', 'chars_xmas', 'held', 'shoes', 'pets', 'party'].map((n) => loadAtlas(base, n)));
+  const [terrain, props, crops, items, fx, chars, combatArt, xmasArt, charsXmas, heldArt, shoeArt, petArt, partyArt, storyArt] = await Promise.all(['terrain', 'props', 'crops', 'items', 'fx', 'chars', 'combat', 'xmas', 'chars_xmas', 'held', 'shoes', 'pets', 'party', 'story'].map((n) => loadAtlas(base, n)));
   /* combat：矿、怪、剑光（打怪用）。没加载出来时是空的，矿用石头顶着、野外不放怪 */
-  const art = createArt([terrain, props, crops, items, fx, combatArt, xmasArt, heldArt, shoeArt, petArt, partyArt]);
+  const art = createArt([terrain, props, crops, items, fx, combatArt, xmasArt, heldArt, shoeArt, petArt, partyArt, storyArt]);
   /* 牌子和节日装饰：运行时画的图集要在搭场景之前准备好 */
   const deco = createDeco(gfx, art, { xmas: !!window.TOWN_XMAS });
   /* 背景音乐（town-config.js 里 TOWN_MUSIC = false 可以只关音乐；静音按钮会把音乐和音效一起关） */
@@ -93,6 +94,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   /* pets.js 和 party.js 用的：都是现取现用的函数，别存下来 */
   const ctx = { game, art, gfx, effects, player, peers, view, cur: () => cur, time: () => time, myUid, atHomeTown, plot: myPlot, bySlot: () => bySlot, blocked: (x0, y0, x1, y1) => cur.blocked(x0, y0, x1, y1), say: (e, s) => player.say(e, s) };
   const pets = createPets(ctx);         /* 门口的蛋、跟在身后的小动物（自己的、别的玩家的） */
+  const letters = createLetters(ctx);   /* 有信没看：自家信箱竖小红旗 */
   const party = createParty(ctx);       /* 敲钟以后全镇一起玩的那一局 */
   let lastUsed = null, fishAt = null, ripe = [], ripeT = 0, tintT = 0, time = 0, running = false, farmDirty = true, farmTick = 0, nodeSig = '', presenceT = 0, membersT = 0, pollT = 0, switching = false, refreshT = null, waveT = -99, emoteN = 0, emoteAt = 0;
 
@@ -176,7 +178,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       if (k === 'stove') return mine ? { text: '做饭', can: true } : { text: owner ? owner.name + '家的灶台' : '空房子的灶台', can: false };
       if (k === 'door') return mine ? { text: '回家', can: true } : owner ? { text: '去' + owner.name + '家看看', can: true } : { text: '空房子' + more, can: invitable };
       if (k === 'sign') return mine ? { text: '我的地', can: false } : owner ? { text: owner.name + '的地', can: false } : { text: '空地' + more, can: invitable };
-      if (k === 'mailbox') return mine ? { text: '看看信箱', can: true } : owner ? { text: owner.name + '家的信箱', can: false } : { text: '空房子的信箱' + more, can: invitable };
+      if (k === 'mailbox') return mine ? { text: letters.unread() ? '拆信' : '看看信箱', can: true } : owner ? { text: owner.name + '家的信箱', can: false } : { text: '空房子的信箱' + more, can: invitable };
     }
     return null;
   }
@@ -521,7 +523,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       if (k === 'stove') return mine ? ui.open('cook') : ui.toast(owner ? owner.name + '家的灶台' : '空房子的灶台，还没人用', 'info');
       if (k === 'door') { if (mine) return travel({ to: 'home' }); if (owner) return travel({ to: 'home', uid: owner.uid }); return vacant('这间还空着，等新邻居'); }
       if (k === 'sign') return mine ? ui.toast('这是你的地', 'info') : owner ? ui.toast(owner.name + '的地', 'info') : vacant('这块地还空着');
-      if (k === 'mailbox') return mine ? (ui.letter ? ui.letter() : ui.open('letter')) : owner ? ui.toast('这是' + owner.name + '家的信箱', 'info') : vacant('这个信箱还空着');
+      if (k === 'mailbox') return mine ? (ui.mail ? ui.mail() : ui.letter ? ui.letter() : ui.open('letter')) : owner ? ui.toast('这是' + owner.name + '家的信箱', 'info') : vacant('这个信箱还空着');
     }
   }
   /* 向别的玩家打招呼：自己头顶冒个小图标；表情跟着位置一起报出去，对方那边也看得见 */
@@ -712,7 +714,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     for (const p of peers.values()) if (p.actor) drawActor(p.actor, WILD_LEVEL[cur.map.id] ? p.tier : null, p.swing);
     if (!combat.hidePlayer()) drawActor(player, combat.weapon(), combat.swinging());   /* 挨打以后闪一秒 */
     xm.draw(dyn, cur, furn);
-    pets.draw(dyn, soft); party.draw(dyn, soft);
+    pets.draw(dyn, soft); party.draw(dyn, soft); letters.draw(dyn);
     guide.draw(dyn, soft);
     lvup.draw(dyn, soft, player);
     mobLayer.begin(); combat.draw(dyn, mobLayer); mobLayer.end();
@@ -806,7 +808,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     /* 摊位、工程进度、被采走的节点：隔一阵问一次 */
     pollT += dt; if (pollT > 25) { pollT = 0; if (!game.paused && cur.map.id !== 'home') refreshScene(); }
     tintT += dt; if (tintT > 20) { tintT = 0; applyTint(); }
-    musicT += dt; if (musicT > 1.5 && musicOn) { musicT = 0; music.update({ scene: cur && cur.map.id, hour: hourNow() }); }
+    musicT += dt; if (musicT > 1.5 && musicOn) { musicT = 0; music.update({ scene: cur && cur.map.id, hour: game.ui && game.ui.story && game.ui.story.playing() ? 23 : hourNow() }); }
     presenceT += dt; if (presenceT > 0.13) { presenceT = 0; try { B().presence.update(myPos()); } catch (e) { /* 没有就算了 */ } }
     camera(); deco.tick(dt, cur); draw();
     if (!hitStop) input.endFrame();

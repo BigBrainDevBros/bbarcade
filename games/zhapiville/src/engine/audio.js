@@ -100,12 +100,26 @@ export function createSfx() {
     bossdown() { tone('sine', 180, 520, 0.4, 0.25); [0.42, 0.5, 0.6].forEach((d, i) => { noise(700 - i * 150, 1, 0.16, 0.4, d, 'lowpass'); tone('sine', 420 - i * 80, 120, 0.14, 0.22, d); }); [1319, 1760, 1319, 1760, 2093].forEach((f, i) => tone('square', f, f, 0.06, 0.05, 0.62 + i * 0.07)); },
     partywin() { [[659, 0], [784, 0.1], [1047, 0.2], [784, 0.34], [1047, 0.44], [1319, 0.54]].forEach(([f, d], i) => { const l = i === 5 ? 0.6 : 0.11; tone('triangle', f, f, l, 0.2, d); tone('square', f, f, l * 0.7, 0.035, d); tone('triangle', f / 2, f / 2, l, 0.12, d); }); [2093, 2637, 3136].forEach((f, i) => tone('sine', f, f, 0.2, 0.05, 0.62 + i * 0.07)); },
     partyend() { [[784, 0], [659, 0.12], [784, 0.24], [1047, 0.36]].forEach(([f, d], i) => tone('triangle', f, f, i === 3 ? 0.3 : 0.1, 0.17, d)); },
+    /* 开头剧情：风雪、电车哐当哐当、刹车、到站的铃、踩雪、展开信纸、铅笔沙沙、远处一声闷闷的钟、挂木牌、钉钉子、天亮 */
+    wind() { for (let i = 0; i < 6; i++) noise(420 + i * 60, 0.7, 0.4, 0.05 - i * 0.004, i * 0.34); },
+    tram() { for (const d of [0, 0.11, 0.62, 0.73, 1.24, 1.35]) { tone('triangle', 92, 58, 0.09, 0.2, d); noise(180, 1.1, 0.08, 0.16, d, 'lowpass'); } noise(140, 0.8, 0.4, 0.09, 0, 'lowpass'); noise(150, 0.8, 0.4, 0.08, 0.5, 'lowpass'); noise(140, 0.8, 0.4, 0.07, 1, 'lowpass'); },
+    brake() { tone('sine', 1480, 1180, 0.5, 0.025); tone('sine', 1510, 1190, 0.5, 0.02); noise(2600, 1.6, 0.38, 0.06); noise(900, 0.6, 0.3, 0.12, 0.5, 'lowpass'); },
+    ding() { for (const d of [0, 0.24]) { tone('sine', 1760, 1756, 0.5, 0.11, d); tone('sine', 3520, 3515, 0.25, 0.03, d); } },
+    steps() { for (const d of [0, 0.24]) { noise(1500, 0.7, 0.07, 0.12, d); noise(700, 0.8, 0.09, 0.14, d + 0.03, 'lowpass'); } },
+    paper() { noise(3600, 0.7, 0.13, 0.13); noise(2400, 0.8, 0.1, 0.1, 0.1); noise(4200, 0.7, 0.16, 0.08, 0.17); },
+    pencil() { noise(4600, 2, 0.05, 0.05); noise(4200, 2, 0.06, 0.04, 0.08); noise(4800, 2, 0.05, 0.04, 0.17); },
+    farbell() { [[165, 0.17, 2], [330, 0.07, 1.5], [396, 0.045, 1.1]].forEach(([f, v, l]) => tone('sine', f, f * 0.995, l, v)); noise(260, 0.8, 0.12, 0.1, 0, 'lowpass'); },
+    plank() { tone('triangle', 190, 120, 0.09, 0.26); noise(420, 1, 0.07, 0.22, 0, 'lowpass'); tone('triangle', 230, 150, 0.06, 0.13, 0.17); tone('triangle', 230, 150, 0.05, 0.07, 0.3); },
+    nail() { for (const d of [0, 0.2, 0.4]) { tone('square', 1500, 1100, 0.03, 0.06, d); tone('triangle', 260, 150, 0.07, 0.24, d); noise(2600, 2, 0.03, 0.12, d); } },
+    dawn() { [392, 523, 659, 784].forEach((f, i) => tone('triangle', f, f, 0.5, 0.1, i * 0.16)); [2093, 2349, 2093, 2637].forEach((f, i) => tone('sine', f, f * 1.08, 0.07, 0.05, 0.7 + i * 0.13)); },
     mine() { tone('square', 1180, 900, 0.05, 0.1); noise(3200, 2, 0.05, 0.18); tone('triangle', 240, 160, 0.08, 0.2); },
   };
   return {
     play(name) { if (!ctx || !VOL.fx || ctx.state !== 'running') return; const fn = bank[name]; if (fn) { try { fn(); } catch (e) { /* 声音出错不影响玩 */ } } },
     get muted() { return silent(); },
     set muted(v) { for (const k of ['music', 'fx']) { if (v) { if (VOL[k]) back[k] = VOL[k]; VOL[k] = 0; } else VOL[k] = VOL[k] || back[k]; } applyVol(); },
+    /** 玩家已经点过、按过了（登录页上点过也算）：现在就能出声。按键被开头剧情拦下来的时候靠它启动 */
+    wake() { try { if (ctx || (navigator.userActivation && navigator.userActivation.hasBeenActive)) boot(); } catch (e) { /* 没声音也能玩 */ } },
     /** 音量：volume('music') 读，volume('fx', 3) 改（0 到 5） */
     volume(k, v) { if (v !== undefined) { VOL[k] = Math.max(0, Math.min(5, v | 0)); if (VOL[k]) back[k] = VOL[k]; applyVol(); } return VOL[k]; },
     names: Object.keys(bank),

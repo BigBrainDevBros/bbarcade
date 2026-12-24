@@ -247,8 +247,12 @@ export default function register(ui, game) {
   }
 
   // ================================================================ 每一拍：现在该说哪一句
+  let waiting = false;
   function tick() {
     if (!game.state || !game.world) return;
+    /* 开头剧情在放：这一课从放完那一刻才开始算 */
+    if (ui.story && ui.story.playing()) { waiting = true; mount(); show(null); aim(null); mini.hidden = true; return; }
+    if (waiting) { waiting = false; panelAt = Date.now(); }
     mount(); walked(); think();
     const p = currentPanel(), f = document.querySelector('.tn-b-fishing');
     if (p !== tick.p) { tick.p = p; panelAt = Date.now(); }

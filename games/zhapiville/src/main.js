@@ -22,6 +22,8 @@ async function boot() {
   step(1);
   game.world.start();
   game.emit('ready');
+  /* 开头剧情在界面的模块里：等它们装好再揭开载入页，免得先闪一下镇子（最多等 3 秒） */
+  await Promise.race([Promise.resolve(game.ui && game.ui.ready).catch(() => {}), new Promise((ok) => setTimeout(ok, 3000))]);
   bootEl.classList.add('gone');
   setTimeout(() => bootEl.remove(), 400);
 }
