@@ -18,7 +18,7 @@ import { createNear, dxOf, dyOf } from './near.js';
 
 /* ---------------- 位置：只看地图，不看图集，也不看运行时加的东西 ---------------- */
 /* 高的东西背后别落星星（会被挡住）：[多宽, 往上多高]。没写的按小东西算 */
-const TALL = { station: [70, 60], seed_shop: [58, 58], market_board: [56, 44], well: [60, 44], bell: [46, 52], tree_oak_a: [34, 42], tree_oak_b: [34, 42], tree_pine: [26, 40], tram_stop: [26, 40], lamp: [14, 34], fence_v: [10, 22], fence_h: [22, 16] };
+const TALL = { station: [70, 60], seed_shop: [58, 58], market_board: [56, 44], well: [60, 44], bell: [46, 52], tree_oak_a: [34, 42], tree_oak_b: [34, 42], tree_pine: [26, 40], tram_stop: [26, 40], lamp: [14, 34], fence_v: [10, 22], fence_h: [22, 16], fence_h_l: [22, 16], fence_h_r: [22, 16] };   /* 栅栏头尾和中间量得一样：星星落哪儿不能变，新旧网页要对得上 */
 const LATER = [['clock', 36, 72, 'clock_tower'], ['tree', 42, 66, 20.25, 27.6]];      /* 以后会盖的钟楼、圣诞树 */
 const centre = (map) => { const s = (map.spots || []).find((p) => p.kind === 'bell'); return s ? { x: s.x, y: s.y } : { x: (map.w * TILE) / 2, y: (map.h * TILE) / 2 }; };
 export function starSpots(map) {
