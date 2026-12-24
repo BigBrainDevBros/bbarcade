@@ -98,7 +98,12 @@ const news = () => $$('.tn-y-back:not([hidden]) .tn-y-n').map((b) => b.dataset.k
 const done = () => { ok(!problems.length, '一路没有报错' + (problems.length ? '：' + problems.slice(0, 2).join(' | ') : '')); process.exit(fail ? 1 : 0); };
 
 if (CASE === 'fresh') {
-  const game = await enter(null), born = T; let opened = 0; await go(1500, () => { if (game.ui.isOpen()) opened++; return false; });
+  const game = await enter(null); await go(1200);
+  /* 新号先看一段开头（细的在 zhapiville-story.mjs）：放着的时候不上课。跳过、写好名字，才算进了门 */
+  ok(game.ui.story.playing() && !$('.tn-l-strip:not([hidden])'), '新号先放开头剧情，这时候还不上课');
+  await press('Escape'); await go(700); $('.tn-op-in').value = '小禾'; await press('Enter'); await go(9000, () => !game.ui.story.playing());
+  ok(!game.ui.story.playing() && game.state.name === '小禾' && !$('#story'), '写好门牌，天亮，进镇');
+  const born = T; let opened = 0; await go(1500, () => { if (game.ui.isOpen()) opened++; return false; });
   ok(!opened && !$('.tn-panel'), '一进门没有东西自己弹出来：不捏脸、不看信、没有欢迎页');
   ok(ui.classList.contains('tn-fresh') && !['level', 'bag', 'coins', 'today', 'hotbar', 'stamina'].some((x) => ui.classList.contains('f-' + x)), '界面先收着，只留一条教学');
   ok(!L.plainLook(game.state.look) && JSON.stringify(game.state.look) === JSON.stringify(L.freshLook(game.state)), '已经有一身自己的样子');
