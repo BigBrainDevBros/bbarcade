@@ -230,10 +230,9 @@ if (process.argv[3]) {
     const f = w.document.querySelector('.cz-gate form.cz-card'); const [u3, p3b] = f.querySelectorAll('input'); u3.value = '真名真姓'; p3b.value = 'secret-123'; f.querySelectorAll('button')[0].click();
     await until(() => entered, '注册后进城');
     let named = false; w.CZ.afterBoot(game, false).then(() => { named = true; });
-    ok(await until(() => w.document.querySelector('.cz-gate input[name="nickname"]'), '起名字的卡片') && !named, '新来的：先问镇上的人怎么叫你，不自动把登录名亮出去');
-    const nick = w.document.querySelector('.cz-gate input[name="nickname"]'); ok(nick.value === '真名真姓' && nick.maxLength === 12, '用登录名垫着，可以改');
-    nick.value = ' 小麦 '; w.document.querySelector('.cz-gate form').dispatchEvent(new w.Event('submit', { cancelable: true }));
-    await until(() => named, '起好名字'); ok(acts.length === 1 && acts[0].type === 'set_name' && acts[0].name === '小麦', '起的名字用上了');
+    /* 名字在开头剧情里写在门牌上（游戏里的 ui/story.js，测试在 zhapiville-story.mjs）：登录页只把登录名递过去垫着，不弹卡片，也不自己改名 */
+    ok(await until(() => named, '往下走') && !w.document.querySelector('.cz-gate input[name="nickname"]'), '新来的：登录页不拦着问名字，留给开头剧情问');
+    ok(w.TOWN_LOGIN === '真名真姓' && acts.length === 0 && game.state.name === '新来的', '登录名只垫在门牌上：没有自动把它亮出去');
     ok(!w.document.querySelector('.cz-ver') && w.CZ._version.current === verNow.v, '是最新的一版：不弹更新');
     const back = w.fetch; w.fetch = (u) => (String(u) === 'version.json' ? Promise.resolve({ ok: true, json: async () => ({ v: 'newer', assets: [] }) }) : back(u));
     w.CZ._version.check();

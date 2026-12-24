@@ -231,10 +231,7 @@ if (NM && fs.existsSync(path.join(GAME, 'gate.js'))) {
 
   section('新来的起名字');
   let game = gameOf(w, { name: '新来的', xp: 0 }), b = boot(w, game);
-  ok(await until(() => nick(w), '起名字的卡片') && nick(w).value === '小溪', '登录名没问题：垫在框里');
-  submit(w, 'badword'); ok(await until(() => err(w), '报错') && err(w) === '这个名字不能用，换一个吧' && !b.in && nick(w) && !card(w).querySelector('button').disabled, '起了个不能用的：留在卡片上再起一个');
-  nick(w).value = '小'; nick(w).dispatchEvent(new w.Event('input', { bubbles: true })); ok(err(w) === '', '一动手改，提示就收起来');
-  submit(w, '小溪'); ok(await until(() => b.in, '进镇') && game.state.name === '小溪', '好名字：进镇'); w.close();
+  ok(await until(() => b.in, '往下走') && !nick(w) && w.TOWN_LOGIN === '小溪' && game.state.name === '新来的' && !game.acts.length, '不弹卡片：登录名没问题，递给开头剧情垫在门牌上，自己不改名'); w.close();
 
   section('存档里的名字不能用');
   const save = (name) => { fake.tables.cz_saves[uid] = { user_id: uid, save: { 'town.save.v1': JSON.stringify({ name, coins: 777, xp: 50 }) }, saved_at: 1 }; };
@@ -256,7 +253,7 @@ if (NM && fs.existsSync(path.join(GAME, 'gate.js'))) {
   section('登录名不能用的老账号、邀请链接');
   fake.users['old@x'] = { id: fake.newId(), email: 'old@x', pass: 'x', meta: { username: 'badword' } };
   w = await open('/zhapiville/', { 'bb.auth': JSON.stringify({ access_token: 't', user: { id: fake.users['old@x'].id, email: 'old@x', user_metadata: { username: 'badword' } } }) }); g = gate(w); await until(() => g.in, '老账号登录');
-  b = boot(w, gameOf(w, { name: '新来的', xp: 0 })); ok(await until(() => nick(w), '起名字的卡片') && nick(w).value === '' && !b.in, '别的游戏里注册的脏登录名：登录得了，但不垫在框里，得另起一个'); w.close();
+  b = boot(w, gameOf(w, { name: '新来的', xp: 0 })); ok(await until(() => b.in, '往下走') && !nick(w) && w.TOWN_LOGIN === '', '别的游戏里注册的脏登录名：登录得了，但不垫在门牌上，得另起一个'); w.close();
   const from = (n) => '/zhapiville/?from=' + encodeURIComponent(n) + '&u=11111111-2222-4333-8444-555555555555', line = (x) => ($(x, '.cz-invite-t') || {}).textContent || '';
   w = await open(from('阿明')); gate(w); await until(() => /阿明/.test(line(w)), '邀请条'); ok(line(w) === '阿明 邀请你来扎啤小镇做邻居', '好名字的邀请：写着是谁请的'); w.close();
   w = await open(from('badword')); gate(w); await until(() => line(w), '邀请条'); await sleep(80); ok(line(w) === '朋友邀请你来扎啤小镇做邻居', '有人把脏话塞进邀请链接：只写“朋友”'); w.close();
