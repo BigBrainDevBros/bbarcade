@@ -21,6 +21,8 @@
      invited()                    → 我请来的人
      xmas                         { claim(now), got() }  圣诞礼物，见 xmas.js
      presence                     { join, update, leave, onPeers }
+     fun(town, 收, 通没通)          敲钟玩一局的广播频道，见 fun.js；没联网时没有，那一局就自己玩
+     skew()                       服务器的钟比本机快多少毫秒
    读的方法失败时抛错（调用方当成“没连上”）；写的方法返回 { ok } 或 { ok:false, code }。 */
 
 import { soloXmas } from './xmas.js';
