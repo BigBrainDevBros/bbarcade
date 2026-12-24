@@ -4,8 +4,11 @@
    - 别的真人玩家带的（位置里的 pet: 'cat:1'）也一样跟着；
    - 早上它先在窝边等着，头顶的气泡里是叼回来的东西，收下了才跟着走；
    - 没带出门的，在自家窝边待着。
+   坐标：跟着人走的（自己的、别人的）记的是活动坐标，换了原点由 shift 平移，跨过边界照样一步一步跟着；
+   窝边的（蛋、在家的、叼着东西等着的）记的是镇自己的坐标，画的时候再加上那个镇的 dx、dy，站在镇外也看得见。
    规则在 rules/pet.js，收藏册和破壳的画面在 ui/pet.js。这里出了错只关掉这里，不影响别的。 */
 import { Z, zOf } from '../engine/gfx.js';
+import { createNear, dxOf, dyOf } from './near.js';
 
 const STEP = 5, CRUMBS = 24;             /* 隔几像素记一个脚印；记多少个 */
 const BEHIND = 18;                       /* 跟在后面多远 */
@@ -16,13 +19,23 @@ const YARD = [[27, 17], [45, 19], [9, 22], [62, 17]];                    /* 没�
 const FLIP = { flipX: true };
 const NAMES = ['d0', 'd1', 'd2', 'u0', 'u1', 'u2', 's0', 's1', 's2', 'sit', 'nap', 'joy'];
 
-export function createPets({ game, art, effects, player, peers, cur, plot, say }) {
+export function createPets(ctx) {
+  const { game, art, effects, player, peers, cur, say } = ctx, around = createNear(ctx);
   const ok = !(art.byName.pets || { missing: true }).missing;
   const PETS = game.content.PETS || {}, own = Object.prototype.hasOwnProperty;
   const soft1 = { alpha: 1 }, soft2 = { alpha: 1 };           /* 每帧改里头的数，不用每帧新造 */
   let time = 0, view = null, viewAt = -1, viewOf = null;
   let me = null, meKey = '', yard = [], yardKey = '', pips = -9, pipN = 0, joyT = -9, busy = false, glintAt = 0;
   const others = new Map();                                    /* uid → { key, pet } */
+  let slidX = 0, slidY = 0;                                    /* 活动坐标的原点一共挪了多少：过一会儿才冒出来的爱心照这个补 */
+
+  /* ---------------- 附近的窝 ---------------- */
+  let seenT = -1, seenIn = null, near = [], home = null;       /* near：附近的镇；home：我家那块地 { region, plot }，不在附近是 null */
+  function lookRound() {
+    const c = cur(); if (seenT === time && seenIn === c) return;
+    seenT = time; seenIn = c; near = around.towns(); home = around.home(near);
+  }
+  const homeX = () => home.plot.nest.x + dxOf(home.region), homeY = () => home.plot.nest.y + dyOf(home.region);
 
   /* ---------------- 图 ---------------- */
   const sets = new Map();
@@ -50,15 +63,18 @@ export function createPets({ game, art, effects, player, peers, cur, plot, say }
     return { set, x, y, dir: 'down', t: Math.random() * 9, still: 0, moving: false, hopT: 0, joy: 0, trail: new Float32Array(CRUMBS * 2), n: 0, head: 0, lx: x, ly: y, side: 1, arrived: true, aside: false, ax: 0, ay: 0 };
   }
   /** 压着哪个窝了：小动物不往窝上站，不然把蛋挡住了 */
-  const onNest = (x, y) => { const P = cur().map.plots; if (P) for (const p of P) { const n = p.nest; if (n && Math.abs(x - n.x) < 15 && y > n.y - 10 && y < n.y + 13) return true; } return false; };
+  function onNest(x, y) {
+    for (const t of near) { const nx = x - dxOf(t.region), ny = y - dyOf(t.region); for (const p of t.region.map.plots) { const n = p.nest; if (n && Math.abs(nx - n.x) < 15 && ny > n.y - 10 && ny < n.y + 13) return true; } }
+    return false;
+  }
   /** 路过窝：贴着边绕过去，不从蛋上踩 */
   function skirt(f, want) {
-    const P = cur().map.plots; if (!P) return;
-    for (const p of P) {
+    for (const t of near) for (const p of t.region.map.plots) {
       const n = p.nest; if (!n) continue;
-      const dx = (f.x - n.x) / 17, dy = (f.y - n.y - 1.5) / 13, d = Math.hypot(dx, dy); if (d >= 1) continue;
-      if (d < 0.08) { f.x = n.x + (want < 0 ? -17 : 17); return; }
-      f.x = n.x + (dx / d) * 17; f.y = n.y + 1.5 + (dy / d) * 13; return;
+      const nx = n.x + dxOf(t.region), ny = n.y + dyOf(t.region);
+      const dx = (f.x - nx) / 17, dy = (f.y - ny - 1.5) / 13, d = Math.hypot(dx, dy); if (d >= 1) continue;
+      if (d < 0.08) { f.x = nx + (want < 0 ? -17 : 17); return; }
+      f.x = nx + (dx / d) * 17; f.y = ny + 1.5 + (dy / d) * 13; return;
     }
   }
   const free = (x, y) => { const s = cur(); return !s.blocked(x - 3, y - 3, x + 3, y) && !onNest(x, y); };
@@ -108,26 +124,29 @@ export function createPets({ game, art, effects, player, peers, cur, plot, say }
     return f.dir === 'down' ? s.d0 : f.dir === 'up' ? s.u0 : s.s0;
   }
   const liftOf = (f) => (f.joy > 0 ? Math.abs(Math.sin(f.t * 9)) * 4 : f.hopT > 0 ? Math.sin((f.hopT / 0.34) * Math.PI) * 6 : f.moving ? Math.abs(Math.sin(f.t * 9 * Math.PI / 2)) * f.set.hop : 0);
-  function drawPet(dyn, soft, f) {
+  /** ox、oy：在家的那几只记的是镇自己的坐标，画的时候加上 */
+  function drawPet(dyn, soft, f, ox = 0, oy = 0) {
+    const X = f.x + ox, Y = f.y + oy;
     const up = Math.round(liftOf(f)), fr = frameOf(f);
-    soft1.alpha = 0.9; if (art.has('shadow')) soft.add(art.frame('shadow'), f.x, f.y, Z.shadow, soft1);
-    dyn.add(fr, f.x, f.y - up, zOf(f.y) - 0.0002, f.dir === 'left' && f.still <= SIT_AT && f.joy <= 0 ? FLIP : undefined);
-    if (!f.moving && f.still > NAP_AT + 1 && f.joy <= 0 && art.has('emote_zzz') && f.t % 4 < 2.2) dyn.add(art.frame('emote_zzz'), f.x + 7, f.y - 16 - Math.floor((f.t % 4) * 2), Z.fx);
+    soft1.alpha = 0.9; if (art.has('shadow')) soft.add(art.frame('shadow'), X, Y, Z.shadow, soft1);
+    dyn.add(fr, X, Y - up, zOf(Y) - 0.0002, f.dir === 'left' && f.still <= SIT_AT && f.joy <= 0 ? FLIP : undefined);
+    if (!f.moving && f.still > NAP_AT + 1 && f.joy <= 0 && art.has('emote_zzz') && f.t % 4 < 2.2) dyn.add(art.frame('emote_zzz'), X + 7, Y - 16 - Math.floor((f.t % 4) * 2), Z.fx);
   }
 
   /* ---------------- 每帧 ---------------- */
-  /** 早上叼着东西在窝边等：那时候不跟着人走 */
-  const waiting = () => { const v = look(); return !!(v && v.gift && plot()); };
+  /** 早上叼着东西在窝边等：那时候不跟着人走。人走到别的镇去了它也还在家等着（不然一跨边界就凭空冒出来、又没了） */
+  const waiting = () => { const v = look(); return !!(v && v.gift); };
   function tick(dt) {
     if (!ok) return;
     time += dt; if (time > 1e6) time = 0;
     const v = look(), s = cur(); if (!v || !s) return;
+    lookRound();
     /* 自己带着的 */
     const out = v.out && !(waiting() && v.gift.pet.id === v.out.id && v.gift.pet.c === v.out.c) ? v.out.id + ':' + v.out.c : '';
     if (out !== meKey) {
       const was = me; meKey = out; me = null;
       const set = out ? setOf(out) : null;
-      if (set) { me = follower(set, player.x, player.y); const at = plot(); if (was === null && giftFrom && at) { me.x = at.nest.x + 16; me.y = at.nest.y + 1; me.lx = player.x; me.ly = player.y; me.joy = 0.9; crumb(me, player.x, player.y); } else beside(me, player); }
+      if (set) { me = follower(set, player.x, player.y); if (was === null && giftFrom && home) { me.x = homeX() + 16; me.y = homeY() + 1; me.lx = player.x; me.ly = player.y; me.joy = 0.9; crumb(me, player.x, player.y); } else beside(me, player); }
       giftFrom = false;
     }
     if (me) {
@@ -147,9 +166,9 @@ export function createPets({ game, art, effects, player, peers, cur, plot, say }
       }
       for (const uid of others.keys()) if (!peers.has(uid)) others.delete(uid);
     }
-    /* 在家的 */
-    const at = plot();
-    if (at && s.map.id === 'town') {
+    /* 在家的（家在附近就算，不用站在镇里） */
+    if (home) {
+      const at = home.plot;
       let key = ''; for (const o of v.own) key += o.id + o.c; key += '|' + v.i + (v.gift ? 'g' : '');
       if (key !== yardKey) {
         yardKey = key; yard = [];
@@ -161,32 +180,35 @@ export function createPets({ game, art, effects, player, peers, cur, plot, say }
         }
         if (v.gift) { const set = setOf(v.gift.pet.id + ':' + v.gift.pet.c); waiter = set ? follower(set, at.nest.x + 16, at.nest.y + 1) : null; } else waiter = null;
       }
-      for (const f of yard) idle(f, dt);
+      const px = player.x - dxOf(home.region), py = player.y - dyOf(home.region);
+      for (const f of yard) idle(f, dt, px, py);
       if (waiter) { waiter.t += dt; waiter.still = 1; waiter.dir = 'down'; if (waiter.hopT > 0) waiter.hopT -= dt; else if (Math.random() < dt * 0.8) waiter.hopT = 0.34; }
     } else if (yardKey) { yardKey = ''; yard = []; waiter = null; }
     /* 快破壳了：窝边冒金光 */
-    if (at && s.map.id === 'town' && v.egg && v.egg.ready && Math.random() < dt * 2.4) effects.push({ anim: 'pet_glint', x: Math.round(at.nest.x - 9 + Math.random() * 18), y: Math.round(at.nest.y - 4 - Math.random() * 16), t: 0 });
+    if (home && v.egg && v.egg.ready && Math.random() < dt * 2.4) effects.push({ anim: 'pet_glint', x: Math.round(homeX() - 9 + Math.random() * 18), y: Math.round(homeY() - 4 - Math.random() * 16), t: 0 });
   }
   let waiter = null, giftFrom = false;
   function twinkle(f) { if (effects.length < 120) effects.push({ anim: 'pet_glint', x: Math.round(f.x - 7 + Math.random() * 14), y: Math.round(f.y - 2 - Math.random() * 13), t: 0 }); }
   /** 在家的：大多坐着打瞌睡，主人走近了就站起来高兴 */
-  function idle(f, dt) {
+  function idle(f, dt, px, py) {
     f.t += dt; if (f.hopT > 0) f.hopT -= dt;
-    const near = Math.hypot(player.x - f.x, player.y - f.y) < 34;
-    if (near) { if (f.still > 0.8) f.hopT = 0.34; f.still = 0; f.dir = 'down'; } else f.still += dt;
+    const close = Math.hypot(px - f.x, py - f.y) < 34;
+    if (close) { if (f.still > 0.8) f.hopT = 0.34; f.still = 0; f.dir = 'down'; } else f.still += dt;
   }
 
   /* ---------------- 画 ---------------- */
   function draw(dyn, soft) {
     if (!ok) return;
     const v = look(), s = cur(); if (!v || !s) return;
+    lookRound();
     if (me) drawPet(dyn, soft, me);
     for (const o of others.values()) if (o.pet) drawPet(dyn, soft, o.pet);
-    const at = plot(); if (!at || s.map.id !== 'town') return;
-    for (const f of yard) drawPet(dyn, soft, f);
-    const nx = at.nest.x, ny = at.nest.y, z = zOf(ny);
+    if (!home) return;
+    const ox = dxOf(home.region), oy = dyOf(home.region);
+    for (const f of yard) drawPet(dyn, soft, f, ox, oy);
+    const nx = homeX(), ny = homeY(), z = zOf(ny);
     if (waiter) {
-      drawPet(dyn, soft, waiter);
+      drawPet(dyn, soft, waiter, ox, oy);
       if (v.gift) { const by = ny - 19 + Math.round(Math.sin(time * 3)); dyn.add(art.frame('pet_bubble'), nx + 16, by, Z.fx); dyn.add(art.frame('item_' + v.gift.id), nx + 16 - 8, by - 24, Z.fx + 0.01, NOANCHOR); }
     }
     const e = v.egg; if (!e) return;
@@ -236,20 +258,33 @@ export function createPets({ game, art, effects, player, peers, cur, plot, say }
       else game.ui.open('pet');
     } finally { busy = false; }
   }
-  function hearts(x, y, n) { for (let i = 0; i < n; i++) setTimeout(() => { if (effects.length < 120) effects.push({ anim: 'pet_heart', x: Math.round(x - 8 + ((i * 7) % 17)), y: Math.round(y - (i % 3) * 3), t: 0 }); }, i * 110); }
+  function hearts(x, y, n) {
+    const sx = slidX, sy = slidY;                              /* 一颗一颗冒，中间原点可能换了 */
+    for (let i = 0; i < n; i++) setTimeout(() => { if (effects.length < 120) effects.push({ anim: 'pet_heart', x: Math.round(x + slidX - sx - 8 + ((i * 7) % 17)), y: Math.round(y + slidY - sy - (i % 3) * 3), t: 0 }); }, i * 110);
+  }
   game.on('events', guard((list) => {
     if (!ok || !Array.isArray(list)) return;
     viewAt = -1;
-    const at = plot(), here = at && cur() && cur().map.id === 'town';
+    seenT = -1; if (cur()) lookRound();
     for (const e of list) {
-      if (e.type === 'egg_warm') { pips = time; pipN = e.n; if (here) hearts(at.nest.x, at.nest.y - 12, 2); }
-      else if (e.type === 'egg_pat') { joyT = time; game.sfx.play('pop'); if (here) hearts(at.nest.x, at.nest.y - 14, 4); say('emote_heart', 1.4); }
-      else if (e.type === 'pet_gift') { if (here) hearts(at.nest.x + 16, at.nest.y - 14, 3); }
+      if (e.type === 'egg_warm') { pips = time; pipN = e.n; if (home) hearts(homeX(), homeY() - 12, 2); }
+      else if (e.type === 'egg_pat') { joyT = time; game.sfx.play('pop'); if (home) hearts(homeX(), homeY() - 14, 4); say('emote_heart', 1.4); }
+      else if (e.type === 'pet_gift') { if (home) hearts(homeX() + 16, homeY() - 14, 3); }
     }
   }));
 
-  /** 换了地方：身边的那只跟过来，别人的重新来 */
-  function enter() { others.clear(); yardKey = ''; yard = []; waiter = null; if (me) { me.x = player.x; me.y = player.y; beside(me, player); } }
+  /** 活动坐标的原点换了（走着跨过了边界）：跟在身后的、它们踩过的脚印一起平移。谁也不用重新出现 */
+  function shift(dx, dy) {
+    slidX += dx; slidY += dy;
+    if (me) slide(me, dx, dy);
+    for (const o of others.values()) if (o.pet) slide(o.pet, dx, dy);
+  }
+  function slide(f, dx, dy) {
+    f.x += dx; f.y += dy; f.ax += dx; f.ay += dy; f.lx += dx; f.ly += dy;
+    for (let i = 0; i < CRUMBS; i++) { f.trail[i * 2] += dx; f.trail[i * 2 + 1] += dy; }
+  }
+  /** 传送到了别处：身边的那只跟过来，别人的重新来 */
+  function enter() { seenT = -1; others.clear(); yardKey = ''; yard = []; waiter = null; if (me) { me.x = player.x; me.y = player.y; beside(me, player); } }
   /** 报给别人看的：'cat:1'。还在窝边等着的时候不算带着 */
   const tag = () => meKey;
 
@@ -257,7 +292,7 @@ export function createPets({ game, art, effects, player, peers, cur, plot, say }
   let broken = false;
   function guard(fn, d) { return (...a) => { if (broken) return d; try { return fn(...a); } catch (e) { broken = true; console.warn('[pets] 出错，先关掉：' + (e && e.message)); return d; } }; }
   return {
-    enter: guard(enter), tick: guard(tick), draw: guard(draw), tag: guard(tag, ''), hint: guard(hint, null),
+    enter: guard(enter), shift: guard(shift), tick: guard(tick), draw: guard(draw), tag: guard(tag, ''), hint: guard(hint, null),
     use: (...a) => (broken ? undefined : use(...a).catch((e) => { broken = true; console.warn('[pets] 出错，先关掉：' + (e && e.message)); })),
     /** 自己窝边正有一只头顶着泡泡等着（路牌就不用再往上叠一块了） */
     offering: guard(() => { const v = waiter && look(); return !!(v && v.gift); }, false),
