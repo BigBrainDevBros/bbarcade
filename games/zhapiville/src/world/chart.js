@@ -34,8 +34,8 @@ const FURROW = rgb('#C39A68'), INK = [0x4A, 0x30, 0x30], LEAF = rgb('#386F57'), 
 
 /* 太碎的东西不上地图：地图是用来认路的 */
 const SKIP = /^(deco_|grass_tuft|lilypad|reed|cattail|fence_post|home_sign|sign_)/;
-const BIG = /^(tree_|house_|gate_|market_|station|seed_shop|well|bell|tram_stop|plaza_statue|stall_|rock_big|xmas_tree|fence_|footbridge|barricade|loom|workbench)/;
-const HOUSE = /^(house_|market_hall|station|seed_shop)/;
+const BIG = /^(tree_|house_|gate_|market_|station|seed_shop|lux_shop|well|bell|tram_stop|plaza_statue|stall_|rock_big|xmas_tree|fence_|footbridge|barricade|loom|workbench)/;
+const HOUSE = /^(house_|market_hall|station|seed_shop|lux_shop)/;
 
 /** 把一帧缩小 D 倍：一格里挑最多的那个颜色（不是搅匀），所以缩小了还是干净的像素画。脚底那一点对齐到整像素 */
 export function shrink(src, D, trunk = true, ink = INK, caps = true) {

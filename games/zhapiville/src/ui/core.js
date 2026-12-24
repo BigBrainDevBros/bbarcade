@@ -64,7 +64,7 @@ export function uiRoot() {
 // ---------------------------------------------------------------------------
 // 图集
 // ---------------------------------------------------------------------------
-const SHEETS = { items: 'items', icons: 'ui_icons', props: 'props', terrain: 'terrain', xmas: 'xmas', shoes: 'shoes', pets: 'pets', party: 'party' };
+const SHEETS = { items: 'items', icons: 'ui_icons', props: 'props', terrain: 'terrain', xmas: 'xmas', shoes: 'shoes', pets: 'pets', party: 'party', lux: 'lux' };
 const sheetData = {};        // key → { url, w, h, frames }
 let sheetsPromise = null;
 
@@ -121,7 +121,7 @@ function paintFrame(el, key, frame, scale) {
   let sh = sheetData[key], f = sh && sh.frames[frame];
   // 圣诞礼物、大鱼和巨型鱼的图标在另一张图里（xmas.png）
   // 跑鞋在 shoes.png 里
-  if (!f && key === 'items') for (const k of ['xmas', 'shoes', 'pets', 'party']) if (sheetData[k] && sheetData[k].frames[frame]) { sh = sheetData[k]; f = sh.frames[frame]; break; }
+  if (!f && key === 'items') for (const k of ['xmas', 'shoes', 'pets', 'party', 'lux']) if (sheetData[k] && sheetData[k].frames[frame]) { sh = sheetData[k]; f = sh.frames[frame]; break; }
   el.classList.remove('tn-missing');
   if ((!f || !sh.url) && frame === 'icon_hand') {
     // 图集里没有手：用就地画的那只
@@ -151,6 +151,7 @@ export function itemIcon(id, scale) { return id === 'hand' ? iconEl('icons', 'ic
 /** 界面图标：'bag' 'coin' 'close' …（帧名 icon_<名>）；'pix:dice' 这种是 pix.js 里就地画的 */
 export function uiIcon(name, scale) {
   if (typeof name === 'string' && name.startsWith('pix:')) { const p = pix(name.slice(4), 'tn-uiico'); if (scale) p.style.setProperty('--s', scale); return p; }
+  if (typeof name === 'string' && name.startsWith('lux:')) return iconEl('lux', 'ic_' + name.slice(4), scale, 'tn-uiico');   // 皇冠、掉价箭头
   return iconEl('icons', 'icon_' + name, scale, 'tn-uiico');
 }
 /** 场景物件的整张图（props.png 里的帧，比如 'clock_tower' 'tram' 'stall_a'），按帧的真实大小 × scale */

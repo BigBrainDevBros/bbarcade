@@ -94,7 +94,7 @@ export function createLocal(opts = {}) {
      这里是“把库里的结果算进背包”。正常时先查过够不够才去做；补算的时候东西可能已经用掉了，就有多少扣多少 */
   const known = (item) => Object.prototype.hasOwnProperty.call(rules.CONTENT.ITEMS, item);
   function applyOp(kind, res, args) {
-    if (kind === 'give' || kind === 'rent') return v2.applyOp(kind, res, args);
+    if (kind === 'give' || kind === 'rent' || kind === 'ticket') return v2.applyOp(kind, res, args);
     const item = res.item !== undefined ? res.item : args && args.item;
     if (!known(item)) return err('bad_item', rules.MSG.bad_item);   // 这一版还不认识的东西：留着，等刷新到新版再算
     const qty = Math.floor(Number(res.qty !== undefined ? res.qty : args && args.qty)) || 0;
@@ -275,7 +275,7 @@ export function createLocal(opts = {}) {
   let line = Promise.resolve();
   const queued = (fn) => (...a) => { const p = line.then(() => fn(...a)); line = p.catch(() => {}); return p; };
   for (const k of ['list', 'buy', 'cancel']) marketApi[k] = queued(marketApi[k].bind(marketApi));
-  v2.town2.donate = queued(v2.town2.donate); v2.stalls.rent = queued(v2.stalls.rent);
+  v2.town2.donate = queued(v2.town2.donate); v2.stalls.rent = queued(v2.stalls.rent); v2.fares.buy = queued(v2.fares.buy);
   const settleOps = queued(() => ops.settle());
   /** 对账：货款、买卖、别人帮的水 */
   const settleAll = () => settleMine().then(settleOps).then(() => v2.tick(clock()));
@@ -321,6 +321,7 @@ export function createLocal(opts = {}) {
     account,
     wild: v2.wild,
     stalls: v2.stalls,
+    fares: v2.fares,
     home: v2.home,
     help: v2.help,
     rank: v2.rank,

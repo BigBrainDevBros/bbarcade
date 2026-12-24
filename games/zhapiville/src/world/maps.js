@@ -447,6 +447,10 @@ export function buildPlaza(towns = 2) {
   for (let x = 0; x < W; x += 2) for (const y of [0, 2, H - 1]) if (r() < 0.8) m.prop(trees[(r() * 3) | 0], x + 0.5 + (r() - 0.5) * 0.6, y + 1 + (r() - 0.5) * 0.5);
   for (let y = 4; y < H - 4; y += 2) for (const x of [0, 2, W - 1, W - 3]) if (r() < 0.8) m.prop(trees[(r() * 3) | 0], x + 0.5, y + 0.9 + (r() - 0.5) * 0.5);
   for (let i = 0; i < 120; i++) { const x = (r() * W) | 0, y = (r() * H) | 0; if (m.at(x, y) === T.grass) m.prop('deco_flower_' + 'abc'[(r() * 3) | 0], x + r(), y + r(), { deco: 1 }); }
+  /* 无人小店：西北角那片空石板。排在最后摆，不动前面随机数的顺序 */
+  m.prop('lux_carpet', 13, 9.9, { flat: 1, nofoot: true }); m.prop('lux_shop', 13, 9.9, { kind: 'lux', foot: [62, 22] });
+  m.prop('lux_rope', 11.35, 11.3, { foot: [18, 4] }); m.prop('lux_rope', 14.65, 11.3, { foot: [18, 4] });
+  m.spots.push({ kind: 'lux', x: px(13), y: px(10.5), r: 20 });
   m.spawn = { x: px(25), y: px(32.6) };
   m.blockRows = [{ y0: px(35) - 2, y1: px(H) }]; /* 轨道以南不让走 */
   return openPlaza(m, towns);

@@ -15,6 +15,7 @@
      listings() / list / buy / cancel / takeSales   交易行
      （list、buy、cancel、give、rent 都是 (参数, 操作号)，返回真正做成的结果；openOps / ackOps 见 ops.js，没联网时没有）
      stalls(now) / rent(...)      广场摊位
+     tickets(day) / ticket(...)   去别的镇野外的门票；tickets 返回 null = 库里还没有这张表
      gifts(town) / give(...)      小城工程的捐献
      wildTaken(...) / wildTake(...)   二三级野外：今天被采走的节点
      notes(town) / postNote / removeNote   留言板
@@ -70,6 +71,8 @@ export function createSolo({ store }) {
     async takeSales() { return []; },
     async stalls() { return []; },
     async rent() { return { ok: true }; },
+    async tickets() { return null; },         // 没联网时没有别的镇，这两个只是占个位
+    async ticket({ town, day }) { return { ok: true, town, day }; },
     async gifts() { return null; },           // null = 没有公共账本，工程只记自己捐的
     async give() { return { ok: true }; },
     async wildTaken() { return []; },

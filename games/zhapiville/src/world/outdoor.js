@@ -48,7 +48,8 @@ export class Region extends Ground {
     this.group = new THREE.Group(); world.gfx.scene.add(this.group);
     this.findDoors(); this.sort(); this.buildCollision();
   }
-  findDoors() { this.doors = atlas.doors(this.key, this.world.count); }
+  /* 镇通到自己野外的那道门写上“要这个镇的票”；要不要、有没有，gear 说了算（world/toll.js，自己镇永远放行） */
+  findDoors() { this.doors = atlas.doors(this.key, this.world.count); if (this.world.toll) for (const d of this.doors) if (this.kind === 'town' && d.to === 'wild:' + this.town) d.need = 'pass:' + this.town; }
   sort() {
     /* 按 y 排好存着，摆的时候只要挑，不用每次重排 */
     const l = this.map.props.concat(this.extra).filter((p) => !p.fx && !p.hidden), low = (p) => p.deco || p.flat;
@@ -102,7 +103,7 @@ export class Region extends Ground {
 
 /* ============================== 大地图 ============================== */
 /* gear(need)：有没有那件装备；onLoad(region) / onDrop(region)：搭好了、要拆了，外面跟着加东西、收东西；keep(key)：这个地方走多远都别拆（自己的镇） */
-export function createOutdoor({ gfx, art, deco, towns = 1, gear = () => true, onLoad = () => {}, onDrop = () => {}, keep = () => false }) {
+export function createOutdoor({ gfx, art, deco, towns = 1, gear = () => true, onLoad = () => {}, onDrop = () => {}, keep = () => false, toll = false }) {
   const root = new THREE.Group(); gfx.scene.add(root);
   const ground = new THREE.Group(); root.add(ground);
   const props = new Layer(root, 2400, 'blend');
@@ -111,7 +112,7 @@ export function createOutdoor({ gfx, art, deco, towns = 1, gear = () => true, on
   const log = { regions: 0, chunks: 0, props: 0, placed: 0 };
 
   const W = {
-    gfx, art, gear, loaded, count: Math.max(1, towns), cur: null, stale: true, on: false,
+    gfx, art, gear, toll, loaded, count: Math.max(1, towns), cur: null, stale: true, on: false,
     /** 大地图的这一格在哪个搭好了的地方里；没有是 null */
     at(x, y) {
       if (last && last.own(x - last.p.x, y - last.p.y)) return last;

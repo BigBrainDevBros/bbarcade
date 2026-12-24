@@ -325,6 +325,15 @@ export function createLive(opts) {
   }
   const rent = ({ slot, look, until }, op) => did('cz_rent2', { p_op: op, p_slot: slot, p_look: cleanLook(look), p_until: until });
 
+  /* ---------- 门票：去别的镇的野外（表和函数在 supabase/zhapiville-eve-shop.sql） ---------- */
+  /** 我今天买了哪几个镇的票；表还没建 → null */
+  async function tickets(day) {
+    const r = await T('cz_tickets').select('town').eq('uid', uid).eq('day', day).limit(50);
+    if (r.error) { if (/^(42P01|42501|PGRST205|PGRST202)$/.test(String(r.error.code || '')) || r.status === 404) return null; throw new Error(r.error.message || 'db'); }
+    return (r.data || []).map((x) => String(x.town)).filter((t) => TOWN_RE.test(t));
+  }
+  const ticket = ({ town }, op) => did('cz_ticket', { p_op: op, p_town: town });
+
   /* ---------- 小城工程 ---------- */
   async function gifts(town) {
     if (!TOWN_RE.test(town)) return [];
@@ -344,7 +353,7 @@ export function createLive(opts) {
     if (!swept) { swept = true; Promise.resolve(T('cz_wild').delete().eq('uid', uid).lt('day', day - 1)).then(() => {}, () => {}); }
     const r = await T('cz_wild').insert({ town, day, node, uid });
     if (!r.error) return true;
-    if (String(r.error.code) !== '23505') throw new Error(r.error.message || 'db');
+    if (String(r.error.code) !== '23505') throw Object.assign(new Error(r.error.message || 'db'), { code: String(r.error.code || '') });
     // 已经有人占了：是我自己占的（上次占了没采成）就还算我的
     const rows = (await q(T('cz_wild').select('uid').eq('town', town).eq('day', day).eq('node', node).limit(1))) || [];
     return !!rows[0] && String(rows[0].uid) === uid;
@@ -766,7 +775,7 @@ export function createLive(opts) {
     kind: 'live', uid,
     hello, publish, members, towns, find, people, invited, home, signs, sign,
     async helpsFor() { return []; }, helpWater, takeHelps, ackHelps,
-    listings, list, buy, cancel, takeSales, ackSales, openOps, ackOps, stalls, rent, gifts, give, wildTaken, wildTake,
+    listings, list, buy, cancel, takeSales, ackSales, openOps, ackOps, stalls, rent, tickets, ticket, gifts, give, wildTaken, wildTake,
     notes, postNote, removeNote, inviteLink, presence,
     nameOk: (name) => askName(db, name),
     xmas: liveXmas(q, db),

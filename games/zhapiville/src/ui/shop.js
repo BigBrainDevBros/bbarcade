@@ -1,6 +1,6 @@
 /* 种子铺（像 CatNest 的 Fish Shop：每种当季种子一张卡；还卖两种好蛋）和收购站（一行一样东西，选好数量一起卖）。
    完整版：没精通种地时，萝卜土豆小麦以外的当季种子上锁（rules.canPlant），排在后面写“要精通种地”。 */
-import { h, openPanel, itemIcon, uiIcon, button, stepper, coins, num, itemName, durationText, emptyState, badge, divider, SEASON_ZH, sfx } from './core.js';
+import { h, openPanel, itemIcon, uiIcon, button, stepper, coins, num, itemName, durationText, emptyState, badge, divider, SEASON_ZH, sfx, tooltip } from './core.js';
 import { cssV2, trialLine } from './info.js';
 import { petCss, petIcon } from './pet.js';
 
@@ -143,7 +143,7 @@ function registerStation(ui, game) {
     const keys = Object.keys(C.ITEMS);
     ids.sort((a, b) => CAT_ORDER.indexOf(C.ITEMS[a].cat) - CAT_ORDER.indexOf(C.ITEMS[b].cat) || keys.indexOf(a) - keys.indexOf(b));
 
-    body.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('market'), '这里什么都收，但价钱低。想卖贵点去交易行。'));
+    body.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('market'), '这里什么都收，但价钱低，同一样卖多了还会掉价，明天恢复。想卖贵点去交易行。'));
     if (!ids.length) { body.appendChild(emptyState('背包里没有能卖的东西。去地里或者野外转转吧。', 'bag')); return; }
 
     const total = h('b', { class: 'tn-total' });
@@ -156,7 +156,7 @@ function registerStation(ui, game) {
     const rows = h('div', { class: 'tn-sellrows' });
     const subs = new Map();
     for (const id of ids) {
-      const it = C.ITEMS[id];
+      const now1 = game.rules.stationQuote(s, id, 1, game.now()), low = now1.unit < now1.base;   // 今天这样东西卖多了，价钱掉下来了
       const v = Math.min(qty.get(id) || 0, inv[id]);
       qty.set(id, v);
       const sub = h('b', { class: 'tn-sub tn-num' });
@@ -164,7 +164,7 @@ function registerStation(ui, game) {
       const row = h('div', { class: ['tn-card', 'tn-sellrow', v > 0 && 'on'], dataset: { key: 'sell:' + id } },
         h('div', { class: 'tn-inset' }, itemIcon(id)),
         h('div', { class: 'tn-col' }, h('span', { class: 'tn-name' }, itemName(id)),
-          h('span', { class: 'tn-muted tn-small tn-row' }, '有 ' + inv[id] + ' · 一个', coins(it.sell))),
+          h('span', { class: 'tn-muted tn-small tn-row' }, '有 ' + inv[id] + ' · 一个', coins(now1.unit), low ? tooltip(uiIcon('lux:down'), '今天卖多了，明天恢复原价') : null)),
         stepper({ min: 0, max: inv[id], value: v, all: true, onChange: (n) => { qty.set(id, n); row.classList.toggle('on', n > 0); draw(); } }),
         sub,
       );
@@ -173,8 +173,12 @@ function registerStation(ui, game) {
     body.appendChild(rows);
     body.appendChild(h('div', { class: 'tn-sellfoot' }, allB, h('span', { class: 'tn-gap' }), h('span', { class: 'tn-muted' }, '合计'), total, sellB));
     function draw() {
-      let sum = 0, n = 0;
-      for (const id of ids) { const k = qty.get(id) || 0; const v = k * C.ITEMS[id].sell; sum += v; n += k; const sub = subs.get(id); sub.textContent = ''; sub.appendChild(k ? coins(v) : h('span', { class: 'tn-muted' }, '—')); }
+      let sum = 0, n = 0; const ahead = {};
+      for (const id of ids) {
+        const k = qty.get(id) || 0, q1 = game.rules.stationQuote(s, id, 0, game.now()), v = k ? game.rules.stationQuote(s, id, k, game.now(), ahead[q1.key] || 0).coins : 0;
+        ahead[q1.key] = (ahead[q1.key] || 0) + k * q1.w; sum += v; n += k;
+        const sub = subs.get(id); sub.textContent = ''; sub.appendChild(k ? coins(v) : h('span', { class: 'tn-muted' }, '—'));
+      }
       total.textContent = ''; total.appendChild(coins(sum));
       sellB.setDisabled(n === 0 || selling, n === 0 ? '卖掉' : selling ? '正在卖…' : '卖掉 ' + n + ' 个');
     }
@@ -183,7 +187,6 @@ function registerStation(ui, game) {
 
   async function sell() {
     if (selling) return;
-    const C = game.content;
     const list = [...qty.entries()].filter(([, n]) => n > 0);
     if (!list.length) return;
     selling = true;
@@ -195,7 +198,8 @@ function registerStation(ui, game) {
         if (k <= 0) continue;
         const r = await game.act({ type: 'station_sell', item: id, n: k });
         if (!r.ok) break;
-        got += k * C.ITEMS[id].sell; kinds++;
+        for (const e of r.events || []) if (e.type === 'sell') got += e.coins;
+        kinds++;
         qty.set(id, 0);
       }
     } finally { selling = false; }
