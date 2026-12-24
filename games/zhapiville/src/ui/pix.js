@@ -108,6 +108,25 @@ const ART = {
     '................',
   ],
   // 纸飞机：把链接发出去
+  // ---- 鼠标，左键亮着
+  mouse: [
+    '....#####....',
+    '..##oo#ww##..',
+    '.#looo#wwws#.',
+    '.#looo#wwws#.',
+    '#loooo#wwwws#',
+    '#loooo#wwwws#',
+    '#ooooo#wwwss#',
+    '#############',
+    '#wwwwwwwwwws#',
+    '#wwwwwwwwwws#',
+    '#wwwwwwwwwws#',
+    '#wwwwwwwwwss#',
+    '.#wwwwwwwss#.',
+    '.#swwwwwsss#.',
+    '..##sssss##..',
+    '....#####....',
+  ],
   plane: [
     '................',
     '................',
