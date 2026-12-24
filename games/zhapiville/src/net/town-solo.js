@@ -20,6 +20,7 @@
      notes(town) / postNote / removeNote   留言板
      invited()                    → 我请来的人
      xmas                         { claim(now), got() }  圣诞礼物，见 xmas.js
+     post                         { list, put, sent, mark, textOk }  信箱里的字条，见 post.js；没联网时没有，信箱就是“还没开张”
      presence                     { join, move, watch, update, leave, onPeers }：站在哪儿、画面边上还听哪几个地方，见 town-live.js
      fun(town, 收, 通没通)          敲钟玩一局的广播频道，见 fun.js；没联网时没有，那一局就自己玩
      skew()                       服务器的钟比本机快多少毫秒

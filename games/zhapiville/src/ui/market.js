@@ -311,9 +311,9 @@ export default function register(ui, game) {
       else if (st.stall) feeEl.appendChild(h('b', { class: 'tn-good' }, '租着摊位 · 免'));
       else feeEl.append(h('span', { class: 'tn-muted' }, '5% ·'), coins(fee));
       const vs = sv.price / suggest;
-      note.className = 'tn-small tn-b-pnote ' + (vs >= 1.6 ? 'tn-bad' : vs <= 0.5 ? 'tn-bad' : 'tn-muted');
+      note.className = 'tn-small tn-b-pnote ' + (vs <= 0.5 ? 'tn-bad' : 'tn-muted');
       // 买家都是别的玩家：这里只说价钱高低，卖不卖得掉由他们定
-      note.textContent = vs >= 1.6 ? '比建议价贵很多，别的玩家多半不会买' : vs >= 1.25 ? '有点贵，要等有人愿意出这个价' : vs <= it.sell / suggest + 0.001 ? '比收购站还便宜？亏啦' : vs <= 0.85 ? '便宜，别的玩家看到容易出手' : '价钱公道';
+      note.textContent = vs >= 1.25 ? '有点贵，要等有人愿意出这个价' : vs <= it.sell / suggest + 0.001 ? '比收购站还便宜？亏啦' : vs <= 0.85 ? '便宜，别的玩家看到容易出手' : '价钱公道';
       go.setDisabled(full || st.busy, full ? '已经挂满 10 单了' : st.busy ? '正在挂…' : undefined);
     }
     const note = h('span');
@@ -357,17 +357,19 @@ export default function register(ui, game) {
     }
   }
 
-  // 单价：[-] 输入框 [+]，加减一次走“建议价的 5%”
+  /* 单价：[-] 输入框 [+]。标多少由玩家定：直接打数字，1 到 999999 都行。
+     加减一次至少走“建议价的 5%”，标得高了步子也跟着变大（1200 走 100，3000 走 500，6 万走 1 万），不然想标高价得点几百下 */
+  const stride = (v, base) => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, v))) - 1)), big = v >= p * 50 ? p * 10 : v >= p * 20 ? p * 5 : p; return Math.max(base, big); };
   function priceField(value, step, onChange) {
     let v = value;
-    const input = h('input', { class: 'tn-b-input tn-num', type: 'text', inputmode: 'numeric', 'aria-label': '单价', value: String(v), maxlength: 6, dataset: { key: 'price' } });
+    const input = h('input', { class: 'tn-b-input tn-num', type: 'text', inputmode: 'numeric', 'aria-label': '单价', value: String(v), maxlength: 9, dataset: { key: 'price' } });
     const minus = h('button', { type: 'button', class: 'tn-step-b', 'aria-label': '便宜一点' }, uiIcon('minus'));
     const plus = h('button', { type: 'button', class: 'tn-step-b', 'aria-label': '贵一点' }, uiIcon('plus'));
     const el = h('span', { class: 'tn-step tn-b-pricef' }, minus, h('span', { class: 'tn-b-inwrap' }, uiIcon('coin'), input), plus);
     const set = (nv, quiet) => { v = Math.max(1, Math.min(PRICE_MAX, Math.round(nv) || 1)); input.value = String(v); minus.disabled = v <= 1; plus.disabled = v >= PRICE_MAX; if (!quiet) onChange(v); };
-    minus.addEventListener('click', () => { sfx('click'); set(v - step); });
-    plus.addEventListener('click', () => { sfx('click'); set(v + step); });
-    input.addEventListener('input', () => { const d = input.value.replace(/\D/g, ''); if (d !== input.value) input.value = d; if (d) { v = Math.min(PRICE_MAX, Number(d)); onChange(v); } });
+    minus.addEventListener('click', () => { sfx('click'); const d = stride(v - 1, step); set(d > step ? (Math.ceil(v / d) - 1) * d : v - step); });
+    plus.addEventListener('click', () => { sfx('click'); const d = stride(v, step); set(d > step ? (Math.floor(v / d) + 1) * d : v + step); });
+    input.addEventListener('input', () => { let d = input.value.normalize('NFKC').replace(/\D/g, ''); if (Number(d) > PRICE_MAX) d = String(PRICE_MAX); if (d !== input.value) input.value = d; if (d) { v = Math.max(1, Number(d)); minus.disabled = v <= 1; plus.disabled = v >= PRICE_MAX; onChange(v); } });
     input.addEventListener('blur', () => { set(Number(input.value) || 1); if (pending) { pending = false; setTimeout(rerender, 0); } });
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { input.blur(); } e.stopPropagation(); });
     input.addEventListener('focus', () => input.select());

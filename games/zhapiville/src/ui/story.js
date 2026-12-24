@@ -81,12 +81,13 @@ export default function register(ui, game) {
     });
     body.appendChild(h('div', { class: 'tn-m-rack' }, pic('rack', 'tn-m-bg'),
       h('span', { class: 'tn-m-tag', style: { left: 'calc(84 * var(--u))', top: 'calc(35 * var(--u))' } }, '镇长'),
-      h('span', { class: 'tn-m-still', style: at(140, 41, 50, 24) }, pic('books')), h('span', { class: 'tn-m-still', style: at(204, 25, 20, 40) }, pic('candle')), h('span', { class: 'tn-m-still', style: at(238, 19, 44, 46) }, pic('quill')),
+      (ui.post && ui.post.shelf()) || [   /* 邻居塞的字条；一张也没有就摆着这几样 */
+      h('span', { class: 'tn-m-still', style: at(140, 41, 50, 24) }, pic('books')), h('span', { class: 'tn-m-still', style: at(204, 25, 20, 40) }, pic('candle')), h('span', { class: 'tn-m-still', style: at(238, 19, 44, 46) }, pic('quill'))],
       mayor, cells, h('span', { class: 'tn-m-tag two' }, '上一个住这儿的人')));
   }
   ui.registerPanel('mail', () => openPanel({ name: 'mail', title: '信箱', icon: 'pix:letter', width: 322, live: true, coins: false, cls: 'tn-m-panel', render: rack }));
-  /** 信箱：有没看过的信就直接拆开那一封，没有就看格子 */
-  ui.mail = () => { const u = view().unread; return u ? ui.open('story', { id: u }) : ui.open('mail'); };
+  /** 信箱：有没看过的信就直接拆开那一封，再是邻居塞的字条，都看过了就看格子 */
+  ui.mail = () => { const u = view().unread; return u ? ui.open('story', { id: u }) : ui.post && ui.post.unread() ? ui.post.open() : ui.open('mail'); };
 
   // ================================================================ 一封信
   function letter(p = {}) {

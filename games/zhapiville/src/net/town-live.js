@@ -21,6 +21,7 @@ import { CROPS, FURNITURE, ITEMS, LOOK, PLOT, ECON, PETS } from '../data/content
 import { cleanText } from '../rules/text.js';
 import { liveXmas } from './xmas.js';
 import { liveChat } from './chat.js';
+import { livePost } from './post.js';
 import { funWire } from './fun.js';
 import { askName, peerNames } from './names.js';
 
@@ -770,6 +771,7 @@ export function createLive(opts) {
     nameOk: (name) => askName(db, name),
     xmas: liveXmas(q, db),
     chat: liveChat(q, db, { cleanName, cleanLook }),
+    post: livePost(q, db, { cleanName, cleanLook }),
     fun: funWire(db), skew: () => skew,
     reset() { card = ''; },
     destroy() {

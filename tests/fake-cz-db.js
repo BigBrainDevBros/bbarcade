@@ -500,6 +500,8 @@
         }
         // 聊天（zhapiville-chat.sql）。S.noChat：库里还没跑那份脚本；S.mustRename：{ uid: true } 名字不合规、还没换的人；屏蔽词用 badword 当替身
         if ((name === 'cz_chat_send' || name === 'cz_chat_list') && !S.noChat) return ok(chat(name, args, me, fnDenied));
+        // 信箱里的字条（zhapiville-eve-mail.sql）。S.noPost：库里还没跑那份脚本
+        if (/^cz_post_(put|list|sent|mark)$/.test(name) && !S.noPost) return ok(post(name, args, me, fnDenied));
         // 名字屏蔽词（zhapiville-names.sql）：cz_name_ok 没登录也能问（注册页），cz_text_ok 要登录
         if ((name === 'cz_name_ok' || name === 'cz_text_ok') && !S.noNames) {
           if (name === 'cz_text_ok') need(['p_text']); else if (!has(args, 'p_name')) throw pg('PGRST202', 'Could not find the function public.cz_name_ok in the schema cache');
@@ -535,6 +537,38 @@
       const here = box.rows.filter((r) => r.room === room);
       if (here.length > 200) { const cut = here[here.length - 201].id; box.rows = box.rows.filter((r) => r.room !== room || r.id > cut); }
       return { ok: true, id: row.id, room: a.p_room, text, at: t };
+    }
+
+    function post(name, a, me, fnDenied) {
+      if (!me) throw fnDenied();
+      const no = (code, more) => Object.assign({ ok: false, code }, more);
+      const box = S.post || (S.post = { seq: 0, rows: [] }), t = nowOf(S), day = Math.floor((t - DAY0) / 86400000), P = S.tables.cz_players, who = P.find((p) => p.uid === me);
+      if (name === 'cz_post_sent') { const l = box.rows.find((r) => r.to_uid === a.p_to && r.from_uid === me && r.day === day); return { ok: true, note: l ? { text: l.text, at: l.at } : null }; }
+      if (name === 'cz_post_mark') {
+        const ids = a.p_ids || [], hit = box.rows.filter((r) => r.to_uid === me && ids.includes(r.id));
+        if (ids.length > 100) return no('too_many');
+        for (const r of hit) { r.seen = true; r.tossed = r.tossed || !!a.p_toss; }
+        return { ok: true, n: hit.length };
+      }
+      if (!who) return no('no_player');
+      if (name === 'cz_post_list') {
+        const rows = box.rows.filter((r) => r.to_uid === me && !r.tossed).sort((x, y) => x.seen - y.seen || y.id - x.id).slice(0, 50).sort((x, y) => y.id - x.id)
+          .map((r) => { const p = P.find((x) => x.uid === r.from_uid); return p && { id: r.id, uid: p.uid, name: p.name, look: clone(p.look), town: p.town, text: r.text, at: r.at, seen: r.seen }; }).filter(Boolean);
+        return { ok: true, day, rows, sent: box.rows.filter((r) => r.from_uid === me && r.day === day).map((r) => r.to_uid) };
+      }
+      if (who.must_rename || (S.mustRename || {})[me]) return no('rename');
+      if (a.p_to === me) return no('self');
+      if (!P.some((p) => p.uid === a.p_to)) return no('no_home');
+      const text = String(a.p_text || '').slice(0, 400).replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u00ad\u0300-\u036f]/g, '').replace(/[\u0000-\u001f\u007f-\u00a0\u3000]/g, ' ').replace(/(https?:\/\/|www\.)\S+/gi, '…').replace(/ {2,}/g, ' ').trim();
+      if (!text) return no('empty');
+      if (len(text) > 60) return no('too_long');
+      if (/badword/i.test(text)) return no('bad_words');
+      const old = box.rows.find((r) => r.to_uid === a.p_to && r.from_uid === me && r.day === day);
+      if (old) return no('today', { text: old.text, at: old.at });
+      if (box.rows.filter((r) => r.to_uid === a.p_to && !r.seen && !r.tossed).length >= 50) return no('full');
+      const row = { id: ++box.seq, to_uid: a.p_to, from_uid: me, text, day, at: t, seen: false, tossed: false };
+      box.rows.push(row);
+      return { ok: true, id: row.id, text, at: t };
     }
 
     /* ---- Realtime：每个名字一个房间。presence 报谁在，broadcast 互相发消息（不发给自己） ---- */
