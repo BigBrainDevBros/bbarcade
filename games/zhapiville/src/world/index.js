@@ -125,7 +125,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   const peerName = (p) => (p && p.actor && p.actor.name) || '邻居';
 
   const world = {
-    pets, party,
+    pets, party, combat,
     gfx, art, input, scenes, player, peers, view, outdoor: out,
     get scene() { return cur ? cur.map.id : null; },
     get place() { return cur ? placeKey() : null; },
