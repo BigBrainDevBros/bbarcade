@@ -59,5 +59,5 @@ export function createHeld(art) {
       if (art.has(f)) dyn.add(art.frame(f), Math.round(a.x), Math.round(a.y - (h.side === 'up' ? 18 : 11)), h.side === 'up' ? z - 0.0004 : zOf(a.y + 10), { flipX: h.side === 'side' ? flip : true });
     }
   }
-  return { pose, draw };
+  return { pose, draw, shift() {} };       /* 剑跟着人画，不记位置 */
 }

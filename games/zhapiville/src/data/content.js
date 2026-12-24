@@ -295,8 +295,8 @@ export const TRIAL = {
 // 3. 二级、三级野外：节点每天 04:00 刷新，全城共用，先到先得；每人每天有上限
 // ---------------------------------------------------------------------------
 export const WILD_LEVELS = {
-  2: { kit: 'kit2', daily: 8, name: '二级野外' },
-  3: { kit: 'kit3', daily: 2, name: '三级野外' },
+  2: { kit: 'kit2', daily: 8, name: '深林' },
+  3: { kit: 'kit3', daily: 2, name: '雪山' },
 };
 export const NODES2 = {
   hardwood: { name: '硬木树',   count: 10, item: 'hardwood', min: 1, max: 2, stamina: 3, xp: 3 },

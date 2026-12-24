@@ -98,6 +98,8 @@ export class Scene {
       if ((name === 'gate_wild2' || name === 'gate_wild3') && !art.has(name)) name = 'gate_wild';
       /* 矿的图（combat 图集）没加载出来：先用石头顶着，照样能挖 */
       else if (name.startsWith('ore_') && !art.has(name)) name = name === 'ore_empty' ? 'deco_pebble' : 'rock_a';
+      /* 路牌、路障、木桥是运行时画的（deco-art.js）；读不出像素、没画成的时候用 alt 顶着 */
+      else if (p.alt && !art.has(name)) name = p.alt;
       const f = art.frame(name);
       /* 地上的小花小草、地毯贴着地，不参与前后遮挡（免得盖在人脚上） */
       this.props.add(f, p.x, p.y, p.deco || p.flat ? Z.ground + (p.y / this.pxH) * 0.5 : zOf(p.y), p.tint ? { tint: p.tint } : undefined);
@@ -125,7 +127,7 @@ export class Scene {
     /* 格子能不能走（寻路用）：水不行；被物件占了一大块的也不行 */
     for (let ty = 0; ty < map.h; ty++) for (let tx = 0; tx < map.w; tx++) {
       const k = ty * map.w + tx;
-      let bad = (map.terrain[k] === T.water && !map.walkOver[k]) || (map.blockRows && map.blockRows.some((b) => ty * TILE + 12 > b.y0 && ty * TILE + 4 < b.y1));
+      let bad = (map.terrain[k] === T.water && !map.walkOver[k]) || (map.blockRows && map.blockRows.some((b) => ty * TILE + 12 > b.y0 && ty * TILE + 4 < b.y1 && (b.x0 == null || (tx * TILE + 12 > b.x0 && tx * TILE + 4 < b.x1))));
       if (!bad) { const list = this.buckets.get(k); if (list) for (const r of list) { const ox = Math.min(r.x1, tx * TILE + 13) - Math.max(r.x0, tx * TILE + 3), oy = Math.min(r.y1, ty * TILE + 14) - Math.max(r.y0, ty * TILE + 4); if (ox > 0 && oy > 0) { bad = true; break; } } }
       this.nav[k] = bad ? 1 : 0;
     }
@@ -134,7 +136,7 @@ export class Scene {
   blocked(x0, y0, x1, y1) {
     const { map } = this;
     if (x0 < 0 || y0 < 0 || x1 > this.pxW || y1 > this.pxH) return true;
-    if (map.blockRows) for (const b of map.blockRows) if (y1 > b.y0 && y0 < b.y1) return true;
+    if (map.blockRows) for (const b of map.blockRows) if (y1 > b.y0 && y0 < b.y1 && (b.x0 == null || (x1 > b.x0 && x0 < b.x1))) return true;
     const tx0 = Math.floor(x0 / TILE), tx1 = Math.floor((x1 - 0.01) / TILE), ty0 = Math.floor(y0 / TILE), ty1 = Math.floor((y1 - 0.01) / TILE);
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       const k = ty * map.w + tx;

@@ -2,7 +2,13 @@
    - 把 deco-art.js 画出来的像素放进一张运行时图集，和别的图集一样给场景用；
    - 牌子上的中文字画不进像素画布（画布分辨率就是美术像素），所以字用一层 DOM（#signs）跟着镜头摆；
    - 圣诞（town-config.js 里 window.TOWN_XMAS）：地上薄雪、屋顶积雪、屋檐彩灯一闪一闪、飘雪（#snow）、晚上树和灯的暖光（#glow）。
-   对外：createDeco(gfx, art, { xmas }) → { decorate(map), setHomes(scene, bySlot, mySlot, atHome), tick(dt, cur), draw(cur, player, hour) } */
+   对外：createDeco(gfx, art, { xmas }) → {
+     decorate(map)                             搭场景之前给地图加上牌子（map.key 要先写好；map.texts 里的字一起挂上）
+     setHomes(region, bySlot, mySlot, atHome)  这个镇的门牌换成住户的名字（每个镇各叫各的）
+     tick(dt, cur)、draw(regions, player, hour)  每帧；regions = 附近的地方，画在各自的 dx、dy 上
+     shift(dx, dy)                             活动坐标的原点换了：雪花别跟着甩
+     forget(key)                               这个地方拆掉了
+   } */
 import { THREE } from '../engine/gfx.js';
 import { buildDecoAtlas, decorateMap, homeSign, snowTerrain, snowCaps, twinkle } from './deco-art.js';
 
@@ -42,7 +48,7 @@ function nightOf(h) {
 /* 外面包一层：图集读不出像素（跨域、显卡出错）时整个装饰关掉，别把游戏带崩 */
 export function createDeco(gfx, art, opts) {
   try { return makeDeco(gfx, art, opts || {}); }
-  catch (e) { console.warn('[deco] 装饰没开：' + (e && e.message)); return { decorate: (m) => m, setHomes() {}, tick() {}, draw() {} }; }
+  catch (e) { console.warn('[deco] 装饰没开：' + (e && e.message)); return { decorate: (m) => m, setHomes() {}, tick() {}, draw() {}, shift() {}, forget() {} }; }
 }
 /* 屋里也有一块木牌（留言本）。屋外的盖了雪，屋里的先留一份没下雪的（maps.js 的 homeMap 用 sign_indoor） */
 function keepIndoorSign(art, pc, f) {
@@ -55,7 +61,7 @@ function keepIndoorSign(art, pc, f) {
 }
 function makeDeco(gfx, art, { xmas = false } = {}) {
   const props = art.byName.props;
-  const noop = { decorate: (m) => m, setHomes() {}, tick() {}, draw() {} };
+  const noop = { decorate: (m) => m, setHomes() {}, tick() {}, draw() {}, shift() {}, forget() {} };
   if (!props || props.missing || !props.image) return noop;
 
   /* 字有多宽：用和 DOM 一样的字体量（量的时候放大十倍，免得小字号取整） */
@@ -91,102 +97,110 @@ function makeDeco(gfx, art, { xmas = false } = {}) {
   if (snowCv) snowCv.hidden = false;
   if (glowBox) glowBox.hidden = false;
 
-  const perMap = {};          /* map.id → { texts, homes, glows } */
+  /* 每个地方一份（画面附近的几个地方同时都有）：key → { items 牌子上的字, homes, glows, region 这一帧看见它时的那个地方 }。
+     字和光的元素走近画面才造、走远了就扔，不管大地图有多大，页面里只有画面边上这几个。 */
+  const perMap = new Map(), made = new WeakMap(), keyOf = (map) => map.key || map.id;
+  const signOf = (t) => ({ t, el: null, x: 0, y: 0, k: 1, css: 0, fade: false });
   function decorate(map) {
     if (!map) return map;
     if (map.indoor) { if (art.byName.indoor) for (const p of map.props) if (p.kind === 'guestbook') p.frame = 'sign_indoor'; return map; }
-    try { perMap[map.id] = decorateMap(map, d); } catch (e) { console.warn('[deco] ' + map.id + ' 没摆上牌子：' + e.message); }
+    const key = keyOf(map);
+    try {
+      forget(key); let pm = made.get(map);
+      /* 同一张地图拆了又搭（走远了又回来）：牌子早摆上了，别摆第二遍 */
+      if (!pm) {
+        const t = decorateMap(map, d);
+        /* 地图自己带来的字（路牌之类）：{ text, size, x, y, w, h, footY } */
+        pm = { items: t.texts.concat(map.texts || []).map(signOf), homes: t.homes, glows: t.glows.map((g) => ({ g, el: null, x: 0, y: 0, r: 0 })), shown: false, lit: false, seen: 0 }; made.set(map, pm);
+      }
+      perMap.set(key, pm);
+    } catch (e) { console.warn('[deco] ' + key + ' 没摆上牌子：' + e.message); }
     return map;
   }
+  /** 这个地方拆掉了（走远了）：它的字和光都收走 */
+  function forget(key) { const pm = perMap.get(key); if (pm) { hideSigns(pm); hideGlows(pm); perMap.delete(key); } }
 
-  /* 门牌：按这座城的住户换字、换板子宽度 */
-  function setHomes(scene, bySlot, mySlot, atHome) {
-    const pm = scene && perMap[scene.map.id]; if (!pm) return;
+  /* 门牌：按这个镇的住户换字、换板子宽度。住户没变就什么都不动 */
+  function setHomes(region, bySlot, mySlot, atHome) {
+    const pm = region && bySlot && perMap.get(keyOf(region.map)); if (!pm) return;
     let changed = false;
     for (const h of pm.homes) {
       const m = bySlot.get(h.slot), mine = !!atHome && h.slot === mySlot;
       const s = homeSign(d, m && m.name, mine);
       if (h.prop.frame !== s.frame || h.prop.x !== h.houseX + s.dx) { h.prop.frame = s.frame; h.prop.x = h.houseX + s.dx; changed = true; }
-      const f = d.frames[s.frame];
-      h.text = { text: s.text, size: s.size, muted: s.muted, x: Math.round(h.prop.x - f.ax) + s.tx, y: Math.round(h.prop.y - f.ay) + s.ty, w: s.w, h: 12, footY: h.prop.y };
+      const f = d.frames[s.frame], t = { text: s.text, size: s.size, muted: s.muted, x: Math.round(h.prop.x - f.ax) + s.tx, y: Math.round(h.prop.y - f.ay) + s.ty, w: s.w, h: 12, footY: h.prop.y };
+      if (!h.sign) { h.sign = signOf(t); pm.items.push(h.sign); continue; }
+      const o = h.sign.t;
+      if (o.text === t.text && o.muted === t.muted && o.x === t.x && o.y === t.y && o.w === t.w) continue;
+      h.sign.t = t; drop(h.sign);          /* 下一帧重新造 */
     }
-    if (changed) scene.buildProps(scene.frameOf);
-    shownId = null;   /* 下一帧把字重新铺一遍 */
+    if (changed) region.buildProps(region.frameOf);
   }
 
   /* ---------- 牌子上的字 ---------- */
-  let shownId = null, items = [], lastCss = 0;
-  function rebuild(cur) {
-    if (signBox) signBox.textContent = '';
-    items = [];
-    const pm = perMap[cur.map.id]; shownId = cur.map.id;
-    if (!pm || !signBox) return;
-    const list = pm.texts.concat(pm.homes.map((h) => h.text).filter(Boolean));
-    for (const t of list) {
-      const el = document.createElement('div');
-      el.className = 'sg' + (t.muted ? ' muted' : '');
-      el.textContent = t.text;
-      signBox.appendChild(el);
-      items.push({ t, el, tf: '', op: '', vis: true });
-    }
-    lastCss = 0;
+  const NEAR = 120, FAR = 260;             /* 离画面边多近（CSS 像素）就造出来；多远扔掉：差开一点，在边上晃不会造了又扔 */
+  function drop(it) { if (it.el) { it.el.remove(); it.el = null; } }
+  function hideSigns(pm) { for (const it of pm.items) drop(it); }
+  function hang(it) {
+    const el = it.el = document.createElement('div');
+    el.className = 'sg' + (it.t.muted ? ' muted' : ''); el.textContent = it.t.text;
+    it.css = 0; it.x = it.y = NaN; it.fade = false; signBox.appendChild(el);
   }
-  function draw(cur, player, hour) {
-    if (!cur) return;
-    if (cur.map.indoor) { if (shownId !== '__in') { if (signBox) signBox.textContent = ''; items = []; shownId = '__in'; } }
-    else if (shownId !== cur.map.id) rebuild(cur);
-    const v = gfx.view, css = v.css;
-    if (css !== lastCss) {
-      lastCss = css;
-      for (const it of items) {
-        const fs = it.t.size * css;
-        it.k = fs < MIN_FONT ? fs / MIN_FONT : 1;
-        it.el.style.fontSize = (fs < MIN_FONT ? MIN_FONT : Math.round(fs * 10) / 10) + 'px';
-        it.tf = '';
+  const alone = [null]; let frame = 0;
+  /** regions：附近的地方（数组，画在 region.dx / dy 那儿）；只给一个场景也行 */
+  function draw(regions, player, hour) {
+    if (!regions) return;
+    if (!Array.isArray(regions)) { alone[0] = regions; regions = alone; }
+    const v = gfx.view, css = v.css, W = window.innerWidth, H = window.innerHeight;
+    frame++;
+    for (const r of regions) {
+      const pm = r && !r.map.indoor && perMap.get(keyOf(r.map)); if (!pm) continue;
+      pm.seen = frame;
+      if (!signBox) continue;
+      const ox = r.dx || 0, oy = r.dy || 0;
+      for (const it of pm.items) {
+        const t = it.t, sx = (t.x + ox - v.x) * css, sy = (t.y + oy - v.y) * css, out = Math.max(-sx, sx - W, -sy, sy - H);
+        if (!it.el) { if (out > NEAR) continue; hang(it); } else if (out > FAR) { drop(it); continue; }
+        if (it.css !== css) {
+          it.css = css; const fs = t.size * css;
+          it.k = fs < MIN_FONT ? fs / MIN_FONT : 1; it.x = NaN;
+          it.el.style.fontSize = (fs < MIN_FONT ? MIN_FONT : Math.round(fs * 10) / 10) + 'px';
+        }
+        const X = Math.round(sx), Y = Math.round(sy);
+        if (X !== it.x || Y !== it.y) { it.x = X; it.y = Y; it.el.style.transform = 'translate(' + X + 'px,' + Y + 'px) scale(' + it.k + ') translate(-50%,-50%)'; }
+        /* 人站在牌子前面、身子挡住了板子：字淡下去，不然字会浮在人身上 */
+        const px = player ? player.x - ox : 0, py = player ? player.y - oy : 0, hw = (t.w || 24) / 2, hh = (t.h || 12) / 2;
+        const over = !!player && py > t.footY && px + 7 > t.x - hw && px - 7 < t.x + hw && py > t.y - hh && py - 30 < t.y + hh;
+        if (over !== it.fade) { it.fade = over; it.el.style.opacity = over ? '0.2' : ''; }
       }
     }
-    const W = window.innerWidth, H = window.innerHeight;
-    for (const it of items) {
-      const t = it.t, p = gfx.toScreen(t.x, t.y);
-      const vis = p.x > -120 && p.y > -60 && p.x < W + 120 && p.y < H + 60;
-      if (vis !== it.vis) { it.vis = vis; it.el.style.display = vis ? '' : 'none'; }
-      if (!vis) continue;
-      const tf = 'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px) scale(' + it.k + ') translate(-50%,-50%)';
-      if (tf !== it.tf) { it.tf = tf; it.el.style.transform = tf; }
-      /* 人站在牌子前面、身子挡住了板子：字淡下去，不然字会浮在人身上 */
-      const hw = (t.w || 24) / 2, hh = (t.h || 12) / 2;
-      const over = player && player.y > t.footY && player.x + 7 > t.x - hw && player.x - 7 < t.x + hw && player.y > t.y - hh && player.y - 30 < t.y + hh;
-      const op = over ? '0.2' : '';
-      if (op !== it.op) { it.op = op; it.el.style.opacity = op; }
-    }
-    if (xmas) drawGlow(cur, hour);
+    /* 这一帧没轮到的（走远了、进屋了）：收走 */
+    for (const pm of perMap.values()) if (pm.seen !== frame && pm.shown) { pm.shown = false; hideSigns(pm); hideGlows(pm); } else if (pm.seen === frame) pm.shown = true;
+    if (xmas) drawGlow(regions, hour);
   }
 
   /* ---------- 晚上的暖光 ---------- */
-  let glowId = null, glowEls = [], glowOn = -1;
-  function drawGlow(cur, hour) {
+  let glowOn = -1, glowK = '';
+  function hideGlows(pm) { if (!pm.lit) return; pm.lit = false; for (const it of pm.glows) drop(it); }
+  function drawGlow(regions, hour) {
     if (!glowBox) return;
-    const n = cur.map.indoor ? 0 : nightOf(hour == null ? 12 : hour);
+    const n = regions.length && !regions[0].map.indoor ? nightOf(hour == null ? 12 : hour) : 0;
     const on = n > 0.01 ? 1 : 0;
     if (on !== glowOn) { glowOn = on; glowBox.style.display = on ? '' : 'none'; }
     if (!on) return;
-    if (glowId !== cur.map.id) {
-      glowId = cur.map.id; glowBox.textContent = ''; glowEls = [];
-      for (const g of (perMap[cur.map.id] || { glows: [] }).glows) { const el = document.createElement('i'); glowBox.appendChild(el); glowEls.push({ g, el, key: '' }); }
-    }
-    glowBox.style.opacity = n.toFixed(2);
-    const css = gfx.view.css, W = window.innerWidth, H = window.innerHeight;
-    for (const it of glowEls) {
-      const g = it.g, p = gfx.toScreen(g.x, g.y), r = g.r * css;
-      const vis = p.x > -r && p.y > -r && p.x < W + r && p.y < H + r;
-      const key = vis ? Math.round(p.x - r) + ',' + Math.round(p.y - r) + ',' + Math.round(r) : 'x';
-      if (key === it.key) continue;
-      it.key = key;
-      if (!vis) { it.el.style.display = 'none'; continue; }
-      it.el.style.display = '';
-      it.el.style.width = it.el.style.height = Math.round(r * 2) + 'px';
-      it.el.style.opacity = String(g.k);
-      it.el.style.transform = 'translate(' + Math.round(p.x - r) + 'px,' + Math.round(p.y - r) + 'px)';
+    const k = n.toFixed(2); if (k !== glowK) glowBox.style.opacity = glowK = k;
+    const v = gfx.view, css = v.css, W = window.innerWidth, H = window.innerHeight;
+    for (const reg of regions) {
+      const pm = perMap.get(keyOf(reg.map)); if (!pm) continue;
+      const ox = reg.dx || 0, oy = reg.dy || 0; pm.lit = true;
+      for (const it of pm.glows) {
+        const g = it.g, r = g.r * css, sx = (g.x + ox - v.x) * css, sy = (g.y + oy - v.y) * css;
+        if (sx < -r || sy < -r || sx > W + r || sy > H + r) { if (it.el && Math.max(-sx, sx - W, -sy, sy - H) > r + FAR) drop(it); else if (it.el && it.r >= 0) { it.r = -1; it.el.style.display = 'none'; } continue; }
+        if (!it.el) { it.el = document.createElement('i'); it.el.style.opacity = String(g.k); it.r = 0; it.x = it.y = NaN; glowBox.appendChild(it.el); }
+        const X = Math.round(sx - r), Y = Math.round(sy - r), R = Math.round(r * 2);
+        if (R !== it.r) { if (it.r < 0) it.el.style.display = ''; it.r = R; it.el.style.width = it.el.style.height = R + 'px'; }
+        if (X !== it.x || Y !== it.y) { it.x = X; it.y = Y; it.el.style.transform = 'translate(' + X + 'px,' + Y + 'px)'; }
+      }
     }
   }
 
@@ -252,8 +266,11 @@ function makeDeco(gfx, art, { xmas = false } = {}) {
     }
   }
 
+  /* 镜头的坐标跟着原点一起换了，雪片看见的“镜头走了多远”得减掉这一段 */
+  function shift(dx, dy) { if (lastVX != null) { lastVX += dx; lastVY += dy; } }
+
   /* 每帧跑的两件事出错时只关掉装饰，不让主循环停下 */
   let broken = false;
   const safe = (fn) => (...a) => { if (broken) return; try { return fn(...a); } catch (e) { broken = true; console.warn('[deco] 出错，先关掉：' + (e && e.message)); if (signBox) signBox.textContent = ''; if (snowCv) snowCv.style.display = 'none'; if (glowBox) glowBox.style.display = 'none'; } };
-  return { decorate, setHomes: safe(setHomes), tick: safe(tick), draw: safe(draw), atlas };
+  return { decorate, setHomes: safe(setHomes), tick: safe(tick), draw: safe(draw), shift, forget: safe(forget), atlas };
 }

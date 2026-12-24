@@ -148,9 +148,106 @@ const SIGNS = {
   loom:         { text: '裁缝台', size: 6, cx: 16, top: -9, h: 12, header: true },
   tram_stop:    { text: '电车站', size: 6, cx: 26, top: 1, h: 12, header: true, behind: true },
 };
-/* 牌坊上的字：哪张图里的哪座牌坊 */
-const GATE_TEXT = { 'town:gate_wild': '去野外', 'wild:gate_wild': '回小镇', 'wild:gate_wild2': '去深林', 'wild2:gate_wild2': '回野外', 'wild2:gate_wild3': '去雪山', 'wild3:gate_wild3': '回深林' };
+/* 牌坊上的字：哪张图里的哪座牌坊（一道门只有往里走的那一侧立牌坊，回来那一侧是指路牌，见 maps.js 的 openWild） */
+const GATE_TEXT = { 'town:gate_wild': '去野外', 'wild:gate_wild2': '去深林', 'wild2:gate_wild3': '去雪山' };
 const HOME_SIZE = 6, HOME_MIN = 20, HOME_MAX = 50;
+
+/* ---------------- 大路上的东西：指路牌、路障、道口、木桥 ---------------- */
+/* 指路牌：一根木桩钉一两块板子，箭头画在板子上，字另写。左右方向的板子一头削尖。
+   返回 { im, ax, ay, boards:[{ tx, ty, w }] }；tx、ty 是字的中心 */
+const ARROW = {
+  u: ['...a...', '..aaa..', '.aaaaa.', 'aaaaaaa', '..aaa..', '..aaa..', '..aaa..'],
+  d: ['..aaa..', '..aaa..', '..aaa..', 'aaaaaaa', '.aaaaa.', '..aaa..', '...a...'],
+  l: ['...a...', '..aa...', '.aaaaaa', 'aaaaaaa', '.aaaaaa', '..aa...', '...a...'],
+};
+function wayPost(way, bw) {
+  const bh = 12, ups = way === 'ud' ? ['u', 'd'] : [way], W = bw + 4, H = 5 + ups.length * (bh + 1) + 9;
+  const im = newImg(W, H), cx = W >> 1, boards = [];
+  /* 木桩：左亮右暗，顶上一个小圆头，脚下一点影子和两撮草 */
+  for (let y = 1; y < H - 1; y++) { put(im, cx - 3, y, C.ol); put(im, cx - 2, y, C.woodL); put(im, cx - 1, y, C.wood); put(im, cx, y, C.wood); put(im, cx + 1, y, C.woodD); put(im, cx + 2, y, C.ol); }
+  for (let x = cx - 2; x <= cx + 1; x++) { put(im, x, 0, C.ol); put(im, x, H - 2, C.woodDD); }
+  for (let x = cx - 5; x <= cx + 5; x++) if (!alphaAt(im, x, H - 1)) put(im, x, H - 1, C.ol, 89);
+  for (const [x, y, c] of [[cx - 5, 2, C.leaf], [cx - 4, 3, C.leafL], [cx - 4, 2, C.leafD], [cx + 3, 3, C.leaf], [cx + 4, 2, C.leafD], [cx + 5, 3, C.leafL]]) put(im, x, H - y, c);
+  ups.forEach((k, i) => {
+    const y0 = 3 + i * (bh + 1), x0 = ups.length > 1 ? (i ? 3 : 1) : 2, tip = k === 'l' ? 4 : 0;
+    for (let y = 0; y < bh; y++) {
+      /* 左边削尖的那一头：离中线越远缩得越多 */
+      const cut = tip ? Math.max(0, Math.round(Math.abs(y - (bh - 1) / 2) - 1)) : y === 0 || y === bh - 1 ? 1 : 0, x1 = bw - (y === 0 || y === bh - 1 ? 1 : 0);
+      for (let x = cut; x < x1; x++) {
+        const edge = y === 0 || y === bh - 1 || x === cut || x === x1 - 1 || (tip && x === cut + 1 && Math.abs(y - (bh - 1) / 2) > 2 && cut > 0 && x < 3);
+        put(im, x0 + x, y0 + y, edge ? C.ol : y === 1 ? C.cream0 : y === bh - 2 ? C.cream2 : y === bh - 3 ? C.creamS : C.cream);
+      }
+    }
+    /* 木纹和两颗钉子 */
+    for (const [x, y] of [[bw - 9, 8], [bw - 8, 8], [bw - 5, 3], [bw - 4, 3]]) put(im, x0 + x, y0 + y, C.creamS);
+    put(im, x0 + bw - 3, y0 + 2, C.goldD); put(im, x0 + bw - 3, y0 + bh - 4, C.goldD);
+    const col = k === 'u' ? C.blueD : k === 'd' ? C.redD : C.leafD;
+    pattern(im, x0 + 3, y0 + 3, ARROW[k].slice(0, 7), { a: col });
+    boards.push({ tx: x0 + 11 + (bw - 14) / 2, ty: y0 + bh / 2, w: bw });
+  });
+  return { im, ax: cx, ay: H - 1, boards };
+}
+/* 路障：两根红白相间的横杠架在木腿上，正中一块牌子，两头各一盏小黄灯 */
+function barricade() {
+  const W = 66, H = 34, im = newImg(W, H);
+  const leg = (x) => { for (let y = 8; y < H - 1; y++) { put(im, x, y, C.ol); put(im, x + 1, y, C.woodL); put(im, x + 2, y, C.wood); put(im, x + 3, y, C.woodD); put(im, x + 4, y, C.ol); } for (let k = 0; k < 5; k++) { put(im, x + k, H - 2, C.ol); put(im, x + k - 1, H - 1, C.ol, 89); put(im, x + k + 1, H - 1, C.ol, 89); } };
+  leg(6); leg(W - 11);
+  const bar = (y0) => { for (let y = 0; y < 7; y++) for (let x = 1; x < W - 1; x++) { const edge = y === 0 || y === 6 || x === 1 || x === W - 2; if (edge && (y === 0 || y === 6) && (x === 1 || x === W - 2)) continue; const red = ((x + y) >> 3) % 2 === 0; put(im, x, y0 + y, edge ? C.ol : red ? (y === 1 ? C.redL : y === 5 ? C.redD : C.red) : y === 1 ? '#FFFFFF' : y === 5 ? C.creamS : C.cream0); } };
+  bar(13); bar(22);
+  for (const x of [6, W - 11]) { rect(im, x, 6, 5, 6, C.ol); rect(im, x + 1, 7, 3, 4, C.gold); put(im, x + 1, 7, C.goldL); put(im, x + 2, 7, C.goldL); put(im, x + 1, 8, C.goldL); put(im, x + 3, 10, C.goldD); put(im, x + 2, 5, C.ol); rect(im, x, 12, 5, 1, C.ol); }
+  const bw = 46, bx = (W - bw) / 2; blit(im, plaqueCream(bw, 14), bx, 0);
+  for (const x of [bx + 5, bx + bw - 7]) rect(im, x, 13, 2, 1, C.woodD);
+  return { im, ax: W / 2, ay: H - 2, foot: [62, 6], boards: [{ tx: W / 2, ty: 7, w: bw }] };
+}
+/* 土堆：左边受光，上面插着一把铲子，边上滚着两块石头 */
+function dirtPile() {
+  const W = 30, H = 26, im = newImg(W, H), cx = 14, base = H - 3, top = [];
+  for (let x = 2; x < W - 2; x++) { const u = (x - cx) / 13; top[x] = base - Math.round(11 * Math.pow(Math.max(0, 1 - u * u), 0.75) - (x > 16 && x < 21 ? 1 : 0)); }
+  for (let x = 2; x < W - 2; x++) for (let y = top[x]; y <= base; y++) {
+    const d = y - top[x], shade = x - cx + d * 0.5, n = hash2(x * 3, y * 5) % 13;
+    put(im, x, y, d === 0 || (d === 1 && x < cx) ? '#EBD3A6' : shade > 6 ? (n < 2 ? '#8A6440' : '#A67C50') : shade > 1 ? (n < 2 ? '#A67C50' : '#BF9566') : n < 2 ? '#C39A69' : '#D8B480');
+  }
+  /* 铲子：斜插着，木柄加横把手 */
+  for (let k = 0; k < 12; k++) { const x = 17 + (k >> 2), y = 13 - k; put(im, x, y, C.woodL); put(im, x + 1, y, C.woodD); }
+  rect(im, 17, 1, 7, 2, C.wood); rect(im, 17, 1, 7, 1, C.woodL);
+  outline(im);
+  for (const x of [5, 21]) { rect(im, x, base - 2, 5, 4, C.ol); rect(im, x + 1, base - 1, 3, 2, '#B9B3AA'); put(im, x + 1, base - 1, '#E9E4DC'); put(im, x + 3, base, '#8B8680'); put(im, x, base - 2, x < cx ? '#D8B480' : '#A67C50'); put(im, x + 4, base - 2, x < cx ? '#D8B480' : '#A67C50'); }
+  for (let x = 2; x < W - 1; x++) if (!alphaAt(im, x, H - 1)) put(im, x, H - 1, C.ol, 89);
+  return { im, ax: cx, ay: H - 2, foot: [22, 6] };
+}
+/* 道口牌：叉形的白板、红边，杆上一对小红灯 */
+function railSign() {
+  const W = 21, H = 36, im = newImg(W, H), cx = 10;
+  for (let y = 10; y < H - 1; y++) { put(im, cx - 2, y, C.ol); put(im, cx - 1, y, '#8D94A6'); put(im, cx, y, '#6B7186'); put(im, cx + 1, y, '#4C5166'); put(im, cx + 2, y, C.ol); }
+  rect(im, cx - 4, H - 4, 9, 3, C.ol); rect(im, cx - 3, H - 4, 7, 2, '#6B7186'); rect(im, cx - 3, H - 4, 3, 1, '#8D94A6');
+  for (let x = cx - 5; x <= cx + 5; x++) put(im, x, H - 1, C.ol, 89);
+  const cross = newImg(W, 17), arm = (s) => { for (let k = -7; k <= 7; k++) for (let w = -1; w <= 1; w++) { const x = cx + k + (s > 0 ? w : -w), y = 8 + Math.round(k * s * 0.72) + 0; put(cross, cx + k, y + w, Math.abs(k) > 5 ? C.red : w < 0 ? '#FFFFFF' : w === 0 ? C.cream0 : C.snowS); void x; } };
+  arm(1); arm(-1); outline(cross); blit(im, cross, 0, 0);
+  for (const x of [cx - 7, cx + 3]) { rect(im, x, 18, 5, 5, C.ol); put(im, x, 18, C.ol, 0); put(im, x + 4, 18, C.ol, 0); put(im, x, 22, C.ol, 0); put(im, x + 4, 22, C.ol, 0); rect(im, x + 1, 19, 3, 3, C.red); put(im, x + 1, 19, C.redL); put(im, x + 3, 21, C.redD); }
+  return { im, ax: cx, ay: H - 2, foot: [4, 3] };
+}
+/* 道口：铁轨中间和两边铺的木板，正好盖住三格轨道、露出两条钢轨。轨道瓦片里钢轨在第 5~6、11~12 行（从 0 数）（见 terrain 的 tram_track） */
+function crossing() {
+  const W = 46, H = 19, im = newImg(W, H);
+  const plank = (y0, h, off) => { for (let y = 0; y < h; y++) for (let x = 0; x < W; x++) { const j = (x + off) % 12, edge = x === 0 || x === W - 1; put(im, x, y0 + y, edge ? C.ol : j === 0 ? C.woodDD : y === 0 ? C.woodL : y === h - 1 ? C.woodD : hash2(x >> 2, y0 + y) % 7 === 0 ? '#A0704A' : C.wood); } };
+  plank(0, 5, 0); plank(7, 4, 6); plank(13, 5, 2);
+  for (const y of [5, 11]) for (let x = 0; x < W; x++) { put(im, x, y, '#E6E9F0'); put(im, x, y + 1, '#6B7186'); }
+  for (let x = 1; x < W - 1; x++) put(im, x, H - 1, C.ol, 120);
+  return { im, ax: W / 2, ay: H };
+}
+/* 小溪上的木桥（人南北走）：横板，两边扶手，四根桥头柱。宽两格加扶手，长四格 */
+function footBridge() {
+  const W = 42, H = 68, im = newImg(W, H);
+  for (let y = 2; y < H - 4; y++) for (let x = 4; x < W - 4; x++) { const k = (y - 2) % 6, i = Math.floor((y - 2) / 6); put(im, x, y, k === 5 ? C.woodD : k === 0 ? '#DDAA78' : hash2((x >> 3) + i * 3, i) % 6 === 0 ? '#C68E5E' : C.woodL); }
+  for (let y = 2; y < H - 4; y += 6) { put(im, 8, y + 2, C.woodD); put(im, W - 9, y + 2, C.woodD); }
+  /* 两头搭在岸上的台阶板 */
+  for (const y of [0, H - 5]) for (let x = 5; x < W - 5; x++) { put(im, x, y, C.ol); put(im, x, y + 1, y ? C.wood : '#DDAA78'); if (y) { put(im, x, y + 2, C.woodD); put(im, x, y + 3, C.ol); } }
+  for (const x0 of [0, W - 5]) for (let y = 3; y < H - 3; y++) { put(im, x0, y, C.ol); put(im, x0 + 1, y, C.woodL); put(im, x0 + 2, y, C.wood); put(im, x0 + 3, y, C.woodD); put(im, x0 + 4, y, C.ol); }
+  /* 扶手在桥板上投一道影子 */
+  for (let y = 5; y < H - 6; y++) put(im, 5, y, C.wood);
+  for (const x0 of [0, W - 6]) for (const y0 of [0, 21, 42, H - 10]) { rect(im, x0, y0, 6, 9, C.ol); rect(im, x0 + 1, y0 + 1, 4, 3, '#E3B383'); put(im, x0 + 1, y0 + 1, C.cream); rect(im, x0 + 1, y0 + 4, 4, 4, C.wood); rect(im, x0 + 4, y0 + 4, 1, 4, C.woodD); }
+  return { im, ax: W / 2, ay: H - 1 };
+}
 
 /* ---------------- 圣诞的东西 ---------------- */
 const BULB = [
@@ -406,7 +503,13 @@ export function buildDecoAtlas({ props, xmas, measure = estimateWidth }) {
     add({ name: 'home_sign_h_' + w, im: homeBoard(w, true), ax: Math.floor(w / 2), ay: 16 });
   }
 
-  /* 4) 圣诞 */
+  /* 4) 大路上的东西：指路牌（短板写两三个字，长板写“柳溪 11”这样的）、路障、土堆、道口、木桥 */
+  const labels = {};
+  const road = (name, o) => { add({ name, im: o.im, ax: o.ax, ay: o.ay, foot: o.foot }); if (o.boards) labels[name] = { frame: name, size: 6, boards: o.boards }; };
+  for (const w of ['ud', 'u', 'd', 'l']) { road('way_' + w + '_s', wayPost(w, 30)); road('way_' + w + '_l', wayPost(w, 42)); }
+  road('barricade', barricade()); road('dirt_pile', dirtPile()); road('rail_sign', railSign()); road('crossing', crossing()); road('footbridge', footBridge());
+
+  /* 5) 圣诞 */
   if (xmas) {
     const over = (name, base, im, left, top, extra) => { const f = pf[base]; if (f) add(Object.assign({ name, im, ax: f.ax - left, ay: f.ay - top + 1 }, extra || {})); };
     const house = stringLights(44, [2, 12, 23, 33, 43], 2);
@@ -445,7 +548,7 @@ export function buildDecoAtlas({ props, xmas, measure = estimateWidth }) {
     if (s.lights) for (const l of s.lights) treeLights.push({ x: s.x + l.x, y: s.y + l.y, seed: l.seed });
     if (s.star) stars.push({ x: s.x + s.star.x, y: s.y + s.star.y });
   }
-  return { img, frames, bulbs, treeLights, stars, signs, homeSizes, xmas: !!xmas, measure, propFrames: pf };
+  return { img, frames, bulbs, treeLights, stars, signs, labels, homeSizes, xmas: !!xmas, measure, propFrames: pf };
 }
 
 /* 彩灯一闪一闪：step 每 0.5 秒加一。改了图集里的像素，调用的人负责让贴图重新上传 */
@@ -476,6 +579,9 @@ export function decorateMap(map, deco) {
   /* 物件左上角落在哪个整像素：和 QuadBatch.add 的取整一致 */
   const origin = (p, f) => ({ x: R(p.x - f.ax), y: R(p.y - f.ay) });
   for (const p of map.props) {
+    /* 指路牌、路障：板子已经是物件本身，这里只写字 */
+    const way = p.label && deco.labels[p.frame];
+    if (way) { const f = deco.frames[p.frame], o = origin(p, f); way.boards.forEach((b, i) => { if (p.label[i]) texts.push({ text: p.label[i], size: way.size, x: o.x + b.tx, y: o.y + b.ty, w: b.w, h: 12, footY: p.y }); }); continue; }
     const f = deco.propFrames[p.frame]; if (!f || p.fx) continue;
     const sign = deco.signs[p.frame];
     const gateText = GATE_TEXT[map.id + ':' + p.frame];
@@ -554,7 +660,7 @@ export function snowTerrain(img, frames) {
   }
 }
 /* 屋顶、树梢、栏杆顶上盖一层雪：每一列从上往下找到第一个不透明像素，跳过 1~2 像素的描边，往下涂 1~2 格白、1 格淡蓝 */
-export const SNOW_CAP = /^(house_|seed_shop|station|market_hall|market_board|notice_board|tram_stop$|gate_wild|well|stove|mailbox|stall_|clock_tower|fountain|project_sign|plaza_statue|tree_oak|tree_pine|tree_hard$|tree_gold$|bush|rock_a|rock_b|rock_big|lamp|bench|fence_|plot_sign|crate|barrel|workbench|loom|beehive|log_moss|log_lingzhi|ruin_pillar|tram$|scarecrow|sign_|home_sign)/;
+export const SNOW_CAP = /^(house_|seed_shop|station|market_hall|market_board|notice_board|tram_stop$|gate_wild|well|stove|mailbox|stall_|clock_tower|fountain|project_sign|plaza_statue|tree_oak|tree_pine|tree_hard$|tree_gold$|bush|rock_a|rock_b|rock_big|lamp|bench|fence_|plot_sign|crate|barrel|workbench|loom|beehive|log_moss|log_lingzhi|ruin_pillar|tram$|scarecrow|sign_|home_sign|way_|barricade|dirt_pile|rail_sign)/;
 export function snowCaps(img, frames, test = (n) => SNOW_CAP.test(n), thick = (n) => (/^(house_|seed_shop|station|market_hall|clock_tower|gate_wild|tree_|stall_)/.test(n) ? 2 : 1)) {
   const done = new Set();
   for (const [name, f] of Object.entries(frames)) {
