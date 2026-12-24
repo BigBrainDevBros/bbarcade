@@ -33,7 +33,8 @@ if (old) for (const [kind, fn] of Object.entries(KIND)) {
   /* 离哪个口子几格（口子往里伸 15 格的那条路也算口子） */
   const near = (x, y) => Math.min(99, ...D.map((d) => { const h = d.side === 'w' || d.side === 'e', along = h ? y : x, deep = d.side === 'w' ? x : d.side === 'e' ? a.w - x : d.side === 'n' ? y : a.h - y; return deep > 16 ? 99 : Math.max(d.lo - along, along - d.hi, 0); }));
   /* 物件：老的次序不变，只少了口子上的树、点缀和重复的牌坊；新的都加在最后 */
-  const key = (p) => J([p.frame, p.x, p.y, p.kind, p.node, p.slot, p.fence, p.foot]), now = b.props.map(key), gone = []; let i = 0;
+  /* 栏杆一排头尾的那一格收在柱子上（fence_h_l / fence_h_r），位置没动，只是短了一截：当同一样东西比；有没有多挡住人，下面 shut 照样查 */
+  const key = (p) => { const rail = /^fence_h(_[lr])?$/.test(p.frame); return J([rail ? 'fence_h' : p.frame, p.x, p.y, p.kind, p.node, p.slot, p.fence, rail ? null : p.foot]); }, now = b.props.map(key), gone = []; let i = 0;
   for (const p of a.props) if (now[i] === key(p)) i++; else gone.push(p);
   const badGone = gone.filter((p) => p.node || p.slot != null || p.fence || !/^(tree_|bush$|rock_|deco_|fern$|log_|mushroom_big$|ruin_|gate_wild)/.test(p.frame) || (near(p.x / 16, p.y / 16) > 3.2 && !(kind === 'plaza' && p.y > 35 * 16)));
   let ter = 0; for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) { const u = a.at(x, y), v = b.at(x, y); if (u !== v && !((v === T.dirt || v === T.paving) && near(x + 0.5, y + 0.5) < 1) && !(v === T.forest && (u === T.grass || u === T.snow))) ter++; }

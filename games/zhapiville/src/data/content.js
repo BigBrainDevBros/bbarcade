@@ -282,11 +282,11 @@ export const TRIAL = {
       touch: '点锻造台旁边的裁缝台，用附的草茎搓' },
     { id: 'mine', craft: 'mine', icon: 'ore_copper', need: [{ type: 'gather', id: 'ore_copper' }],
       title: '挖一块铜矿',
-      pc: '出镇东的牌坊去野外，找带橙色矿纹的石头按 E',
+      pc: '出镇东的牌坊去野外，对着带橙色矿纹的石头按住左键',
       touch: '出镇东的牌坊去野外，点带橙色矿纹的石头' },
     { id: 'hunt', craft: 'hunt', icon: 'gel', need: [{ type: 'hunt', kind: 'slime' }],
       title: '打倒一只史莱姆',
-      pc: '在野外对着史莱姆按 E 挥剑，被它碰到会掉心',
+      pc: '在野外对着史莱姆按左键挥剑，被它碰到会掉心',
       touch: '在野外点史莱姆，走近了就挥剑，被它碰到会掉心' },
   ],
 };

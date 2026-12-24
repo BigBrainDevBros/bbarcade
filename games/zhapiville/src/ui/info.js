@@ -115,7 +115,7 @@ export function itemUse(id, C) {
     fluff: '雪山上雪绒球身上掉的，锻造金剑、金翅靴要用。',
   };
   if (fixed[id]) return fixed[id];
-  if (WEAPONS[id]) return '放在背包里就行，到了野外会自动把最好的一把拿在手上，按 E 挥。一刀 ' + WEAPONS[id].dmg + ' 点' + (WEAPONS[id].dmg > HUNT.unskilled ? '（没精通打怪只算 ' + HUNT.unskilled + ' 点）' : '') + '。';
+  if (WEAPONS[id]) return '放在背包里就行，到了野外会自动把最好的一把拿在手上，按左键挥。一刀 ' + WEAPONS[id].dmg + ' 点' + (WEAPONS[id].dmg > HUNT.unskilled ? '（没精通打怪只算 ' + HUNT.unskilled + ' 点）' : '') + '。';
   if (SHOES[id]) return '背包里有就穿着，自动穿最好的一双。按住 Shift 跑，' + runText(SHOES[id].run) + '。';
   if (it.cat === 'cloth') return it.slot === 'hat' ? '“穿上”以后解锁这顶帽子，在衣柜里随时换。' : '“穿上”以后解锁这个颜色，在衣柜里随时换。';
   if (it.cat === 'furniture') return '回家以后在快捷栏里选它，对着地板按 E 摆。';

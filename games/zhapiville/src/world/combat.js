@@ -314,7 +314,7 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
   function hint(m) {
     if (!m) return null;
     const w = tierNow();
-    return { text: '打' + name(m.kind) + (w === 'stick' ? ' · 木棍' : ''), can: true };
+    return { text: '打' + name(m.kind) + (w === 'stick' ? ' · 木棍' : ''), can: true, mouse: true };
   }
 
   /* ---------------- 画 ---------------- */

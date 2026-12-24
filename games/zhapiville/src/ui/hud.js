@@ -238,9 +238,10 @@ export function initHud(ui, game) {
 
   // ------------------------------------------------------------ 快捷栏 + 提示条
   const hintKey = h('span', { class: 'tn-key' }, 'E');
+  const hintMouse = h('span', { class: 'tn-hint-m', style: { display: 'none' } }, uiIcon('pix:mouse'));     /* 野外砍树、采矿、打怪：按左键 */
   const hintT = h('span');
   const hintHold = h('span', { class: 'tn-hint-hold', style: { display: 'none' } }, uiIcon('pix:mouse'), '按住');     /* 身边不止一格能种（浇）：按住左键连着来 */
-  const hint = h('div', { class: 'tn-hint off', 'aria-live': 'polite' }, hintKey, hintT, hintHold);
+  const hint = h('div', { class: 'tn-hint off', 'aria-live': 'polite' }, hintKey, hintMouse, hintT, hintHold);
   const hotbar = h('div', { class: 'tn-hotbar', role: 'toolbar', 'aria-label': '快捷栏' });
   hud.appendChild(h('div', { class: 'tn-dock' }, hint, hotbar));
   let slots = [];        // 当前快捷栏里的 id，按顺序
@@ -339,12 +340,13 @@ export function initHud(ui, game) {
   function drawHint() {
     let hh = null;
     try { hh = !isOpen() && game.world && game.world.hint ? game.world.hint() : null; } catch (e) { hh = null; }
-    const key = hh ? (hh.can ? '1' : '0') + (hh.hold ? '2' : '') + hh.text : '';
+    const key = hh ? (hh.can ? '1' : '0') + (hh.hold ? '2' : '') + (hh.mouse ? '3' : '') + hh.text : '';
     if (key === lastHint) return;
     lastHint = key;
     hint.classList.toggle('off', !hh);
     hint.classList.toggle('no', !!hh && !hh.can);
-    hintKey.style.display = hh && hh.can ? '' : 'none';
+    hintKey.style.display = hh && hh.can && !hh.mouse ? '' : 'none';
+    hintMouse.style.display = hh && hh.can && hh.mouse ? '' : 'none';
     hintT.textContent = hh ? hh.text : '';
     hintHold.style.display = hh && hh.hold ? '' : 'none';
     drawTouch(hh);
