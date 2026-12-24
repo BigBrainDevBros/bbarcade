@@ -11,13 +11,11 @@ const G = path.join(path.resolve(process.argv[2] || ''), 'zhapiville'), read = (
 let pass = 0, fail = 0;
 const ok = (c, what) => { if (c) { pass++; console.log('  ✓ ' + what); } else { fail++; console.log('  ✗ ' + what); } };
 
-/* 真的 Scene，只把画图的部分换成空的：碰撞和游戏里是同一份 */
-const stub = 'const THREE = { Group: class { add() {} } }, TILE = 16, Z = {}, zOf = () => 0; class Layer { begin() {} add() {} end() {} } const QuadBatch = Layer;';
-const src = read('src/world/scene.js').replace(/import \{[^}]*\} from '\.\.\/engine\/gfx\.js[^']*';/, stub).replace(/from '\.\/maps\.js[^']*'/, `from '${maps}'`);
-const { Scene } = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
-Scene.prototype.buildTerrain = Scene.prototype.buildProps = () => {};
+/* 碰撞和游戏里是同一份（ground.js） */
+const { Ground } = await import(pathToFileURL(path.join(G, 'src/world/ground.js')).href);
 const frames = {}; for (const f of fs.readdirSync(path.join(G, 'assets')).filter((n) => n.endsWith('.json'))) Object.assign(frames, JSON.parse(read('assets/' + f)).frames);
-const town = new Scene({ scene: { add() {} } }, { has: (n) => n in frames, frame: (n) => frames[n], anim: () => null }, (await import(maps)).buildTown());
+const town = new Ground({ has: (n) => n in frames, frame: (n) => frames[n], anim: () => null }, (await import(maps)).buildTown());
+town.buildCollision();
 const free = (x, y) => !town.blocked(x - 4, y - 4, x + 4, y), plots = town.map.plots;
 const bad = plots.filter((p) => { const x = p.gate.x, y = p.gate.y + 12; return !free(x, y) || !(free(x, y + 6) || (free(x - 6, y) && free(x + 6, y))) || town.map.exits.some((e) => x >= e.x0 && x <= e.x1 && y >= e.y0 && y <= e.y1); });
 ok(town.rects.length > 100 && plots.length > 1 && !bad.length, `${plots.length} 户的地门口都站得下、走得开，不在出口上`);

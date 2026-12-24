@@ -11,16 +11,15 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), G = 
 const read = (p) => fs.readFileSync(path.join(G, p), 'utf8'), url = (p) => pathToFileURL(path.join(G, p)).href;
 let pass = 0, fail = 0;
 const ok = (c, what) => { if (c) { pass++; console.log('  ✓ ' + what); } else { fail++; console.log('  ✗ ' + what); } };
+const solid = (g) => { g.buildCollision(); return g; };
 const data = (src) => import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
 
-/* 真的 Scene，只把画图的部分换成空的 */
-const stub = 'const THREE = { Group: class { add() {} } }, TILE = 16, Z = {}, zOf = () => 0; class Layer { begin() {} add() {} end() {} } const QuadBatch = Layer;';
+/* 走路的规矩和游戏里是同一份（ground.js） */
 const cut = /import \{[^}]*\} from '\.\.\/engine\/gfx\.js[^']*';/;
 const maps = await import(url('src/world/maps.js')), atlas = await import(url('src/world/atlas.js')), { createOutskirts } = await import(url('src/world/outskirts.js'));
-const { Scene } = await data(read('src/world/scene.js').replace(cut, stub).replace(/from '\.\/maps\.js[^']*'/, `from '${url('src/world/maps.js')}'`));
-Scene.prototype.buildTerrain = Scene.prototype.buildProps = () => {};
+const { Ground } = await import(url('src/world/ground.js'));
 const frames = {}; for (const f of fs.readdirSync(path.join(G, 'assets')).filter((n) => n.endsWith('.json'))) Object.assign(frames, JSON.parse(read('assets/' + f)).frames);
-const art = { has: (n) => n in frames, frame: (n) => frames[n], anim: () => null }, make = (map) => new Scene({ scene: { add() {} } }, art, map);
+const art = { has: (n) => n in frames, frame: (n) => frames[n], anim: () => null }, make = (map) => solid(new Ground(art, map));
 const { T } = maps, KIND = { town: 'buildTown', wild: 'buildWild', wild2: 'buildWild2', wild3: 'buildWild3', plaza: 'buildPlaza', home: 'buildHome' };
 
 console.log('老地图一格不挪');

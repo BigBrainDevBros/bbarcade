@@ -9,15 +9,15 @@ import { pathToFileURL } from 'node:url';
 const G = path.join(path.resolve(process.argv[2] || ''), 'zhapiville'), read = (p) => fs.readFileSync(path.join(G, p), 'utf8'), url = (p) => pathToFileURL(path.join(G, p)).href;
 let pass = 0, fail = 0;
 const ok = (c, what) => { if (c) { pass++; console.log('  ✓ ' + what); } else { fail++; console.log('  ✗ ' + what); } };
+const solid = (g) => { g.buildCollision(); return g; };
 
-/* 真的 Scene、真的 makeRoute，只把画图的部分换成空的 */
+/* 真的走路规矩（ground.js）、真的 makeRoute，只把画图的部分换成空的 */
 const stub = 'const THREE = { Group: class { add() {} } }, TILE = 16, Z = {}, zOf = () => 0; class Layer { begin() {} add() {} end() {} } const QuadBatch = Layer;';
 const load = (p) => import('data:text/javascript;base64,' + Buffer.from(read(p).replace(/import \{[^}]*\} from '\.\.\/engine\/gfx\.js[^']*';/, stub).replace(/from '\.\/maps\.js[^']*'/, `from '${url('src/world/maps.js')}'`)).toString('base64'));
-const { Scene } = await load('src/world/scene.js'), { makeRoute } = await load('src/world/trail.js'), maps = await import(url('src/world/maps.js'));
-Scene.prototype.buildTerrain = Scene.prototype.buildProps = () => {};
+const { Ground } = await import(url('src/world/ground.js')), { makeRoute } = await load('src/world/trail.js'), maps = await import(url('src/world/maps.js'));
 const frames = {}; for (const f of fs.readdirSync(path.join(G, 'assets')).filter((n) => n.endsWith('.json'))) Object.assign(frames, JSON.parse(read('assets/' + f)).frames);
 const art = { has: (n) => n in frames, frame: (n) => frames[n], anim: () => null };
-const make = (map) => new Scene({ scene: { add() {} } }, art, map);
+const make = (map) => solid(new Ground(art, map));
 const names = { 镇上: 'buildTown', 野外: 'buildWild', 二级野外: 'buildWild2', 三级野外: 'buildWild3', 广场: 'buildPlaza' };
 
 let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);

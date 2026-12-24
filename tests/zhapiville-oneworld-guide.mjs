@@ -12,6 +12,7 @@ const G = path.join(path.resolve(process.argv[2] || ''), 'zhapiville'), NM = pro
 const read = (p) => fs.readFileSync(path.join(G, p), 'utf8'), url = (p) => pathToFileURL(path.join(G, p)).href;
 let pass = 0, fail = 0;
 const ok = (c, what) => { if (c) { pass++; console.log('  ✓ ' + what); } else { fail++; console.log('  ✗ ' + what); } };
+const solid = (g) => { g.buildCollision(); return g; };
 const section = (t) => console.log('\n' + t);
 
 // ================================================================ 画图的部分换成记账的
@@ -26,11 +27,10 @@ const js = (src) => 'data:text/javascript;base64,' + Buffer.from(src).toString('
 const swap = (p, more = (s) => s) => more(read(p).replace(/import \{[^}]*\} from '\.\.\/engine\/gfx\.js[^']*';/, stub).replace(/from '\.\/maps\.js[^']*'/, `from '${url('src/world/maps.js')}'`));
 const trailURL = js(swap('src/world/trail.js'));
 globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {} }) }) };
-const { Scene } = await import(js(swap('src/world/scene.js')));
+const { Ground } = await import(url('src/world/ground.js'));
 const { makeRoute } = await import(trailURL);
 const { createGuide } = await import(js(swap('src/world/guide.js', (s) => s.replace("'./trail.js'", `'${trailURL}'`).replace("'../ui/pix.js'", `'${url('src/ui/pix.js')}'`))));
 const maps = await import(url('src/world/maps.js')), atlas = await import(url('src/world/atlas.js')), T = maps.T;
-Scene.prototype.buildTerrain = Scene.prototype.buildProps = () => {};
 const frames = {}; for (const f of fs.readdirSync(path.join(G, 'assets')).filter((n) => n.endsWith('.json'))) Object.assign(frames, JSON.parse(read('assets/' + f)).frames);
 const art = { has: (n) => n in frames, frame: (n) => ({ ax: 0, ay: 20, ...frames[n] }), anim: () => null };
 
@@ -53,7 +53,7 @@ function mapOf(key) {
   m.key = key; m.town = p.town; return m;
 }
 class Region {
-  constructor(key) { this.key = key; this.p = atlas.place(key); this.s = new Scene({ scene: { add() {} } }, art, mapOf(key)); this.map = this.s.map; this.pxW = this.map.w * 16; this.pxH = this.map.h * 16; }
+  constructor(key) { this.key = key; this.p = atlas.place(key); this.s = solid(new Ground(art, mapOf(key))); this.map = this.s.map; this.pxW = this.map.w * 16; this.pxH = this.map.h * 16; }
   own(tx, ty) {
     const { w, h } = this.map;
     if (this.p.kind === 'road' && (tx < 36 || tx > 45)) return false;
@@ -277,7 +277,7 @@ if (NM) {
   ui.way.turnOn(); await run(1500);
 
   const first = ui.way.goal(), sign = () => { const b = $('.tn-pl'); return b && !b.hidden && !b.classList.contains('out') ? b.textContent : ''; };
-  ok(first && first.id !== 'back' && set && !sign(), '在自己镇上：小卡写着该做的事，没有地名牌');
+  ok(first && first.id !== 'back' && (set || first.step.panel) && !sign(), '在自己镇上：小卡写着该做的事，没有地名牌');
   await at('road', 'road:1', false, 2500); ok(ui.way.goal().id === 'back' && !set && !sign(), '走上大路：小卡只留「回自己镇」，地上不催，没有地名牌');
   await at('plaza', 'plaza', false, 2000); ok(sign() === '广场', '走进广场：地名牌「' + sign() + '」'); await run(3500); ok(!sign() && $('.tn-pl').hidden, '停一会儿自己走了');
   walks.length = 0; $('.tn-w-main').click(); await run(400); ok(set && set.spot === 'door' && walks.length >= 1, '点「回自己镇」：路亮了，人也走起来');

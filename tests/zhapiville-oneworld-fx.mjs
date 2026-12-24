@@ -43,13 +43,14 @@ const give = { window: win, document: doc, location: win.location, Image: Img, I
 for (const [k, v] of Object.entries(give)) Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
 win.matchMedia = give.matchMedia;
 
+const solid = (g) => { g.buildCollision(); return g; };
 /* 随机数固定下来：同一段路走两遍，结果一样 */
 let seed = 1; const reseed = (n) => { seed = n >>> 0; };
 Math.random = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 const { createGfx, loadAtlas, createArt } = await mod('engine/gfx.js');
 const rules = await mod('rules/index.js'), petRules = await mod('rules/pet.js'), plans = await mod('rules/party.js'), { createFun } = await mod('net/fun.js');
-const maps = await mod('world/maps.js'), { Scene } = await mod('world/scene.js'), atlas = await mod('world/atlas.js');
+const maps = await mod('world/maps.js'), { Ground } = await mod('world/ground.js'), atlas = await mod('world/atlas.js');
 const W = {}; for (const f of ['combat', 'pets', 'letters', 'party', 'xmas', 'deco', 'levelup', 'held']) W[f] = await mod('world/' + f + '.js');
 const C = rules.CONTENT, NOW = Date.UTC(2026, 11, 22, 2, 0, 0);
 const base = pathToFileURL(path.join(GAME, 'assets') + '/').href, gfx = createGfx(doc.getElementById('game'));
@@ -66,8 +67,8 @@ function road(n) {
 }
 function build(key) {
   const p = atlas.place(key), map = p.kind === 'road' ? road(p.n) : BUILD[p.kind](); map.key = key; map.town = p.town;
-  const r = new Scene(gfx, art, deco.decorate(map)); r.dx = r.dy = 0;
-  r.blockedIn = r.blocked.bind(r); r.blocked = (x0, y0, x1, y1) => { const inside = x0 >= 0 && y0 >= 0 && x1 <= r.pxW && y1 <= r.pxH; return inside && r.blockedIn(x0, y0, x1, y1); };
+  const r = solid(new Ground(art, deco.decorate(map))); r.dx = r.dy = 0;
+  r.buildProps = () => {}; r.blocked = (x0, y0, x1, y1) => { const inside = x0 >= 0 && y0 >= 0 && x1 <= r.pxW && y1 <= r.pxH; return inside && r.blockedIn(x0, y0, x1, y1); };
   return r;
 }
 /** 一个小世界：站在 cur，附近有 near 这几个地方 */
