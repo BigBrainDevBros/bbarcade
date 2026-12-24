@@ -44,7 +44,7 @@ export function goals(st, now, env = {}) {
   const trial = rules.trialOn(st, now);
   const crafts = Array.isArray(st.crafts) ? st.crafts : [];
   const mine = rules.ownCrafts(st);                        /* 会的手艺：免费选的两门，加上花升级机会学会的 */
-  const stamina = rules.staminaNow(st, now), tired = stamina < TIRED;
+  const stamina = Infinity, tired = false;                  /* 体力用光了也照样能干（经验减半），指路不看它 */
   const inTown = !env.scene || env.scene === 'town';
   const stats = st.stats || {}, weapon = rules.weaponOf(st);
   const out = [];
@@ -374,7 +374,7 @@ export function reached(id, st, now, env = {}) {
   if (id === 'xmas') return !env.xmas;
   if (id === 'f_first') return ['f_chair', 'f_cushion'].some(has);
   if (ITEMS[id]) return has(id);
-  if (['harvest', 'water', 'sow', 'sell'].includes(id)) return rules.staminaNow(st, now) >= TIRED;
+  if (['harvest', 'water', 'sow', 'sell'].includes(id)) return true;
   return false;
 }
 export { CRAFT_KINDS, CONTESTS };

@@ -14,7 +14,7 @@
    看得见彼此走动：每个地方一个 Realtime 频道 'cz:<地方>'。presence 报“谁在这儿、长什么样”，
    broadcast 报位置（动了才报，每秒最多 4 次；人多就慢一点；有新人进来时补报一次）。Realtime 连不上时退一步：每 5 秒把位置写进 cz_players，
    别人每 4 秒读一次 —— 慢一点，但还是看得见。 */
-import { CROPS, FURNITURE, ITEMS, LOOK, PLOT, ECON } from '../data/content.js';
+import { CROPS, FURNITURE, ITEMS, LOOK, PLOT, ECON, PETS } from '../data/content.js';
 import { cleanText } from '../rules/text.js';
 import { liveXmas } from './xmas.js';
 import { liveChat } from './chat.js';
@@ -34,6 +34,8 @@ const PUBLISH_MS = 8000;      // 公开资料最多多久交一次
 
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const int = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
+/** 别人身边带着的小动物：'cat:1' 这样的一小截，不认识的当没有 */
+export const petTag = (v) => { const m = typeof v === 'string' && /^([a-z]{1,12}):([0-9])$/.exec(v); return m && has(PETS, m[1]) && +m[2] < PETS[m[1]].c ? v : ''; };
 const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 /* ---------- 别人写的东西，读进来先洗 ---------- */
@@ -348,7 +350,7 @@ export function createLive(opts) {
   const rt = new Map();      // Realtime 来的：uid → { name, look, x, y, dir, anim, emote, emoteAt }
   let slow = new Map();      // 读库来的（Realtime 不通时）
   const small = (v, hi) => (Number.isInteger(v) && v > 0 && v <= hi ? v : 0);
-  const cleanPos = (p) => ({ x: Math.round(num(p && p.x)), y: Math.round(num(p && p.y)), dir: ['up', 'down', 'left', 'right'].includes(p && p.dir) ? p.dir : 'down', anim: p && p.anim === 'use' ? 'use' : 'idle', emote: p && typeof p.emote === 'string' && /^emote_[a-z]{1,12}$/.test(p.emote) ? p.emote : '', emoteAt: num(p && p.emoteAt), w: small(p && p.w, 5), s: small(p && p.s, 999), shoe: small(p && p.shoe, 4), run: small(p && p.run, 1) });
+  const cleanPos = (p) => ({ x: Math.round(num(p && p.x)), y: Math.round(num(p && p.y)), dir: ['up', 'down', 'left', 'right'].includes(p && p.dir) ? p.dir : 'down', anim: p && p.anim === 'use' ? 'use' : 'idle', emote: p && typeof p.emote === 'string' && /^emote_[a-z]{1,12}$/.test(p.emote) ? p.emote : '', emoteAt: num(p && p.emoteAt), w: small(p && p.w, 5), s: small(p && p.s, 999), shoe: small(p && p.shoe, 4), run: small(p && p.run, 1), pet: petTag(p && p.pet) });
   /* w = 在野外手上拿着哪一档（0 没拿，1 木棍 … 5 金剑），s = 挥到第几下了：只认不大的整数，别的当 0。
      shoe = 跑鞋是第几档（0 没穿），run = 是不是在跑。老页面不认这几样，会自己丢掉 */
   function firePeers() {

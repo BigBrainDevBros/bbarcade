@@ -95,6 +95,16 @@ export const MSG = {
   bad_mob: '这里没有这只怪',
   mob_gone: '这只怪已经被打跑了，等它回来',
   too_fast_hunt: '打得太快了，歇口气',
+  // 蛋和小动物、敲钟
+  no_egg: '窝里现在没有蛋',
+  patted: '今天摸过了，明天再来',
+  not_warm: '还不够热',
+  bad_egg: '没有这种蛋',
+  eggs_full: '排着队的蛋够多了',
+  bad_pet: '没有这只小动物',
+  no_gift: '今天的已经拿过了',
+  bad_party: '这一局不算数',
+  party_soon: '上一局刚完，歇一下',
 };
 
 export function fail(code, msg) {
@@ -355,21 +365,30 @@ export function staminaNow(st, now) {
   return Number.isFinite(s) ? Math.max(0, Math.min(max, s)) : 0;
 }
 
+/** 扣体力。不够了也照样能干：剩多少扣多少，这一步记成“累了”（events.tired），经验减半。 */
 export function spend(st, cost, now, events) {
   if (!cost) return;
   const cur = staminaNow(st, now);
-  if (cur < cost) deny('no_stamina');
+  if (cur < cost && events) events.tired = true;
+  cost = Math.min(cur, cost);
+  if (!cost) return;
   st.stamina = cur - cost;
   st.staminaDay = dayIndex(now);
   if (events) events.push({ type: 'stamina', n: -cost });
+  if (events && cost === cur) events.push({ type: 'tired' });       // 刚用光：界面说一句就好，不拦人
 }
 
 export function addXp(st, n, events) {
   if (!n) return;
+  if (events && events.tired) {              // 累了：打折。经验都是一两点的小数目，零头攒在 st.xpBit 里，凑够 1 再给
+    const v = n * STAMINA.tiredXp + (st.xpBit || 0);
+    n = Math.floor(v + 1e-9); st.xpBit = Math.max(0, v - n);
+    if (!n) return;
+  }
   const before = levelOf(st.xp);
   st.xp = (st.xp || 0) + n;
   const after = levelOf(st.xp);
-  if (events) events.push({ type: 'xp', n });
+  if (events) events.push(events.tired ? { type: 'xp', n, tired: true } : { type: 'xp', n });
   if (after > before && events) events.push({ type: 'levelup', level: after, staminaMax: staminaMax(st) });
 }
 

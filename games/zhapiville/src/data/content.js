@@ -14,8 +14,10 @@ const HOUR = 60 * MIN;
 // ---------------------------------------------------------------------------
 // 体力
 // ---------------------------------------------------------------------------
+/* 体力用光了什么都还能干，只是经验减半（见 core.js 的 spend / addXp）。它是“今天前一段长得快”，不是“今天只能玩到这儿”。 */
 export const STAMINA = {
   max: 100,          // 每天 04:00 回满
+  tiredXp: 0.5,      // 没体力时经验打几折
   till: 2,           // 锄地
   water: 1,          // 浇水
   plant: 0,          // 播种不耗体力，免得新手第一下就卡住
@@ -177,6 +179,7 @@ export const TOOLS = {
 export const STARTER = {
   coins: 100,
   inv: { seed_turnip: 10 },
+  ripe: { crop: 'turnip', cells: [[2, 5], [3, 5], [4, 5], [5, 5], [6, 5]] },   // 一进来地里就有熟的，走两步就能收
 };
 
 // 等级：累计经验到这么多就升到下一级（下标 = 当前等级 - 1）；每升一级体力上限 +2，最多 +40
@@ -530,6 +533,65 @@ export function townName(id) {
 }
 
 // ---------------------------------------------------------------------------
+// 蛋和小动物：自家门口有个窝。每天摸一下蛋、做完当天的小事，蛋就热一点，热够了就破壳（规则见 rules/pet.js）。
+//   哪天没来也不会少，只是不涨。孵出来的可以带着走，别人也看得见；它每天早上会叼一样东西回来。
+// ---------------------------------------------------------------------------
+export const PETS = {
+  //          name 名字；c 几种毛色（最后一种是闪亮的，少见）；fetch 早上可能叼回来的 [物品, 几个]
+  cat:    { name: '小猫',     c: 3, fetch: [['crucian', 3], ['shrimp', 3], ['fiber', 5]] },
+  dog:    { name: '小狗',     c: 3, fetch: [['wood', 6], ['stone', 5], ['ore_copper', 2]] },
+  duck:   { name: '小鸭',     c: 3, fetch: [['carp', 2], ['shrimp', 3], ['herb', 3]] },
+  rabbit: { name: '小兔',     c: 3, fetch: [['herb', 4], ['mushroom', 3], ['berry', 6]] },
+  slime:  { name: '小史莱姆',   c: 3, fetch: [['gel', 4], ['berry', 6], ['ore_copper', 2]] },
+  fox:    { name: '小狐狸',   c: 3, fetch: [['berry', 8], ['mushroom', 4], ['flower', 5]] },
+  deer:   { name: '小鹿',     c: 3, fetch: [['flower', 6], ['hardwood', 2], ['herb', 5]] },
+  dragon: { name: '小龙',     c: 3, fetch: [['ore_copper', 4], ['ore_iron', 2], ['amber', 1]] },
+};
+export const EGGS = {
+  // need 要多热才破壳；coins 种子铺卖多少（null = 不卖，窝里自己会有）；w 各种小动物的权重；shiny 闪亮毛色的概率
+  plain: { name: '蛋',     need: 8,  coins: null, shiny: 0.06, w: { cat: 10, dog: 10, duck: 10, rabbit: 10, slime: 8, fox: 4, deer: 2, dragon: 1 } },
+  star:  { name: '星纹蛋', need: 10, coins: 600,  shiny: 0.15, w: { slime: 4, rabbit: 4, fox: 10, deer: 6, dragon: 3 } },
+  gold:  { name: '金蛋',   need: 12, coins: 3000, shiny: 0.4,  w: { fox: 6, deer: 10, dragon: 9 } },
+};
+export const PET = {
+  firstNeed: 5,        // 第一颗蛋：一天最多热 4 下，所以最早第二天破壳（明天回来就有得看）
+  pat: 1,              // 每天摸一下热这么多
+  task: 1,             // 做完当天一件小事热这么多
+  queue: 3,            // 买了还没轮到的蛋最多攒几颗
+  again: 300,          // 同一只又孵出来一次：换成铜板
+};
+
+// 今天的小事：每天三件，按账号和日期定（同一天怎么刷新都一样）。on 是规则事件，by 是按哪个数累计（没写 = 一次算一个）
+export const TODAY = {
+  count: 3, coins: 20, xp: 10,
+  first: ['fish', 'party', 'cook'],     // 第一天固定这三件
+  pool: {
+    harvest: { icon: 'item:turnip',     name: '收菜',     n: 6,   on: { type: 'crop' } },
+    water:   { icon: 'item:can',        name: '浇水',     n: 8,   on: { type: 'water' } },
+    fish:    { icon: 'item:rod',        name: '钓鱼',     n: 3,   on: { type: 'fish' } },
+    cook:    { icon: 'item:roast_potato', name: '做饭',   n: 1,   on: { type: 'cook' } },
+    gather:  { icon: 'item:wood',       name: '出门采东西', n: 6, on: { type: 'gather' } },
+    hunt:    { icon: 'item:gel',        name: '打小怪',   n: 4,   on: { type: 'hunt' } },
+    sell:    { icon: 'ui:coin',         name: '卖东西',   n: 120, on: { type: 'sell' }, by: 'coins' },
+    craft:   { icon: 'prop:workbench',  name: '打造东西', n: 1,   on: { type: 'craft' } },
+    party:   { icon: 'ui:gift',         name: '敲钟玩一局', n: 1, on: { type: 'party' } },
+  },
+};
+
+// 敲钟：镇中间有口钟，谁都能敲，敲了全镇一起玩一小局（谁在哪儿由 net/town-live.js 广播；画面在 world/party.js）
+export const PARTY = {
+  leadMs: 15000,       // 敲完多久开始（让大家跑过来）
+  gapMs: 20000,        // 上一局完了多久才能再敲
+  paid: 3,             // 一天前几局给足奖，再往后只给一点
+  games: {
+    star:  { name: '抢星星',     ms: 60000 },
+    slime: { name: '大史莱姆进镇', ms: 75000 },
+  },
+  coins: { base: 15, each: 2, max: 60, more: 5 },   // 给足：base + 得分 × each，封顶 max；拿满以后每局 more
+  xp: { paid: 8, more: 2 },
+};
+
+// ---------------------------------------------------------------------------
 // 物品总表：由上面几张表拼出来，id → { name, cat, value, sell, buy, stamina }
 //   cat: 'crop' | 'seed' | 'fish' | 'forage' | 'food' | 'tool' | 'junk'
 //   sell: 收购站收购价（= value 一半）；buy: 种子铺卖价（只有种子有）；stamina: 食物补多少
@@ -597,7 +659,7 @@ export const CONTENT = {
   CRAFT_KINDS, MASTERY, CRAFT_UP, SMALL_XP, TRIAL, WILD_LEVELS, NODES2, NODES3, FORAGE2, GEAR, CLOTHES, WARDROBE_FREE, HOME, FURNITURE, HOME_START,
   CRAFTS, MATERIALS, ECON, HELP, PROJECTS, PERKS, CONTESTS, PRIZES, SOCIAL, TOWN_NAMES, townName,
   ORES, LOOT, WEAPONS, MOVE, SHOES, HUNT, MOB_KINDS, MOBS, craftSkill,
-  FISH_SIZE, FISH_KIND, XMAS,
+  FISH_SIZE, FISH_KIND, XMAS, PETS, EGGS, PET, TODAY, PARTY,
   // 小写别名，给界面写起来顺手
   items: ITEMS, crops: CROPS, fish: FISH, nodes: NODES, recipes: RECIPES, spots: SPOTS, crafts: CRAFTS, furniture: FURNITURE,
 };
