@@ -46,5 +46,11 @@ for (const [name, fn] of Object.entries(names)) {
   let road = 0; for (let k = 0; k < r.n; k++) { const v = s.map.terrain[Math.floor((r.y[k] - 3) / 16) * s.map.w + Math.floor(r.x[k] / 16)]; if (v === maps.T.dirt || v === maps.T.paving) road++; }
   ok(road / r.n > 0.6, `从第一户家门口去收购站：${Math.round(road / r.n * 100)}% 走在路上`);
 }
+{ /* 开场那几步要走的路，每一户都接得上：门口 → 收购站 → 自己的窝；去河边、去敲钟也是 */
+  const s = make(maps.buildTown()), at = (k, slot) => s.map.spots.find((q) => q.kind === k && (slot === undefined || q.slot === slot)), bad = [];
+  s.map.plots.forEach((p, i) => { const g = { x: p.gate.x, y: p.gate.y + 12 }, n = at('nest', i), st = at('station'), bell = at('bell');
+    for (const [name, a, b] of [['去收购站', g, st], ['回窝', st, n], ['去敲钟', g, bell]]) if (!b || !makeRoute(s, { x: a.x, y: a.y + (a === g ? 0 : 2) }, { x: b.x, y: b.y + 2 })) bad.push(i + name); });
+  ok(!bad.length, `${s.map.plots.length} 户：去收购站、回自己的窝、去敲钟，光带都铺得过去 ` + bad.slice(0, 4));
+}
 ok(sum / calls < 12, `算一条线平均 ${(sum / calls).toFixed(1)} 毫秒，最慢 ${worst.toFixed(0)} 毫秒`);
 console.log(`\n${pass} 项通过，${fail} 项没过`); process.exit(fail ? 1 : 0);

@@ -1,7 +1,7 @@
 /* 怎么玩：几乎全是画。
    上面一条长画是“一天”：主角从左走到右，锄地、播种、浇水、收菜、卖钱，走到哪块做哪件；下面只写五个词。
    中间是键位（电脑）或者手指怎么点（触屏），只给用得上的那一种。
-   底下十六张会动的小画，每张一个词；点开是大图 + 两三步，每步几个图标加几个字，左右翻着看。
+   底下一格一格会动的小画，每张一个词；点开是大图 + 两三步，每步几个图标加几个字，左右翻着看。
    画在 scenes.js 里，用的都是游戏自己的图；主角就是玩家现在的样子。 */
 import { h, openPanel, itemIcon, uiIcon, propIcon, button, divider, sfx } from './core.js';
 import { pix } from './pix.js';
@@ -20,13 +20,15 @@ const DAY = ['锄地', '播种', '浇水', '收菜', '卖钱'];
 // 每张小画：id（scenes.js 里的名字）、一个词、点开以后的两三步 [图标…, 几个字]
 // 图标：item: 物品，ui: 图标，pix: 就地画的小图，prop: 场景里的东西，key: 键帽，> 是小箭头
 const PAGES = [
-  { id: 'stamina', t: '体力', s: [[['item:hoe', 'item:can', 'item:rod'], '干活会累'], [['item:grilled_fish', '>', 'ui:stamina'], '吃饱了接着干'], [['ui:clock', '>', 'ui:stamina'], '每天凌晨 4 点回满']] },
-  { id: 'cook', t: '做饭', s: [[['prop:stove'], '家门口就有灶台'], [['item:potato', '>', 'item:roast_potato'], '放进菜，做成饭'], [['item:roast_potato', '>', 'ui:stamina'], '吃了补体力，也能卖']] },
+  { id: 'pat', t: '蛋和小动物', s: [[['pix:nest', 'pix:egg'], '自家门口的窝里有颗蛋'], [['ui:hand', '>', 'ui:heart'], '每天摸一下，热一点'], [['pix:bell', 'item:rod', '>', 'pix:egg'], '做完今天的小事，也热一点'], [['pix:egg', '>', 'pix:paw'], '热够了就破壳，跟着你走']] },
+  { id: 'bell', t: '敲钟', s: [[['pix:bell'], '喷泉边上的钟，谁都能敲'], [['ui:friends'], '全镇的人跑过来玩一小局'], [['ui:star', 'ui:heart', '>', 'ui:coin'], '玩完大家都有奖']] },
+  { id: 'stamina', t: '体力', s: [[['item:hoe', 'item:can', 'item:rod'], '每天前一段，经验是满的'], [['ui:stamina', '>', 'pix:xp'], '用完了接着玩，经验慢一半'], [['item:grilled_fish', '>', 'ui:stamina'], '吃点东西就补回来']] },
+  { id: 'cook', t: '做饭', s: [[['prop:stove'], '家门口就有灶台'], [['item:potato', '>', 'item:roast_potato'], '放进菜，做成饭'], [['item:roast_potato', '>', 'ui:stamina'], '吃了补力气，也能卖']] },
   { id: 'trade', t: '买卖', s: [[['ui:coin'], '收购站：马上拿钱，便宜点'], [['ui:market'], '交易行：卖给别的玩家'], [['item:turnip', '>', 'ui:coin'], '价钱自己定，有人买才算']] },
   { id: 'season', t: '季节', s: [[['ui:spring', 'ui:summer', 'ui:autumn', 'ui:winter'], '一周换一季'], [['item:seed_turnip', 'item:seed_tomato', 'item:seed_pumpkin'], '每季能种的不一样']] },
   { id: 'fish', t: '钓鱼', s: [[['item:rod'], '拿鱼竿，站到水边'], [['fx:bobber', '>', 'fx:bite'], '鱼漂沉下去就收竿'], [['gauge'], '停在绿色里最好'], [['item:crucian', 'item:crucian_l', 'item:crucian_xl'], '越长越值钱，巨型的能挂墙']] },
   { id: 'craft', t: '手艺', s: [[['ui:craft_farm', 'ui:craft_fish', 'ui:craft_cook', 'ui:craft_smith', 'ui:craft_tailor', 'ui:craft_mine', 'ui:craft_hunt'], '七门里挑两门'], [['ui:star', '>', 'item:pumpkin_pie', 'item:sword_gold'], '精通了能做好东西'], [['ui:sprout'], '来的第一天每门都能试']] },
-  { id: 'hunt', t: '打怪', s: [[['prop:gate_wild'], '出了镇门才有小怪'], [['item:sword_wood', '>', 'item:sword_gold'], '出镇门自动拿出最好的剑'], [['ui:heart', 'ui:heart_half', 'ui:heart_empty'], '心掉光会晕倒，体力少一半'], [['ui:bag', 'ui:check'], '东西一样不丢']] },
+  { id: 'hunt', t: '打怪', s: [[['prop:gate_wild'], '出了镇门才有小怪'], [['item:sword_wood', '>', 'item:sword_gold'], '出镇门自动拿出最好的剑'], [['ui:heart', 'ui:heart_half', 'ui:heart_empty'], '心掉光会晕倒，力气少一半'], [['ui:bag', 'ui:check'], '东西一样不丢']] },
   { id: 'mine', t: '采矿', s: [[['mob:ore_copper'], '铜矿谁都能挖'], [['mob:ore_iron', 'mob:ore_gold', 'ui:craft_mine'], '铁和金要精通采矿'], [['mob:ore_empty', '>', 'mob:ore_copper'], '过几个钟头再长出来']] },
   { id: 'smith', t: '锻造', s: [[['item:wood', '>', 'item:sword_wood'], '木头打木剑'], [['item:ore_copper', 'item:gel', '>', 'item:sword_copper'], '矿石加掉落，打更好的'], [['item:shoe_wood', '>', 'item:shoe_gold', 'pix:dash'], '跑鞋也在这做，按住 Shift 跑'], [['ui:craft_smith'], '要精通锻造，不会就去买']] },
   { id: 'furnish', t: '摆家具', s: [[['ui:door'], '对着自家门进屋'], [['item:f_chair', '>', 'prop:f_chair'], '选好家具，对着地板摆'], [['ui:hand', '>', 'item:f_chair'], '空手对着它就收回来']] },
@@ -67,7 +69,7 @@ export default function register(ui, game) {
     body.appendChild(h('figure', { class: 'tn-v-day' }, stage.canvas('day'),
       h('figcaption', { class: 'tn-v-daycap' }, DAY.map((t, i) => h('span', { style: { left: (DAY_STOPS[i] / DAY_W * 100).toFixed(2) + '%' } }, h('b', { class: 'tn-num' }, String(i + 1)), t)))));
     body.appendChild(coarse() ? fingers() : keys());
-    if (ui.lessons) body.appendChild(h('div', { class: 'tn-l-again' }, button({ label: '一步一步教我', icon: 'pix:point', class: 'tn-l-againb', onClick: () => ui.lessons.begin(true) })));
+    if (ui.lessons) body.appendChild(h('div', { class: 'tn-l-again' }, button({ label: '挑一个玩', icon: 'pix:bell', class: 'tn-l-againb', onClick: () => ui.lessons.choose() }), button({ label: '一步一步教我', icon: 'pix:point', kind: 'plain', class: 'tn-l-againb', onClick: () => ui.lessons.begin(true) })));
     const grid = h('div', { class: 'tn-v-pics' });
     PAGES.forEach((p, i) => {
       const b = h('button', { type: 'button', class: 'tn-v-pict', dataset: { key: 'help:' + p.id }, 'aria-label': p.t }, stage.canvas(p.id), h('b', null, p.t));

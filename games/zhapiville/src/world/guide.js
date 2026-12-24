@@ -5,6 +5,7 @@
    出错只关掉它自己，不影响走路。 */
 import { THREE, loadAtlas, TILE, Z } from '../engine/gfx.js';
 import { makeRoute, createTrail } from './trail.js';
+import { paintPix } from '../ui/pix.js';
 
 const NEAR = 40;             // 离目的地这么近：牌子换成按键
 const OFF = 26;              // 离线这么远算走岔了，重新找路
@@ -63,6 +64,8 @@ function paint() {
     q(0, 0, 6, 3, INK); q(0, 0, 3, 6, INK); q(1, 1, 4, 1, BUTTER); q(1, 1, 1, 4, BUTTER);
   }
   frame('g_cell', 1, 82, 20, 20, 10, 10);
+  /* 图集里没有的几个小图（窝、蛋、钟、留言本、脚印），牌子上也要用 */
+  ['egg', 'nest', 'bell', 'book', 'paw'].forEach((n, i) => { paintPix(g, n, 24 + i * 17, 86); frame('pix:' + n, 24 + i * 17, 86, 16, 16, 8, 8); });
   const t = new THREE.Texture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.premultiplyAlpha = false; t.needsUpdate = true;
   const atlas = { name: 'guide', texture: t, image: c, size: [W, H], frames, anims: {} };
   for (const k in frames) frames[k].atlas = atlas;
@@ -192,6 +195,7 @@ export function createGuide({ gfx, art, game, w, base }) {
   /* ---------------- 画 ---------------- */
   function iconFrame(name) {
     const s = String(name || '');
+    if (s.startsWith('pix:')) return own && own.frames[s];
     if (s.startsWith('ui:')) return icons && icons.frames['icon_' + s.slice(3)];
     const f = s.startsWith('item:') ? 'item_' + s.slice(5) : s;
     return art.has(f) ? art.frame(f) : null;

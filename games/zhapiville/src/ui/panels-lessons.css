@@ -1,4 +1,4 @@
-/* 一步一步教：快捷栏上面的教学条、指着按钮的小手和四个角、学会了的那一下、开课那一张。
+/* 一步一步教：快捷栏上面的教学条、指着按钮的小手和四个角、学会了的那一下、挑一个玩、开场时界面一样一样出来。
    皮肤和尺寸都用 ui.css 那一套：1 美术像素 = --u，动画都用 steps()。 */
 
 /* ---------------------------------------------------------------- 教学条 */
@@ -71,23 +71,45 @@
 .tn-l-pico > i { position: absolute; right: calc(-3 * var(--u)); bottom: calc(-2 * var(--u)); }
 .tn-l-pico > i .tn-ico { --s: calc(var(--px) - 1); }
 
-/* ---------------------------------------------------------------- 开课那一张、怎么玩里的按钮 */
-#ui:has(.tn-overlay.on .tn-l-start) .tn-toasts { visibility: hidden; }   /* 标题已经在说欢迎了 */
-.tn-l-start .tn-v-day { margin-top: calc(2 * var(--u)); }
-.tn-l-go .tn-btn-t { font-size: 19px; }
-.tn-l-course { display: flex; justify-content: center; gap: calc(6 * var(--u)); margin: calc(3 * var(--u)) 0 calc(5 * var(--u)); }
-.tn-l-course > span { display: grid; justify-items: center; gap: calc(2 * var(--u)); font-size: 14px; font-weight: 800; }
-.tn-l-course i { display: grid; place-items: center; width: calc(26 * var(--u)); height: calc(26 * var(--u)); border-width: calc(3 * var(--u)); }
-.tn-l-foot { display: flex; align-items: center; justify-content: center; gap: calc(6 * var(--u)); }
-.tn-l-go.tn-btn { min-height: calc(26 * var(--u)); padding-left: calc(8 * var(--u)); padding-right: calc(8 * var(--u)); font-size: 19px; }
-.tn-l-again { display: flex; justify-content: center; margin: 0 0 calc(4 * var(--u)); }
+/* ---------------------------------------------------------------- 挑一个玩：三张大画 */
+.tn-l-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(4 * var(--u)); margin: calc(3 * var(--u)) 0 calc(4 * var(--u)); }
+.tn-l-pick { position: relative; display: grid; justify-items: center; gap: calc(3 * var(--u)); padding: calc(3 * var(--u)) calc(2 * var(--u)) calc(4 * var(--u)); background: none; color: var(--text);
+  border-style: solid; border-color: transparent; border-width: calc(3 * var(--u)); border-image: url(../../assets/ui/card.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; }
+.tn-l-pick:hover, .tn-l-pick:focus-visible { border-image-source: url(../../assets/ui/slot_selected.png); outline: none; }
+.tn-l-pick:hover .tn-l-big { transform: translateY(calc(-1 * var(--u))); }
+.tn-l-pick:active { transform: translateY(var(--u)); }
+.tn-l-big { width: calc(66 * (var(--px) + 1) * 1px) !important; height: calc(46 * (var(--px) + 1) * 1px) !important; }
+.tn-l-pname { display: inline-flex; align-items: center; gap: calc(3 * var(--u)); min-height: calc(18 * var(--u)); font-size: 20px; line-height: 1; white-space: nowrap; }
+.tn-l-pname .tn-ico { --s: calc(var(--px) - 1); }
+.tn-l-pok { line-height: 0; }
+.tn-l-foot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: calc(20 * var(--u)); }
+.tn-l-dots { grid-column: 2; display: inline-flex; gap: calc(2 * var(--u)); }
+.tn-l-dots i { width: calc(4 * var(--u)); height: calc(4 * var(--u)); background: #D9C49A; }
+.tn-l-dots i.on { background: var(--orange); }
+.tn-l-more { grid-column: 3; justify-self: end; }
+.tn-l-again { display: flex; justify-content: center; gap: calc(5 * var(--u)); margin: 0 0 calc(4 * var(--u)); }
 .tn-l-againb .tn-ico { --s: calc(var(--px) - 1); }
+
+/* ---------------------------------------------------------------- 开场：界面一样一样出来。只管没玩过的号（#ui.tn-fresh） */
+#ui.tn-fresh:not(.f-level) .tn-status, #ui.tn-fresh:not(.f-level) .tn-lv-row,
+#ui.tn-fresh:not(.f-stamina) .tn-status .tn-st-stam, #ui.tn-fresh:not(.f-coins) .tn-status .tn-st-coin, #ui.tn-fresh .tn-status .tn-st-date, #ui.tn-fresh .tn-st-time,
+#ui.tn-fresh .tn-v-leftrow > :not(.tn-l-mini), #ui.tn-fresh .tn-topright > :not(.f-keep):not(.f-bag), #ui.tn-fresh:not(.f-bag) .tn-topright > .f-bag,
+#ui.tn-fresh:not(.f-hotbar) .tn-hotbar, #ui.tn-fresh .tn-w-sword, #ui.tn-fresh:not(.f-today) .tn-y-card, #ui.tn-fresh .tn-ch-btn, #ui.tn-fresh .tn-ch-box { display: none; }
+#ui.tn-fresh .tn-hint.no { visibility: hidden; }   /* 做不了的提示先不说，跟着教学条走就行 */
+/* 新露出来的那一块跳一下 */
+#ui.tn-grow .tn-status > .tn-row, #ui.tn-grow .tn-lv-row, #ui.tn-grow .tn-topright > *, #ui.tn-grow .tn-hotbar, #ui.tn-grow .tn-y-card, #ui.tn-grow .tn-v-leftrow > * { animation: tn-l-grow 420ms steps(6) both; }
+@keyframes tn-l-grow { 0% { transform: scale(.4); opacity: 0; } 55% { transform: scale(1.12); opacity: 1; } 100% { transform: none; } }
 
 @media (max-width: 719px) {
   .tn-l-strip { width: min(calc(100vw - 6 * var(--u)), calc(222 * var(--u))); }
   .tn-l-text { font-size: 17px; }
-  .tn-l-course { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tn-l-strip.pop .tn-l-line, .tn-l-keys.hit .tn-b-kc, .tn-l-hand, .tn-l-ring, .tn-l-paid.pop { animation: none !important; }
+  .tn-l-strip.pop .tn-l-line, .tn-l-keys.hit .tn-b-kc, .tn-l-hand, .tn-l-ring, .tn-l-paid.pop, #ui.tn-grow * { animation: none !important; }
 }
+/* 快捷栏还没出来的时候，教学条坐在最底下 */
+#ui.tn-fresh:not(.f-hotbar) .tn-l-strip { bottom: calc(8 * var(--u) + env(safe-area-inset-bottom, 0px)); }
+#ui.tn-fresh:not(.f-hotbar) .tn-l-paid[data-at='low'] { bottom: calc(24 * var(--u) + env(safe-area-inset-bottom, 0px)); }
+/* 信还没看过：小信封跳一跳 */
+.tn-v-trialcard.mini { width: calc(19 * var(--u)); justify-items: center; }
+.tn-v-trialcard.mini.new .tn-v-env { animation: tn-v-hop 900ms steps(2) infinite; }

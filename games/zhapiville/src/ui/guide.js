@@ -1,5 +1,5 @@
-/* 新手：先捏人，再收到镇长的信。
-   - 新号第一次进来先自动打开捏人面板（ui.open('look', { first: true })），关上以后自动打开一次镇长的信。
+/* 新手：直接站在自己家门口开始玩（怎么带见 lessons.js），镇长的信在信箱里等着。
+   - 新号第一次进来不弹任何面板：长相按账号随手配一身（以后在衣柜里改），信不自己打开，左上角的小信封会跳一跳。
    - 镇长的信（面板 'letter'，也可以 ui.letter() / game.ui.letter()）：体验日里每门手艺一件小事，做完一件亮下一件；
      全做完或者体验日过完，请玩家选两门手艺（打开选专精）。体验日过完、老号没有体验日时，信里讲精通是干什么的。
    - 左上角状态卡下面一张小卡：体验日里写现在这一件，点开就是信；体验日以后缩成一个小信封，随时能再打开。
@@ -7,18 +7,17 @@
    - 自家门口的信箱（world 里按 E）也打开这封信。
    步骤、礼包都在 content.js 的 TRIAL 里（规则也用同一份）：加一门手艺只要在那儿加一条。
    做没做到看规则发的事件（trial_step / trial_all / trial_end），状态存在存档里，换设备也一样。
-   本地只记一件事：localStorage['town.letter.v1'] = { seen } 自动打开过没有。 */
+   本地只记一件事：localStorage['town.letter.v1'] = { seen } 信看过没有（没看过小信封就跳）。 */
 import { h, uiRoot, itemIcon, uiIcon, sfx, onPanelChange, isOpen, openPanel, button, currentPanel, timeLeft, itemName, tooltip } from './core.js';
 import { cssV2, craftInfo, trialOn } from './info.js';
+import { brandNew, freshLook, plainLook } from '../guide/lessons.js';
 
 const KEY = 'town.letter.v1';
-const OLD_KEY = 'town.guide.v1';   // 以前的步骤条：没有它也没有体验日的号，按老办法认新号
 const ZH = '零一二三四五六七八九十';
 const zh = (n) => (n >= 0 && n <= 10 ? ZH[n] : String(n));
 const coarse = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 function readSave() { try { const v = JSON.parse(localStorage.getItem(KEY)); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
 function writeSave(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* 隐私模式：这一局记得就行 */ } }
-function hadOldGuide() { try { return !!localStorage.getItem(OLD_KEY); } catch (e) { return true; } }
 
 // 像素信封 16×12：纸色信封、墨色描边、红火漆。用 canvas 画，按 --u 整数倍放大
 const ENV = [
@@ -48,13 +47,6 @@ export default function register(ui, game) {
   const C = game.content, R = game.rules;
   const TRIAL = C.TRIAL || { steps: [], kit: {} };
   const save = readSave();
-  const s0 = game.state || {};
-  const cells = Object.values((s0.plot && s0.plot.cells) || {});
-  const fresh = !(s0.xp > 0) && cells.length === 0;
-  const trialFresh = !!(s0.trial && !s0.trial.over && !(s0.trial.done || []).length);
-  const isNew = !save.seen && fresh && (trialFresh || !hadOldGuide());
-  try { localStorage.setItem(OLD_KEY, JSON.stringify({ v: 2, finished: true })); } catch (e) { /* 不管 */ }
-
   const stepText = (st) => (coarse() ? st.touch : st.pc);
   const trialOf = () => (game.state && game.state.trial) || null;
   const doneIds = () => ((trialOf() || {}).done || []);
@@ -64,7 +56,7 @@ export default function register(ui, game) {
   const max = (C.MASTERY && C.MASTERY.max) || 2;
 
   // ================================================================ 信
-  ui.registerPanel('letter', () => openPanel({ name: 'letter', title: '镇长的信', icon: 'pix:letter', width: 270, live: true, coins: false, cls: 'tn-v-letter', render }));
+  ui.registerPanel('letter', () => (markSeen(), openPanel({ name: 'letter', title: '镇长的信', icon: 'pix:letter', width: 270, live: true, coins: false, cls: 'tn-v-letter', render })));
   ui.letter = () => ui.open('letter');
 
   function render(body) {
@@ -150,8 +142,8 @@ export default function register(ui, game) {
   const pips = h('span', { class: 'tn-v-tcpips', 'aria-hidden': 'true' });
   const card = h('button', { type: 'button', class: 'tn-v-trialcard', 'aria-label': '镇长的信' },
     h('span', { class: 'tn-v-tcenv' }, env), h('span', { class: 'tn-col tn-v-tccol' }, h('span', { class: 'tn-v-tctop' }, tag), text, pips));
-  card.addEventListener('click', () => { sfx('click'); card.classList.remove('new'); const c = currentPanel(); if (c && c.name === 'letter') ui.close(); else ui.open('letter'); });
-  tooltip(card, () => (card.classList.contains('mini') ? '镇长的信' : ''));
+  card.addEventListener('click', () => { sfx('click'); const c = currentPanel(); if (c && c.name === 'letter') ui.close(); else ui.open('letter'); });
+  tooltip(card, () => (card.classList.contains('mini') ? (save.seen ? '镇长的信' : '镇长来信了') : ''));
   let hold = 0, holdT = 0; // 刚做完一步：先停在打勾的样子一下
 
   const wayOn = () => !!(ui.way && ui.way.on());
@@ -167,6 +159,7 @@ export default function register(ui, game) {
     const on = trialOn(game) && !wayOn();
     card.classList.toggle('mini', !on);
     card.classList.remove('ok');
+    card.classList.toggle('new', !save.seen);
     tag.textContent = ''; text.textContent = ''; pips.textContent = '';
     if (!on) { card.classList.remove('all'); card.setAttribute('aria-label', '镇长的信'); return; }
     const i = curIndex(), done = doneIds();
@@ -198,34 +191,24 @@ export default function register(ui, game) {
     holdT = setTimeout(() => { hold = 0; paint(); }, 1350);
   }
 
-  // ================================================================ 自动打开
+  // ================================================================ 七件小事都做完了，手头空了再把信打开（好挑手艺）。一进门从来不自己弹
   let openWhenFree = false;
-  /* 还一点没玩过的号：先问要不要一步一步带（lessons.js），信留在信箱里；正在教的时候信也不抢着弹 */
-  const teaching = () => !!(ui.lessons && ui.lessons.on());
-  const first = () => { if (teaching()) return; ui.open(ui.lessons && ui.lessons.fresh() ? 'lessons' : 'letter'); };
+  const teaching = () => !!(ui.lessons && (ui.lessons.on() || ui.lessons.fresh()));
   function openSoon() {
-    if (!isOpen()) { first(); openWhenFree = false; } else openWhenFree = true;
+    if (!isOpen() && !teaching()) { ui.open('letter'); openWhenFree = false; } else openWhenFree = true;
   }
   onPanelChange((name) => {
     if (name || !openWhenFree) return;
     // 钓鱼结果、提示还在：等一下再开
-    setTimeout(() => { if (openWhenFree && !isOpen()) { openWhenFree = false; first(); } }, 500);
+    setTimeout(() => { if (openWhenFree && !isOpen() && !teaching()) { openWhenFree = false; ui.open('letter'); } }, 500);
   });
   function markSeen() { if (!save.seen) { save.seen = true; writeSave(save); } }
 
   Promise.resolve(ui.ready).then(() => {
+    if (brandNew(game.state) && plainLook(game.state.look)) game.act({ type: 'set_look', look: freshLook(game.state), quiet: true });
     paint();
-    if (isNew && ui.hasPanel('look') && !isOpen()) {
-      // 新号：先捏人，关上以后来信
-      ui.open('look', { first: true });
-      if (trialOn(game)) { openWhenFree = true; markSeen(); }
-    } else if (!save.seen && trialOn(game)) {
-      // 体验日里第一次在这台设备上进来（比如换了浏览器）：来信一次
-      markSeen();
-      setTimeout(openSoon, 600);
-    }
   });
-  if (save.seen === undefined && !trialOn(game) && !isNew) markSeen(); // 老号：以后也不自动弹
+  if (save.seen === undefined && !trialOn(game)) markSeen(); // 老号：信封不用跳
 
   // ================================================================ 听规则的事件
   game.on('events', (evs) => {
@@ -239,8 +222,7 @@ export default function register(ui, game) {
         ui.toast(zh(TRIAL.steps.length) + '件小事都做完了！挑两门最喜欢的手艺吧', 'good');
         openSoon();
       } else if (e.type === 'trial_end' && e.why === 'day') {
-        ui.toast('体验日过完啦，挑两门最喜欢的手艺吧', 'info');
-        if (crafts().length < max) openSoon();
+        ui.toast('体验日过完啦，挑两门最喜欢的手艺吧', 'info');   /* 信不自己弹：左上角的卡会带他去挑 */
       }
     }
     paint();

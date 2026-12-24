@@ -3,7 +3,7 @@
 .tn-w-card { pointer-events: auto; position: relative; display: flex; align-items: stretch; justify-self: stretch; min-width: calc(80 * var(--u)); max-width: calc(116 * var(--u)); color: var(--text);
   border-style: solid; border-color: transparent; border-image: url(../../assets/ui/card.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated;
   border-width: calc(2 * var(--u)) calc(3 * var(--u)); }
-.tn-w-card[hidden], .tn-w-mini[hidden], .tn-w-sword[hidden], .tn-w-say[hidden], .tn-w-parts[hidden], .tn-w-pips[hidden], .tn-w-b[hidden] { display: none; }
+.tn-w-card[hidden], .tn-w-mini[hidden], .tn-w-sword[hidden], .tn-w-say[hidden], .tn-w-parts[hidden], .tn-w-b[hidden] { display: none; }
 .tn-w-card:has(.tn-w-main:hover) { border-image-source: url(../../assets/ui/inset.png); }
 .tn-w-card.tap { border-image-source: url(../../assets/ui/button.png); border-width: calc(2 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u)); }
 .tn-w-card.tap:has(.tn-w-main:hover) { border-image-source: url(../../assets/ui/button_hover.png); }
@@ -30,13 +30,6 @@
 .tn-w-chip.one:not(.ok) .tn-ico { opacity: .55; }
 .tn-w-tick { position: absolute; right: calc(-1 * var(--u)); bottom: calc(-1 * var(--u)); line-height: 0; }
 .tn-w-chip .tn-w-tick .tn-ico { --s: 1; opacity: 1; }
-/* 体验日：七门手艺，做完一件亮一枚 */
-.tn-w-pips { display: flex; gap: calc(1 * var(--u)); }
-.tn-w-pips i { line-height: 0; opacity: .3; filter: grayscale(1); }
-.tn-w-pips i .tn-ico { --s: 1; }
-.tn-w-pips i.on { opacity: 1; filter: none; }
-.tn-w-pips i.cur { opacity: 1; filter: none; box-shadow: 0 calc(1 * var(--u)) 0 var(--orange); }
-
 .tn-w-side { flex: none; display: flex; flex-direction: column; justify-content: space-between; margin: calc(-1 * var(--u)) calc(-2 * var(--u)) calc(-1 * var(--u)) calc(2 * var(--u)); }
 .tn-w-b { position: relative; display: grid; place-items: center; width: calc(11 * var(--u)); height: calc(11 * var(--u)); padding: 0; background: none; border: 0; line-height: 0; opacity: .6; }
 .tn-w-b .tn-ico { --s: calc(var(--px) - 1); }

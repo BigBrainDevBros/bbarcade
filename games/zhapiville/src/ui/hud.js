@@ -24,7 +24,7 @@ export function initHud(ui, game) {
 
   // ------------------------------------------------------------ 左上角
   const fill = h('i');
-  const bar = h('span', { class: 'tn-bar', role: 'meter', 'aria-label': '体力' }, fill);
+  const bar = h('span', { class: 'tn-bar', role: 'meter', 'aria-label': '体力：还有的时候经验是满的，用完了慢一半' }, fill);
   const stN = h('b', { class: 'tn-st-n tn-num' });
   const coinN = h('b', { class: 'tn-st-coins tn-num' });
   const seasonIco = h('span');
@@ -42,9 +42,9 @@ export function initHud(ui, game) {
   initLevelBanner(game);
   const status = h('div', { class: 'tn-status' },
     level.el,
-    h('div', { class: 'tn-row' }, uiIcon('stamina'), bar, stN),
-    h('div', { class: 'tn-row' }, uiIcon('coin'), coinN, timeT),
-    h('div', { class: 'tn-row' }, seasonIco, dayT, h('span', { class: 'tn-gap' }), themeB),
+    h('div', { class: 'tn-row tn-st-stam' }, uiIcon('stamina'), bar, stN),
+    h('div', { class: 'tn-row tn-st-coin' }, uiIcon('coin'), coinN, timeT),
+    h('div', { class: 'tn-row tn-st-date' }, seasonIco, dayT, h('span', { class: 'tn-gap' }), themeB),
     hearts,
   );
   let lastHearts = '', lastHp = null;
@@ -144,7 +144,7 @@ export function initHud(ui, game) {
     // 换日 / 换季：闪一下
     if (lastDay !== null && day !== lastDay) {
       status.classList.remove('flash'); void status.offsetWidth; status.classList.add('flash');
-      ui.toast(season !== lastSeason ? '换季了：' + SEASON_ZH[season] + '天到了，新的比赛开始了' : '新的一天，体力回满了', 'good');
+      ui.toast(season !== lastSeason ? '换季了：' + SEASON_ZH[season] + '天到了，新的比赛开始了' : '新的一天，今天又有三件小事', 'good');
     }
     lastDay = day; lastSeason = season;
     drawCrafts();
@@ -214,6 +214,8 @@ export function initHud(ui, game) {
     ['account', iconButton({ icon: 'user', title: '账号', onClick: () => toggle('account') }), false],
     ['help', iconButton({ icon: 'help', title: '怎么玩', onClick: () => toggle('help') }), false],
   ];
+  /* 刚来的号先只看得见声音和「怎么玩」，背包第二个出来（panels-lessons.css 的 tn-fresh） */
+  for (const [k, b] of topBtns) if (k === 'sound' || k === 'help') b.classList.add('f-keep'); else if (k === 'bag') b.classList.add('f-bag');
   const topRow = h('div', { class: 'tn-topright' });
   const morePop = h('div', { class: 'tn-v-morepop', role: 'menu' });
   hud.appendChild(topRow);
@@ -401,6 +403,7 @@ export function initHud(ui, game) {
   game.on('events', (evs) => {
     for (const e of evs || []) {
       if (e.type === 'helped' && e.n) toast((e.by || '有人') + '帮你浇了 ' + e.n + ' 格地', 'good');
+      else if (e.type === 'tired') toast('力气用完了，接着玩没事，经验慢一半', 'info');
       else if (e.type === 'help_given') toast('帮了一把！今天还能帮 ' + e.left + ' 次', 'good');
       else if (e.type === 'project_done') toast((e.name || '工程') + '盖好了！全镇都有好处', 'good');
       // 邀请：我请的人搬进来了 / 我是被人请来的（两边都已经自动加好友）。名字是别的玩家起的，只当文字用
