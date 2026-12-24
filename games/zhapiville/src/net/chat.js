@@ -53,7 +53,7 @@ export function liveChat(q, db, clean) {
     list: (after) => q(db.rpc('cz_chat_list', { p_after: after })),
     send: (room, text) => q(db.rpc('cz_chat_send', { p_room: room, p_text: text })),
     /** 听铃：onPing(编号) 有人说话了；onLive(true/false) 实时连接通没通 */
-    listen(town, onPing, onLive) {
+    listen(town, onPing, onLive, onMail) {
       const chans = {}, up = {};
       let closed = false;
       const tell = () => { if (!closed) onLive(ROOMS.every((r) => up[r])); };
@@ -61,6 +61,7 @@ export function liveChat(q, db, clean) {
         try {
           const ch = db.channel('cz-chat:' + (r === 'all' ? 'all' : town), { config: { broadcast: { self: false } } });
           ch.on('broadcast', { event: 'ding' }, (m) => { if (!closed) onPing(m && m.payload ? Number(m.payload.i) : NaN); });
+          if (onMail) ch.on('broadcast', { event: 'mail' }, (m) => { if (!closed && m && m.payload) onMail(m.payload.u); });   // 信箱（net/post.js）借这条线叫一声，不另开频道
           ch.subscribe((s) => {
             if (s === 'SUBSCRIBED') up[r] = true; else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED') up[r] = false; else return;
             tell();
@@ -70,6 +71,8 @@ export function liveChat(q, db, clean) {
       }
       return {
         ding(room, id) { if (chans[room] && up[room]) { try { Promise.resolve(chans[room].send({ type: 'broadcast', event: 'ding', payload: { i: id } })).then(() => {}, () => {}); } catch (e) { /* 不管 */ } } },
+        /** 告诉这户人“你有新字条”：同一镇的走镇里那条（听的人少），别的镇走全球那条 */
+        mail(to, uid) { const c = to === town && up.town ? chans.town : up.all ? chans.all : null; if (c) { try { Promise.resolve(c.send({ type: 'broadcast', event: 'mail', payload: { u: uid } })).then(() => {}, () => {}); } catch (e) { /* 对方过一会儿自己也会去取 */ } } },
         /** 等真的退出来了再接新的：同一个名字的频道没退干净就再要一次，拿到的还是旧的那个 */
         close() { closed = true; return Promise.all(ROOMS.map((r) => { try { return chans[r] ? Promise.resolve(db.removeChannel(chans[r])).then(() => {}, () => {}) : null; } catch (e) { return null; } })); },
       };
@@ -95,7 +98,7 @@ export function createChat({ P, getState, ls = deviceStore() }) {
   const src = P.chat || null;
   const me = String(P.uid || '');
   const book = { all: [], town: [] };
-  const subs = new Set();
+  const subs = new Set(), mailSubs = new Set();
   let status = 'loading', top = 0, first = true, town = '', wire = null, live = false, watching = null, wiring = 0, wiredAt = 0;
   let wanted = false, entered = false, started = false, dead = false, timer = null, pulling = false, again = false, pulledAt = -1e12, fails = 0;
   let sending = false, nextAt = 0, lost = null;
@@ -167,7 +170,7 @@ export function createChat({ P, getState, ls = deviceStore() }) {
     const n = ++wiring, old = wire, on = (up) => { if (n !== wiring || up === live) return; live = up; wiredAt = Date.now(); if (up) soon(0); else plan(); };
     wire = null; live = false; wiredAt = Date.now();
     if (old) await Promise.race([old.close(), new Promise((r) => unref(setTimeout(r, 3000)))]);
-    if (!dead && n === wiring) wire = src.listen(town, ding, on);
+    if (!dead && n === wiring) wire = src.listen(town, ding, on, (uid) => { if (uid === me) for (const fn of mailSubs) fn(); });
   }
   const hidden = () => typeof document !== 'undefined' && !!document.hidden;
   async function pull() {
@@ -248,11 +251,15 @@ export function createChat({ P, getState, ls = deviceStore() }) {
     soon(0);
   }
   const none = () => {};
-  if (!src) return { on: false, status: 'off', town: '', max: CHAT_MAX, rows: () => [], unread: () => 0, watch: none, send, waitMs: () => 0, mute: none, unmute: none, muted: () => [], onChange: () => none, enter: none, begin: none, stop: none };
+  if (!src) return { on: false, status: 'off', town: '', max: CHAT_MAX, rows: () => [], unread: () => 0, watch: none, send, nudge: none, onNudge: () => none, live: false, waitMs: () => 0, mute: none, unmute: none, muted: () => [], onChange: () => none, enter: none, begin: none, stop: none };
   return {
     on: true, max: CHAT_MAX,
     get status() { return status; },
     get town() { return town; },
+    get live() { return live; },
+    /** 信箱用：叫某一镇的某一户去看信箱；有人叫我的时候告诉我 */
+    nudge(to, uid) { if (wire && wire.mail) wire.mail(to, uid); },
+    onNudge(fn) { mailSubs.add(fn); return () => mailSubs.delete(fn); },
     rows: (room) => (book[room] || []).filter(seen),
     unread,
     watch(room) { const was = watching; watching = ROOMS.includes(room) ? room : null; readNow(); if (watching && !was && !live) soon(0); },

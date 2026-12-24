@@ -53,9 +53,9 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   const gfx = createGfx(canvas);
   const input = createInput(canvas);
   const base = new URL('../../assets/', import.meta.url).href;
-  const [terrain, props, crops, items, fx, chars, combatArt, xmasArt, charsXmas, heldArt, shoeArt, petArt, partyArt, storyArt, toolArt] = await Promise.all(['terrain', 'props', 'crops', 'items', 'fx', 'chars', 'combat', 'xmas', 'chars_xmas', 'held', 'shoes', 'pets', 'party', 'story', 'tools'].map((n) => loadAtlas(base, n)));
+  const [terrain, props, crops, items, fx, chars, combatArt, xmasArt, charsXmas, heldArt, shoeArt, petArt, partyArt, storyArt, ...moreArt] = await Promise.all(['terrain', 'props', 'crops', 'items', 'fx', 'chars', 'combat', 'xmas', 'chars_xmas', 'held', 'shoes', 'pets', 'party', 'story', 'tools', 'post'].map((n) => loadAtlas(base, n)));
   /* combat：矿、怪、剑光（打怪用）。没加载出来时是空的，矿用石头顶着、野外不放怪 */
-  const art = createArt([terrain, props, crops, items, fx, combatArt, xmasArt, heldArt, shoeArt, petArt, partyArt, storyArt, toolArt]);
+  const art = createArt([terrain, props, crops, items, fx, combatArt, xmasArt, heldArt, shoeArt, petArt, partyArt, storyArt, ...moreArt]);
   /* 牌子和节日装饰：运行时画的图集要在搭场景之前准备好 */
   const deco = createDeco(gfx, art, { xmas: !!window.TOWN_XMAS });
   /* 背景音乐（town-config.js 里 TOWN_MUSIC = false 可以只关音乐；静音按钮会把音乐和音效一起关） */
@@ -200,7 +200,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       if (k === 'stove') return mine ? { text: '做饭', can: true } : { text: owner ? owner.name + '家的灶台' : '空房子的灶台', can: false };
       if (k === 'door') return mine ? { text: '回家', can: true } : owner ? { text: '去' + owner.name + '家看看', can: true } : { text: '空房子' + more, can: invitable };
       if (k === 'sign') return mine ? { text: '我的地', can: false } : owner ? { text: owner.name + '的地', can: false } : { text: '空地' + more, can: invitable };
-      if (k === 'mailbox') return mine ? { text: letters.unread() ? '拆信' : '看看信箱', can: true } : owner ? { text: owner.name + '家的信箱', can: false } : { text: '空房子的信箱' + more, can: invitable };
+      if (k === 'mailbox') return mine ? { text: letters.unread() || letters.notes() ? '拆信' : '看看信箱', can: true } : owner ? { text: game.ui && game.ui.post ? game.ui.post.hint(owner) : owner.name + '家的信箱', can: !!(game.ui && game.ui.post) } : { text: '空房子的信箱' + more, can: invitable };
     }
     return null;
   }
@@ -611,7 +611,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       if (k === 'stove') return mine ? ui.open('cook') : ui.toast(owner ? owner.name + '家的灶台' : '空房子的灶台，还没人用', 'info');
       if (k === 'door') { if (mine) return travel({ to: 'home' }); if (owner) return travel({ to: 'home', uid: owner.uid }); return vacant('这间还空着，等新邻居'); }
       if (k === 'sign') return mine ? ui.toast('这是你的地', 'info') : owner ? ui.toast(owner.name + '的地', 'info') : vacant('这块地还空着');
-      if (k === 'mailbox') return mine ? (ui.mail ? ui.mail() : ui.letter ? ui.letter() : ui.open('letter')) : owner ? ui.toast('这是' + owner.name + '家的信箱', 'info') : vacant('这个信箱还空着');
+      if (k === 'mailbox') return mine ? (ui.mail ? ui.mail() : ui.letter ? ui.letter() : ui.open('letter')) : owner ? (ui.post ? ui.post.write(owner, b.town) : ui.toast('这是' + owner.name + '家的信箱', 'info')) : vacant('这个信箱还空着');
     }
   }
   /* 向别的玩家打招呼：自己头顶冒个小图标；表情跟着位置一起报出去，对方那边也看得见 */

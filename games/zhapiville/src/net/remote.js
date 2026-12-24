@@ -16,6 +16,7 @@
      pollMs  多久问一次有没有待领货款（默认 60 秒；0 = 不问） */
 import * as rules from '../rules/index.js';
 import { emitter, err, NET_MSG } from './util.js';
+import { createPost } from './post.js';
 
 export async function createRemote(opts = {}) {
   const server = opts.server;
@@ -327,6 +328,7 @@ export async function createRemote(opts = {}) {
     presence,
     account,
     wild, stalls, home, help, rank, friends, notes,
+    post: createPost(),   // 这一种后台没有信箱：别人家的信箱只说“还没开张”
     /** 立刻问一次货款（界面打开“通知”时可以调） */
     claim: () => serverWrite('claim', {}),
     /** 重新对一次时（时间漂了的时候） */
