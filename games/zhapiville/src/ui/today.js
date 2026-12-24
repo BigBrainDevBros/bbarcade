@@ -1,7 +1,7 @@
 /* 今天：左边一张总在的小卡，和隔了一阵回来时上面那一条「你不在的时候」。两样都不是面板，开着也能走路。
    - 小卡：窝里的蛋（外圈亮多少就是热了多少）+ 三件小事三张画（外圈亮多少就是做了多少）。做完一件打个勾，一颗小心飞到蛋上。
      点哪张，就把去那儿的路照亮（way.js 的 ui.way.go）。每天换三件，没做完不扣什么，也不催。
-   - 你不在的时候：隔了三个钟头以上、或者到了新的一天才有，只画真发生过的事（菜熟了、蛋要破壳、小动物叼了东西回来、谁帮你浇了水、
+   - 你不在的时候：隔了三个钟头以上、或者到了新的一天才有，只画真的事（菜熟了、蛋要破壳、今天还没摸过蛋、小动物叼了东西回来、谁帮你浇了水、
      谁给你留了言、什么卖掉了），一样都没有就不出来。点哪张，路就照到哪儿。
    规则在 src/rules/today.js、pet.js；这里只读，不改存档。本地记一件事：localStorage['town.today.v1'] = { seen: 上回在的时候 }。 */
 import { h, uiRoot, uiIcon, anyIcon, useCss, sfx, toast, tooltip, itemName } from './core.js';
@@ -34,6 +34,23 @@ function ring(cv, have, need, kind) {
   if (cut) for (let i = 0; i < cut; i++) { const t = i / cut * Math.PI * 2, c = (R - 1) / 2; for (let d = 7; d < 15; d += 0.5) { const x = Math.round(c + Math.sin(t) * d), y = Math.round(c - Math.cos(t) * d); if (PATH.cells.some((q) => q[0] === x && q[1] === y)) put(x, y, INK); } }
 }
 
+/* 「你不在的时候」不写字，画一条天：左边是夜里（月亮、星星），右边天亮了（太阳从屋顶后面出来） */
+function dawn() {
+  const W = 78, H = 15, cv = h('canvas', { class: 'tn-y-dawn', width: W, height: H, 'aria-hidden': 'true' }), g = cv.getContext && cv.getContext('2d'); if (!g) return cv;
+  const sky = ['#2E3763', '#3F4C82', '#6A6BA6', '#A97FAE', '#E79A8F', '#FBBF7E', '#FFDD94', '#FFEBB8'], put = (c, x, y, w = 1, t = 1) => { g.fillStyle = c; g.fillRect(x, y, w, t); };
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const f = ((x + y * 0.6) / W) * (sky.length - 0.6), i = Math.min(sky.length - 1, Math.floor(f)); put(sky[Math.min(sky.length - 1, i + (f - i > 0.7 && (x + y) % 2 ? 1 : 0))], x, y); }
+  for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y < 19 && (x - 2.4) ** 2 + (y + 1.2) ** 2 > 12.5) put(x < -2 ? '#FFF0A8' : '#FFE28A', 10 + x, 7 + y);
+  for (const [x, y] of [[18, 3], [24, 8], [30, 4], [4, 3], [36, 9]]) put('#FFF4DF', x, y);
+  put('#FFF4DF', 21, 5, 3); put('#FFF4DF', 22, 4, 1, 3);
+  const sx = 62, sy = 9;
+  for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) { const d = x * x + y * y; if (d < 28 && sy + y < H - 1) put(d < 14 && y < 1 ? '#FFF4C8' : '#F7C948', sx + x, sy + y); }
+  for (const [x, y, w, t] of [[62, 1, 1, 2], [54, 3, 1, 1], [55, 4, 1, 1], [70, 3, 1, 1], [69, 4, 1, 1], [52, 9, 2, 1], [71, 9, 2, 1]]) put('#F09A3E', x, y, w, t);
+  for (const [x, c] of [[43, '#7A5A8E'], [53, '#B0705E'], [66, '#C97B4A']]) for (let k = 0; k < 4; k++) put(c, x - k, 10 + k, 2 + k * 2);
+  put('#FFE28A', 43, 12, 2); put('#7A5A8E', 1, 13, 40); put('#B0705E', 41, 13, W - 42);
+  put(INK, 1, 0, W - 2); put(INK, 1, H - 1, W - 2); put(INK, 0, 1, 1, H - 2); put(INK, W - 1, 1, 1, H - 2);
+  return cv;
+}
+
 export default function register(ui, game) {
   useCss('tn-today-css', new URL('./panels-today.css', import.meta.url).href);
   const G = game.rules, T = G.time, was = read(), s0 = game.state || {};
@@ -56,8 +73,8 @@ export default function register(ui, game) {
   let sig = '', eggSig = '', list = [], btn = {};
 
   function mount() {
-    const col = document.querySelector('.tn-leftcol'), row = document.querySelector('.tn-v-leftrow');
-    if (col && card.parentNode !== col) col.insertBefore(card, row || null);
+    const box = document.querySelector('.tn-todo');
+    if (box && card.parentNode !== box) box.appendChild(card);
   }
   function draw() {
     const st = game.state; if (!st) return;
@@ -114,7 +131,7 @@ export default function register(ui, game) {
   const got = { helped: {}, sold: [], book: [] };
   const hear = (evs) => { for (const e of evs || []) { if (e.type === 'helped' && e.n) got.helped[e.by || '邻居'] = (got.helped[e.by || '邻居'] || 0) + e.n; else if (e.type === 'market_sold') got.sold.push(e); } };
   const row = h('div', { class: 'tn-y-row' }), shut = h('button', { type: 'button', class: 'tn-y-x', 'aria-label': '收起来' }, uiIcon('close'));
-  const back = h('section', { class: 'tn-y-back', 'aria-label': '你不在的时候', hidden: true }, h('b', { class: 'tn-y-say' }, '你不在的时候'), row, shut);
+  const back = h('section', { class: 'tn-y-back', 'aria-label': '你不在的时候', hidden: true }, dawn(), row, shut);
   let open = false, shown = [], until = 0;
 
   const field = (icon) => ({ scene: 'town', cells: Array.from({ length: game.content.PLOT.w }, (_, x) => [x, game.content.PLOT.h - 1]), icon });
@@ -123,7 +140,8 @@ export default function register(ui, game) {
     const st = game.state, now = game.now(), out = [], p = G.petView(st, now), P = game.content.PLOT, ripe = {};
     for (let y = 0; y < P.h; y++) for (let x = 0; x < P.w; x++) { const v = G.cellView(st, x, y, now); if (v.crop && v.crop.ripe) ripe[v.crop.id] = (ripe[v.crop.id] || 0) + 1; }
     const top = Object.keys(ripe).sort((a, b) => ripe[b] - ripe[a])[0];
-    if (p.egg && p.egg.ready) out.push({ id: 'egg', icon: 'pix:egg', cls: 'hatch', tip: '蛋要破壳了', want: 'hatch' });
+    if (p.egg && p.egg.ready) out.push({ id: 'egg', icon: 'pix:egg', cls: 'hatch', warm: [p.egg.need, p.egg.need], tip: '蛋要破壳了', want: 'hatch' });
+    else if (p.canPat) out.push({ id: 'pat', icon: 'pix:egg', badge: 'ui:hand', warm: [p.egg.warm, p.egg.need], tip: p.egg.warm + 1 >= p.egg.need ? '再摸一下就要破壳了' : '摸摸它，再热一点', want: 'pat' });
     if (p.gift) out.push({ id: 'gift', icon: 'item:' + p.gift.id, n: p.gift.n, badge: 'pix:paw', tip: '小动物叼回来的', want: 'petgift' });
     if (top) out.push({ id: 'ripe', icon: 'item:' + top, n: Object.values(ripe).reduce((a, b) => a + b, 0), tip: '熟了，去收', want: 'harvest' });
     const who = Object.keys(got.helped);
@@ -138,7 +156,7 @@ export default function register(ui, game) {
     row.textContent = '';
     for (const x of shown) {
       const b = h('button', { type: 'button', class: ['tn-y-n', x.cls], dataset: { key: 'back:' + x.id }, 'aria-label': x.tip }, h('span', { class: 'tn-y-npic' }, anyIcon(x.icon), x.badge ? h('i', { class: 'tn-y-badge' }, anyIcon(x.badge)) : null),
-        h('span', { class: 'tn-y-nt' }, x.name ? h('b', null, x.name) : x.n ? h('b', { class: 'tn-num' }, (x.coin ? '+' : '×') + x.n) : h('b', null, '破壳')), h('i', { class: 'tn-y-ok' }, uiIcon('check')));
+        x.warm ? h('span', { class: 'tn-y-nt tn-y-pips' }, Array.from({ length: x.warm[1] }, (_, i) => h('i', { class: i >= x.warm[0] && 'no' }, uiIcon(i < x.warm[0] ? 'heart' : 'heart_empty')))) : h('span', { class: 'tn-y-nt' }, x.name ? h('b', null, x.name) : x.n ? h('b', { class: 'tn-num' }, (x.coin ? '+' : '×') + x.n) : null), h('i', { class: 'tn-y-ok' }, uiIcon('check')));
       b.addEventListener('click', () => { b.classList.add('went'); go(x.want); }); letGo(b); tooltip(b, x.tip); row.appendChild(b); x.b = b;
     }
     if (back.parentNode !== uiRoot()) uiRoot().appendChild(back);

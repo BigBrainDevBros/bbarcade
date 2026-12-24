@@ -72,7 +72,7 @@ export function initHud(ui, game) {
   inviteB.addEventListener('click', () => { sfx('click'); toggle('invite'); });
   tooltip(inviteB, () => (inviteB.classList.contains('need') ? '镇上还没别人，邀请朋友来做邻居' : '邀请朋友'));
   inviteB.hidden = true;
-  hud.appendChild(h('div', { class: 'tn-leftcol' }, status, h('div', { class: 'tn-v-leftrow' }, craftsB, inviteB)));
+  hud.appendChild(h('div', { class: 'tn-leftcol' }, status, h('div', { class: 'tn-todo' }), h('div', { class: 'tn-v-leftrow' }, craftsB, inviteB)));
   // 跑鞋：脚上这双 + 一枚 Shift 键帽，跑起来就亮（没鞋时画两个小箭头）。触屏没有 Shift，不放
   const dashB = h('button', { type: 'button', class: 'tn-v-dashb' });
   dashB.addEventListener('click', () => { sfx('click'); const c = currentPanel(); if (c && c.name === 'help') closePanel(); else ui.open('help', { page: 'smith' }); });

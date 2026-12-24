@@ -119,8 +119,8 @@ export default function register(ui, game) {
     return h('span', { class: ['tn-w-chip', 'one', p.on && 'ok'] }, anyIcon(p.icon), p.on ? h('i', { class: 'tn-w-tick' }, uiIcon('check')) : null);
   }
   function mount() {
-    const col = document.querySelector('.tn-leftcol'), row = document.querySelector('.tn-v-leftrow');
-    if (col && card.parentNode !== col) { const st = col.querySelector('.tn-status'); col.insertBefore(card, st ? st.nextSibling : null); }
+    const box = document.querySelector('.tn-todo'), row = document.querySelector('.tn-v-leftrow');
+    if (box && card.parentNode !== box) box.insertBefore(card, box.firstChild);      /* 和「今天」合成一张：上半是眼下这一件，下半是今天三件 */
     if (row && mini.parentNode !== row) row.appendChild(mini);
   }
   function draw(g = cur) {

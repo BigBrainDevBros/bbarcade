@@ -169,7 +169,9 @@ if (CASE === 'back') {
 }
 if (CASE === 'quiet') {
   const game = await enter(played((s) => { s.stats.harvested = 5; }), { ls: { 'town.today.v1': { seen: T0 - 30 * HOUR } }, book: [] }); await go(5000);
-  ok(!news().length, '隔了一天多，可是什么都没发生：不出来'); ok(!game.ui.isOpen(), '也没有别的东西弹出来'); done();
+  ok(news().join() === 'pat' && $('[data-key="back:pat"] .tn-y-pips').children.length === game.rules.petView(game.state, game.now()).egg.need, '隔了一天，什么都没发生：窝里的蛋还等着摸，画着差几颗心');
+  await game.act({ type: 'egg_pat' }); await go(2500); ok(!news().length, '摸过了，自己收起来'); game.ui.today.show(); ok(!news().length, '真的一样都没有：不出来');
+  ok(!game.ui.isOpen(), '也没有别的东西弹出来'); done();
 }
 if (CASE === 'soon') {
   const st = played((s) => { s.plot.cells['2,5'] = { tilled: true, wetUntil: 0, crop: { id: 'turnip', plantedAt: T0 - DAY, at: T0 - DAY, grown: C.CROPS.turnip.growMs, harvests: 0 } }; s.staminaDay = R.dayIndex(T0); });

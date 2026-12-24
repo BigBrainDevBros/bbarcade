@@ -12,7 +12,7 @@ const BEHIND = 18;                       /* 跟在后面多远 */
 const LOST = 150;                        /* 差这么远（换了地方、瞬间挪了一段）：直接出现在身边 */
 const SIT_AT = 2.4, NAP_AT = 16;         /* 停下几秒坐下、几秒打瞌睡 */
 const HOP = { rabbit: 5, slime: 5, duck: 1.5, cat: 1.5, dog: 2, fox: 1.5, deer: 2.5, dragon: 2 };   /* 走起来一颠一颠有多高 */
-const YARD = [[36, 2], [24, 19], [44, 18], [6, 22]];                     /* 没带出门的待在窝的哪边 */
+const YARD = [[27, 17], [45, 19], [9, 22], [62, 17]];                    /* 没带出门的待在窝的哪边：都在窝前头，窝右边那一溜留给爱心 */
 const FLIP = { flipX: true };
 const NAMES = ['d0', 'd1', 'd2', 'u0', 'u1', 'u2', 's0', 's1', 's2', 'sit', 'nap', 'joy'];
 
@@ -51,6 +51,16 @@ export function createPets({ game, art, effects, player, peers, cur, plot, say }
   }
   /** 压着哪个窝了：小动物不往窝上站，不然把蛋挡住了 */
   const onNest = (x, y) => { const P = cur().map.plots; if (P) for (const p of P) { const n = p.nest; if (n && Math.abs(x - n.x) < 15 && y > n.y - 10 && y < n.y + 13) return true; } return false; };
+  /** 路过窝：贴着边绕过去，不从蛋上踩 */
+  function skirt(f, want) {
+    const P = cur().map.plots; if (!P) return;
+    for (const p of P) {
+      const n = p.nest; if (!n) continue;
+      const dx = (f.x - n.x) / 17, dy = (f.y - n.y - 1.5) / 13, d = Math.hypot(dx, dy); if (d >= 1) continue;
+      if (d < 0.08) { f.x = n.x + (want < 0 ? -17 : 17); return; }
+      f.x = n.x + (dx / d) * 17; f.y = n.y + 1.5 + (dy / d) * 13; return;
+    }
+  }
   const free = (x, y) => { const s = cur(); return !s.blocked(x - 3, y - 3, x + 3, y) && !onNest(x, y); };
   const AROUND = [[15, 1], [-15, 1], [0, 15], [0, -13]];
   /** 出现在人身边：两边哪边空就站哪边 */
@@ -79,7 +89,7 @@ export function createPets({ game, art, effects, player, peers, cur, plot, say }
     const dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy);
     if (go && d > 1.2) {
       const v = Math.min(360, Math.max(46, (gap - BEHIND) * 7 + 40)), st = Math.min(d, v * dt);
-      f.x += (dx / d) * st; f.y += (dy / d) * st;
+      f.x += (dx / d) * st; f.y += (dy / d) * st; skirt(f, dx);
       if (Math.abs(dx) > Math.abs(dy) * 0.8) f.dir = dx > 0 ? 'right' : 'left'; else f.dir = dy > 0 ? 'down' : 'up';
       f.moving = true; f.still = 0; f.arrived = false;
     } else {
@@ -198,7 +208,7 @@ export function createPets({ game, art, effects, player, peers, cur, plot, say }
       const per = e.need > 6 ? Math.ceil(e.need / 2) : e.need, lines = Math.ceil(e.need / per), flash = time - pips < 1 && Math.floor(time * 8) % 2 === 0;
       for (let i = 0; i < e.need; i++) {
         const row = Math.floor(i / per), on = i < e.warm && !(flash && i >= e.warm - pipN);
-        const x = nx - per * 4 + (i % per) * 8 - 0.5, y = ny - 21 - (lines - row) * 7 + (e.ready ? Math.round(Math.sin(time * 6 + i * 0.8)) : 0);
+        const x = nx + 15 + (i % per) * 8, y = ny - 1 - (lines - row) * 7 + (e.ready ? Math.round(Math.sin(time * 6 + i * 0.8)) : 0);       /* 排在窝右边，别压到地里最下面那行菜 */
         dyn.add(art.frame(on ? 'warm_on' : 'warm_off'), x, y, Z.fx + i * 0.0001, NOANCHOR);
       }
     } else if (v.canPat && !waiter) dyn.add(art.frame('warm_on'), nx, ny - 21 + Math.round(Math.sin(time * 3) * 2), Z.fx);

@@ -256,6 +256,8 @@
 /* ================================================================ HUD 新东西 */
 .tn-leftcol { position: absolute; left: calc(4 * var(--u)); top: calc(4 * var(--u)); display: grid; justify-items: start; gap: calc(2 * var(--u)); pointer-events: none !important; }
 .tn-leftcol > .tn-status { position: static; }
+#ui:not(.tn-fresh) .tn-leftcol > .tn-status { width: calc(108 * var(--u)); box-sizing: border-box; }
+#ui:not(.tn-fresh) .tn-leftcol > .tn-status .tn-st-stam > .tn-bar { flex: 1; }
 /* 季节那一行末尾：本季比赛的小图标（能点） */
 .tn-v-themeb { pointer-events: auto; padding: 0; border: 0; background: none; line-height: 0; margin: calc(-1 * var(--u)) 0; }
 .tn-v-themeb .tn-ico { --s: calc(var(--px) - 1); }

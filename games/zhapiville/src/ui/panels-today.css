@@ -1,7 +1,6 @@
 /* 今天的小卡、你不在的时候那一条。皮肤和尺寸都用 ui.css 那一套：1 美术像素 = --u，动画都用 steps()。 */
-.tn-y-card { pointer-events: auto; display: inline-flex; align-items: center; gap: calc(1 * var(--u)); color: var(--text); width: max-content;
-  border-style: solid; border-color: transparent; border-width: calc(3 * var(--u)); border-image: url(../../assets/ui/card.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; }
-.tn-y-card.full { border-image-source: url(../../assets/ui/slot_selected.png); }
+/* 坐在 .tn-todo 那张卡里（panels-way.css）：三张画靠左，蛋靠右 */
+.tn-y-card { pointer-events: auto; display: flex; align-items: center; justify-content: space-between; gap: calc(1 * var(--u)); color: var(--text); }
 .tn-y-items { display: inline-flex; gap: calc(1 * var(--u)); }
 .tn-y-b { position: relative; flex: none; display: block; width: calc(22 * var(--u)); height: calc(22 * var(--u)); padding: 0; background: none; border: 0; line-height: 0; }
 .tn-y-ring { display: block; width: calc(22 * var(--u)); height: calc(22 * var(--u)); image-rendering: pixelated; }
@@ -33,12 +32,15 @@
 @keyframes tn-y-fly { 0% { transform: scale(.5); } 35% { transform: translate(calc(var(--dx) * .4), calc(var(--dy) * .4 - 16 * var(--u))) scale(1.2); } 100% { transform: translate(var(--dx), var(--dy)) scale(.8); } }
 
 /* 你不在的时候：正上方一条，只有几张画 */
-.tn-y-back { position: absolute; z-index: 17; left: 50%; top: calc(4 * var(--u)); transform: translateX(-50%); display: grid; justify-items: center; gap: calc(2 * var(--u)); color: var(--text); width: max-content; min-width: calc(72 * var(--u));
+.tn-y-back { position: absolute; z-index: 17; left: 50%; top: calc(4 * var(--u)); transform: translateX(-50%); display: grid; justify-items: center; gap: calc(2 * var(--u)); color: var(--text); width: max-content; min-width: calc(104 * var(--u));
   border-style: solid; border-color: transparent; border-width: calc(3 * var(--u)) calc(5 * var(--u)) calc(4 * var(--u)); border-image: url(../../assets/ui/card.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; }
 .tn-y-back[hidden] { display: none; }
 .tn-y-back.pop { animation: tn-y-drop 260ms steps(5) both; }
 @keyframes tn-y-drop { 0% { transform: translate(-50%, calc(-40 * var(--u))); } 70% { transform: translate(-50%, calc(2 * var(--u))); } 100% { transform: translate(-50%, 0); } }
-.tn-y-say { font-size: 15px; line-height: 1.2; color: var(--muted); }
+.tn-y-dawn { display: block; width: calc(78 * var(--u)); height: calc(15 * var(--u)); image-rendering: pixelated; }
+.tn-y-pips { display: flex; max-width: none; line-height: 0; }
+.tn-y-pips i { flex: none; margin: 0 -2px; line-height: 0; }
+.tn-y-pips .tn-ico { --s: 1; }
 .tn-y-row { display: flex; gap: calc(3 * var(--u)); }
 .tn-y-n { position: relative; display: grid; justify-items: center; align-content: center; gap: calc(2 * var(--u)); min-width: calc(30 * var(--u)); padding: calc(2 * var(--u)) calc(1 * var(--u)); background: none; color: var(--text); pointer-events: auto;
   border-style: solid; border-color: transparent; border-width: calc(3 * var(--u)); border-image: url(../../assets/ui/slot.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; }
@@ -54,7 +56,7 @@
 .tn-y-x { position: absolute; right: calc(-3 * var(--u)); top: calc(-1 * var(--u)); width: calc(11 * var(--u)); height: calc(11 * var(--u)); display: grid; place-items: center; padding: 0; background: none; border: 0; line-height: 0; opacity: .6; pointer-events: auto; }
 .tn-y-x .tn-ico { --s: calc(var(--px) - 2); }
 .tn-y-x:hover, .tn-y-x:focus-visible { opacity: 1; }
-#ui.tn-y-on:not(.tn-has-panel) .tn-toasts { bottom: auto; top: calc(58 * var(--u)); }
+#ui.tn-y-on:not(.tn-has-panel) .tn-toasts { bottom: auto; top: calc(64 * var(--u)); }
 .tn-has-panel .tn-y-back, .tn-b-fishing-on .tn-y-back { visibility: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
