@@ -79,6 +79,10 @@ const swings = () => heard.filter((x) => x === 'swing').length;
   ok(me.x === spot.x && me.y === spot.y, '挥剑不走开'); const k = swings(), q = at(-30, 0); press(q); await go(1600); ok(swings() >= k + 4, '按住：一下接一下挥'); ptr('pointermove', at(30, 0)); await go(700); ok(me.dir === 'right', '按着的时候跟着鼠标转'); release(at(30, 0)); await go(300); const j = swings(); await go(800); ok(swings() === j, '松手就停');
   const x0 = me.x, far = at(56, 9); await click(far); await go(900); ok(me.x > x0 + 20 && swings() === j, '点远一点的空地：照旧走过去，不挥'); }
 
+{ const r = R(), m = r.map.mobs.find((m) => m.kind === 'slime' && !r.blocked(m.x - 26, m.y - 6, m.x - 14, m.y + 1)); me.x = m.x - 20; me.y = m.y; me.dir = 'right'; me.lock = 0; move({ x: m.x, y: m.y - 5 }); await go(100); acts.length = heard.length = 0;
+  let saw = null; press({ x: m.x, y: m.y - 5 }); await go(6000, 16, () => { const t = w.target; if (t && t.type === 'mob') { saw = saw || w.hint(); ptr('pointermove', { x: t.wx, y: t.wy }); } return acts.some((a) => a.type === 'hunt'); }); release({ x: me.x, y: me.y });
+  ok(acts.some((a) => a.type === 'hunt' && a.ok) && heard.includes('pop'), '按住左键对着史莱姆：一直挥到打倒'); ok(!saw || saw.mouse, '怪的提示也是左键'); await go(600); }
+
 section('不打架');
 { const n = await stand('tree'), q = mid(n); game.ui.open('help'); await go(300); press(q); await go(900); release(q); ok(!gathers().length && !heard.includes('chop'), '开着面板：点不穿'); game.ui.close(); await go(500); ok(!gathers().length, '关了面板也不补一下'); }
 { const n = await stand('tree'), q = mid(n); press(q, { button: 2 }); await go(600); release(q, { button: 2 }); ok(!heard.includes('chop'), '右键不砍'); }
