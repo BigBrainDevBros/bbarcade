@@ -52,7 +52,7 @@ export function createLocalV2(ctx) {
   }
   function memberView(m, now) {
     seen.set(m.uid, m);
-    return { uid: m.uid, name: m.name, slot: m.slot, look: m.look, online: !!m.online, plot: withHelps(m, now) };
+    return { uid: m.uid, name: m.name, slot: m.slot, look: m.look, online: !!m.online, plot: withHelps(m, now), helped: (m.helps || []).filter((h) => h.mine).map((h) => h.x + ',' + h.y) };
   }
 
   // ------------------------------------------------------------------ 野外
@@ -272,7 +272,7 @@ export function createLocalV2(ctx) {
       if (!res || !res.ok) return e((res && res.code) || 'no_home');
       const r = rules.helpCost(state(), now);
       if (!r.ok) return r;
-      m.helps = (m.helps || []).concat([{ x, y, by: st.name, at: now }]);
+      m.helps = (m.helps || []).concat([{ x, y, by: st.name, at: now, mine: true }]);
       return apply(r, [{ type: 'help_water', uid, name: m.name, x, y }]);
     },
   };

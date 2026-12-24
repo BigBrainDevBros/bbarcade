@@ -2,15 +2,15 @@
 
    和一级野外的节点一样防作弊：
    - 每只怪有固定的 id（'m1:slime:3'），打倒以后这个人自己的冷却里记一笔，没刷新出来不认；
-   - 打倒一只扣体力，每天从怪身上拿东西有次数上限（HUNT.daily），打够了还能打，只是不掉东西；
+   - 每天从怪身上拿东西有次数上限（HUNT.daily），打够了还能打，只是不掉东西；
    - 限速：打倒一只怪至少要挥 ceil(血 / 伤害) 刀，每刀 swingMs。用一个“存量”记着（最多 burstMs），
      一刀扫倒两只、连着打几只都认，脚本一秒报一片就不行。全看传进来的 now，重放结果一样。
    - 掉多少用确定性随机（rng.js），精通打怪多掉、才有稀有掉落。
-   faint：在野外被打晕。体力掉一半，什么东西都不掉（只会让自己吃亏，所以不用防）。 */
+   faint：在野外被打晕。“吃饱了”没了，什么东西都不掉（只会让自己吃亏，所以不用防）。 */
 import { MOBS, MOB_KINDS, HUNT, WEAPONS, CRAFT_UP, WILD_LEVELS } from '../data/content.js';
 import { dayIndex } from './time.js';
 import { next, nextInt } from './rng.js';
-import { deny, give, spend, addXp, stat, has, masters, craftStars, extraMut, hasGear, count, coinsMut, staminaNow } from './core.js';
+import { deny, give, addXp, stat, has, masters, craftStars, extraMut, hasGear, count, coinsMut } from './core.js';
 
 const MOB_RE = /^m([123]):([a-z]+):(\d{1,3})$/;
 
@@ -81,7 +81,6 @@ export function hunt(st, a, now, ev) {
   const last = Number.isFinite(h0.at) ? h0.at : 0;
   const credit = Math.min(cap, (Number.isFinite(h0.credit) ? h0.credit : HUNT.burstMs) + Math.max(0, now - last));
   if (credit < cost) deny('too_fast_hunt');
-  spend(st, p.def.stamina, now, ev);
   const d = dayIndex(now);
   const used = h0.day === d ? h0.n || 0 : 0;
   st.hunt = { day: d, n: used, at: now, credit: credit - cost };
@@ -115,15 +114,9 @@ export function hunt(st, a, now, ev) {
   ev.push({ type: 'hunt', mob: a.mob, kind: p.kind, n, id: p.def.drop.id, coins, rare });
 }
 
-/** faint：在野外被打晕了。体力掉一半（向下取整），东西一样不掉 */
+/** faint：在野外被打晕了。“吃饱了”没了，东西一样不掉 */
 export function faint(st, a, now, ev) {
-  const cur = staminaNow(st, now);
-  const lost = Math.floor(cur * HUNT.faintLoss);
-  if (lost > 0) {
-    st.stamina = cur - lost;
-    st.staminaDay = dayIndex(now);
-    ev.push({ type: 'stamina', n: -lost });
-  }
+  delete st.full;
   stat(st, 'fainted', 1);
-  ev.push({ type: 'faint', lost });
+  ev.push({ type: 'faint' });
 }

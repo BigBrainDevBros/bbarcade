@@ -105,7 +105,7 @@ if (CASE === 'fresh') {
   ok(!game.ui.story.playing() && game.state.name === '小禾' && !$('#story'), '写好门牌，天亮，进镇');
   const born = T; let opened = 0; await go(1500, () => { if (game.ui.isOpen()) opened++; return false; });
   ok(!opened && !$('.tn-panel'), '一进门没有东西自己弹出来：不捏脸、不看信、没有欢迎页');
-  ok(ui.classList.contains('tn-fresh') && !['level', 'bag', 'coins', 'today', 'hotbar', 'stamina'].some((x) => ui.classList.contains('f-' + x)), '界面先收着，只留一条教学');
+  ok(ui.classList.contains('tn-fresh') && !['level', 'bag', 'coins', 'today', 'hotbar'].some((x) => ui.classList.contains('f-' + x)), '界面先收着，只留一条教学');
   ok(!L.plainLook(game.state.look) && JSON.stringify(game.state.look) === JSON.stringify(L.freshLook(game.state)), '已经有一身自己的样子');
   ok(/萝卜/.test($('.tn-l-text').textContent) && $$('.tn-l-wasd kbd').length === 4, '第一句：' + $('.tn-l-text').textContent + '，旁边画着四个键');
   ok(!news().length, '新号没有“你不在的时候”');
@@ -149,7 +149,6 @@ if (CASE === 'old') {
   ok(JSON.stringify(game.state.look) === look, '样子没被动过');
   ok($('.tn-w-card') && !$('.tn-w-card').hidden && $$('.tn-y-items .tn-y-b').length === 3, '左上角一件事、今天三件小事，都在');
   ok(!$('.tn-w-pips'), '小卡上不再挤着七个手艺点');
-  let tired = ''; game.emit('events', [{ type: 'tired' }]); await go(100); tired = $$('.tn-toast').map((x) => x.textContent).join(); ok(tired.includes('力气用完了，接着玩没事，经验慢一半'), '力气用完：只说一句「' + tired + '」');
   for (let i = 0; i < 3; i++) { $$('.tn-y-items .tn-y-b')[i].click(); await go(300); const g = game.ui.way.goal(); if (!g || !g.step) ok(false, '第 ' + (i + 1) + ' 张画点了没反应'); }
   ok(true, '三张画都点得动');
   done();

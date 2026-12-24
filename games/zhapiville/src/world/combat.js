@@ -1,9 +1,9 @@
 /* 打怪（浏览器这一半）：野外的怪怎么转悠、怎么跳过来、怎么挨打，主角怎么挥剑、掉心、被打晕。
-   规则只认“打倒了哪只怪”（rules 里的 hunt 动作，扣体力、给掉落都在那边算），一刀一刀的打斗全在这里演：
+   规则只认“打倒了哪只怪”（rules 里的 hunt 动作，给掉落、记冷却都在那边算），一刀一刀的打斗全在这里演：
    - 怪：每只有固定的家（地图 map.mobs），在家附近转；主角走近了就追，追远了回家。史莱姆和雪绒球一跳一跳地走，蘑菇怪迈小碎步。
    - 挥剑：E / 空格 / 点怪。在野外剑一直拿在手上（画法在 held.js）。朝着面前挥一道弧，弧里的怪都挨一下。拿的是背包里最好的那把剑，没有剑就是木棍。
    - 手感：打中时停顿几帧（顿帧）、怪闪白、往后弹、飘伤害数字、镜头轻轻一抖；被碰到时主角也往后弹，闪一秒（这一秒不会再掉心）。
-   - 心：5 颗（10 点），过一会儿不挨打就慢慢回；回到城里立刻回满。掉光了就晕过去，醒来在城门口，力气少一半，东西一样不掉。
+   - 心：5 颗（10 点，级数高了多几颗），过一会儿不挨打就慢慢回；回到城里立刻回满。掉光了就晕过去，醒来在镇门口，“吃饱了”没了，东西一样不掉。吃东西马上回几颗。
    - 一张大地图：画面附近的每个野外各有一群怪（pack），走近了就放出来、走远了收掉。人还在镇里就看得见它们在转，走进走出它们都在原地。
      怪只在自己那个野外里走，出不来；人不在它们那个野外，它们不追、人也打不着。坐标都是“活动坐标”，换了原点由 shift 整个平移。
    出错就整个关掉（和 deco.js 的 safe() 一样）：怪不见了、剑挥不出来，但别的照常玩。 */
@@ -50,6 +50,21 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
     game.emit('hp', { hp, max: maxHp, wild: !!level });
   }
 
+  /* 有几颗心跟着级数走；多出来的那颗一来就是满的 */
+  function grow() {
+    let m = maxHp; try { m = R.maxHp(game.state) || maxHp; } catch (e) { return; }
+    if (m === maxHp) return;
+    if (!down) hp = Math.max(1, hp + m - maxHp);
+    maxHp = m; emitHp();
+  }
+  /* 在野外吃东西：回几颗心（菜越好回得越多），满血也能吃 */
+  function ate(hearts) {
+    if (!level || down || !(hearts > 0) || hp >= maxHp) return;
+    hp = Math.min(maxHp, hp + hearts * 2); player.say('emote_heart', 1.4); emitHp();
+  }
+  game.on('state', () => { if (!broken) grow(); });
+  game.on('events', (l) => { if (!broken) for (const e of l || []) if (e.type === 'eat') ate(e.hearts); });
+
   /* ---------------- 换地方 ---------------- */
   const keyOf = (region) => region.map.key || region.map.id;
   /* 传进来的一般是地方（Region / Scene）；只给一张地图也行 */
@@ -57,6 +72,7 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
   /** 传送（电车、进出屋、被打晕、刚开始）：从前的全部清掉，只留落脚的这一处的怪；别处的等 sync 来放 */
   function enter(at) {
     const region = regionOf(at);
+    grow();
     packs.clear(); mine = null;
     nums.length = 0; poofs.length = 0; swingT = -1; pushX = pushY = 0; stop = 0;
     level = (region && WILD_LEVEL[region.map.id]) || 0;

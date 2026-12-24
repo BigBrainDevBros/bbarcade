@@ -220,16 +220,9 @@
 .tn-status { position: absolute; left: calc(4 * var(--u)); top: calc(4 * var(--u)); border-width: calc(4 * var(--u)) calc(5 * var(--u)); padding: 0; display: grid; gap: calc(2 * var(--u)); pointer-events: none; }
 .tn-status.flash { animation: tn-flash 600ms steps(4) 2; }
 .tn-status .tn-row { gap: calc(2 * var(--u)); font-size: 15px; font-weight: 800; line-height: 1; }
-.tn-st-n { min-width: 4.4em; color: var(--text); }
 .tn-st-coins { color: var(--orange2); }
 .tn-st-day { color: var(--text); }
 .tn-st-time { color: var(--muted); margin-left: auto; padding-left: calc(3 * var(--u)); }
-.tn-bar { position: relative; width: calc(48 * var(--u)); height: calc(12 * var(--u)); flex: none;
-  border-style: solid; border-color: transparent; border-width: calc(4 * var(--u)); border-image: url(../../assets/ui/bar.png) 4 fill / calc(4 * var(--u)) stretch; image-rendering: pixelated; }
-.tn-bar > i { position: absolute; left: calc(-2 * var(--u)); top: calc(-2 * var(--u)); bottom: calc(-2 * var(--u)); width: 0; max-width: calc(100% + 4 * var(--u));
-  background: url(../../assets/ui/bar_fill_stamina.png) 0 0 / calc(4 * var(--u)) calc(8 * var(--u)) repeat-x; image-rendering: pixelated; transition: width 240ms steps(6); }
-.tn-bar.low > i { background-image: url(../../assets/ui/bar_fill_time.png); }
-.tn-bar.empty > i { display: none; }
 
 /* 右上角按钮 */
 .tn-topright { position: absolute; right: calc(4 * var(--u)); top: calc(4 * var(--u)); display: flex; gap: calc(2 * var(--u)); }
@@ -268,7 +261,6 @@
 @media (max-width: 719px) {
   .tn-status { border-width: calc(3 * var(--u)) calc(4 * var(--u)); }
   .tn-status .tn-row { font-size: 13px; }
-  .tn-bar { width: calc(36 * var(--u)); }
   .tn-topright { flex-wrap: wrap; justify-content: flex-end; max-width: calc(60 * var(--u)); }
   .tn-touch { bottom: calc(38 * var(--u)); }
 }

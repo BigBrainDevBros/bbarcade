@@ -44,7 +44,7 @@ if (!CASE) {
     const p = N.petView(s, now), t = N.todayView(s, now);
     ok(p.egg && p.egg.kind === 'plain' && !p.egg.ready && p.canPat && !p.own.length && !p.gift, '窝里补上了一颗蛋，还没摸过'); ok(t.length === 3 && t.every((x) => x.icon && x.name && !x.done), '今天的三件小事补上了：' + t.map((x) => x.name).join('、'));
     ok(N.levelInfo(s.xp).level === N.levelOf(st.xp) && N.shoesOf(s) === N.shoesOf(st) && N.upPoints(s).left >= 0 && same(N.xmasOf(s), N.xmasOf(st)), '等级、脚上的鞋、升级机会、圣诞礼物看着也对');
-    if (O) ok(N.levelOf(st.xp) === O.levelOf(st.xp) && N.shoesOf(s) === O.shoesOf(st) && same(N.upPoints(s), O.upPoints(st)) && same(N.ownCrafts(s), O.ownCrafts(st)) && N.staminaMax(s) === O.staminaMax(st) && N.staminaNow(s, now) === O.staminaNow(st, now), '等级、鞋、升级机会、会的手艺、体力，和老版算出来的一样');
+    if (O) ok(N.levelOf(st.xp) === O.levelOf(st.xp) && N.shoesOf(s) === O.shoesOf(st) && same(N.upPoints(s), O.upPoints(st)) && same(N.ownCrafts(s), O.ownCrafts(st)) && same([s.stamina, s.staminaDay, s.fed], [st.stamina, st.staminaDay, st.fed]) && (!O.staminaNow || O.staminaNow(s, now) === O.staminaNow(st, now)), '等级、鞋、升级机会、会的手艺，和老版算出来的一样；体力那几个旧字段原样留着，老网页读得懂');
 
     /* 在新版里玩一阵：摸蛋、种地、玩一局、做三件小事，第二天破壳 */
     let q = s, at = now; const act = (a) => { const r = N.apply(q, a, (at += 1500)); if (r.ok) q = r.state; return r; };
@@ -156,7 +156,7 @@ const before = copy(S0.st), vis = (q) => { const e = $(q); return !!e && !e.clos
     ok(ui.classList.contains('tn-fresh') && vis('.tn-l-strip'), '一下都没玩过：和新号一样从第一步带起'); const i = game.world.guide.info(); ok(i.on, '第一步去得了：' + $('.tn-l-text').textContent);
   } else {
     ok(!ui.classList.contains('tn-fresh') && !game.ui.lessons.on(), '玩过的：界面一样不少，不逼着上课');
-    ok(['.tn-lv-row', '.tn-st-stam', '.tn-st-coin', '.tn-st-date', '.tn-y-card', '.tn-hotbar'].every(vis) && $('.tn-st-coin').textContent.includes(String(before.coins).slice(0, 2)) && $$('.tn-y-items .tn-y-b').length === 3 && $$('.tn-todo').length === 1, '左上角：等级、体力、铜板、日子、要做的一张卡，都在');
+    ok(['.tn-lv-row', '.tn-st-coin', '.tn-st-date', '.tn-y-card', '.tn-hotbar'].every(vis) && $('.tn-st-coin').textContent.includes(String(before.coins).slice(0, 2)) && $$('.tn-y-items .tn-y-b').length === 3 && $$('.tn-todo').length === 1, '左上角：等级、铜板、日子、要做的一张卡，都在');
     ok($$('.tn-hotbar .tn-slot').length >= 4, '工具栏 ' + $$('.tn-hotbar .tn-slot').length + ' 格');
     ok(!!$('.tn-y-back:not([hidden]) [data-key="back:pat"]'), '隔天回来：窝里的蛋等着摸');
     await press('Digit2'); ok(game.tool && game.tool !== 'hand', '数字键照样换工具'); const x0 = pl.x; key('KeyD'); await go(500); key('KeyD', false); ok(pl.x > x0 + 8, '走得动');

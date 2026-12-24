@@ -24,7 +24,7 @@ export default function register(ui, game) {
   // 状态变了（背包里的东西少了）：按钮上限要跟着变；工程数据不用重新拉
   game.on('state', () => { const p = currentPanel(); if (p && p.name === 'project' && !st.busy) rerender(); });
 
-  const PERK_ICON = { clock_tower: 'stamina', fountain: 'item:can', boat: 'fish' };
+  const PERK_ICON = { clock_tower: 'pix:xp', fountain: 'item:can', boat: 'fish' };
   const ico = (s) => (s.startsWith('item:') ? itemIcon(s.slice(5)) : uiIcon(s));
   const nameOf = (k) => (k === 'coins' ? '铜板' : itemName(k));
   const iconOf = (k) => (k === 'coins' ? uiIcon('coin') : itemIcon(k));

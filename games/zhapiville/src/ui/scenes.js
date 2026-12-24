@@ -6,6 +6,7 @@
    图没加载出来时只留一块纸色的底，不影响旁边的字。 */
 import { h } from './core.js';
 import { paintPix } from './pix.js';
+import { paintRing } from './full.js';
 import { ASSET_V } from '../engine/gfx.js';
 
 const FILES = { terrain: 'terrain', props: 'props', crops: 'crops', combat: 'combat', fx: 'fx', items: 'items', icons: 'ui_icons', shoes: 'shoes' };
@@ -82,7 +83,7 @@ class Brush {
     this.rect(m - 3, y + hh - 1, 6, 1, INK); this.rect(m - 2, y + hh - 1, 4, 1, col); this.rect(m - 2, y + hh, 4, 1, INK); this.rect(m - 1, y + hh, 2, 1, col); this.rect(m - 1, y + hh + 1, 2, 1, INK);
     draw(x + Math.floor((w - 16) / 2), y + Math.floor((hh - 16) / 2));
   }
-  /** 体力 / 进度条 */
+  /** 进度条 */
   bar(x, y, w, f, col) { this.rect(x + 1, y, w - 2, 6, INK); this.rect(x, y + 1, w, 4, INK); this.rect(x + 1, y + 1, w - 2, 4, '#6B5560'); const n = Math.round((w - 2) * f); this.rect(x + 1, y + 1, n, 4, col); this.rect(x + 1, y + 1, n, 1, '#FFF1A8'); }
 }
 
@@ -102,15 +103,18 @@ const PALS = [
 
 // ---------------------------------------------------------------- 每张画：still 是不动的时候停在第几秒
 const SCENES = {
-  // 体力见底了照样锄；咬一口吃的，又涨满
-  stamina: { still: 3.9, draw(d, t, me) {
-    d.grass(); d.prop('fence_h', 8, 14); d.prop('deco_flower_a', 58, 41);
-    const c = seq(t, 4.8), eat = c >= 2.6, hit = seq(t, 0.7) > 0.35, f = !eat ? lerp(0.55, 0, c / 1.5) : lerp(0, 1, (c - 3.1) / 0.8);
-    d.put('terrain', 'soil_dry', 0, 27); d.put('terrain', 'soil_dry', 16, 27); if (c > 1) d.put('terrain', 'soil_dry', 32, 27);
-    if (!eat) { d.who(me, 'use', 'right', hit ? 1 : 0, 18, 40); d.item('hoe', hit ? 26 : 22, hit ? 24 : 9, hit ? { rot: 1 } : null); if (hit) d.fx('dust_' + (beat(t, 8) % 3), 32, 30); }
-    else { d.who(me, 'idle', 'down', t * 2, 18, 40); if (c < 3.2) d.item('grilled_fish', lerp(30, 12, (c - 2.6) / 0.5), lerp(6, 22, (c - 2.6) / 0.5)); else if (c < 4.4) d.fx('emote_heart', 24, 0 - (beat(t, 2) % 2)); }
-    d.icon('stamina', 44, 6); d.bar(43, 23, 18, f, GOLD);
-    if (eat && f >= 1) d.fx('sparkle_' + (beat(t, 6) % 3), 44, 5);
+  // 咬一口烤鱼，小碗亮起来；收菜的时候星星一颗接一颗
+  full: { still: 3.4, draw(d, t, me) {
+    d.grass(); d.prop('fence_h', 8, 14); d.prop('deco_flower_a', 58, 42);
+    const c = seq(t, 5.6), ate = c >= 1.1;
+    for (let i = 0; i < 2; i++) { d.put('terrain', 'soil_wet', 26 + i * 16, 27); }
+    if (!ate) { d.crop('turnip', 4, 26, 26); d.crop('turnip', 4, 42, 26); d.who(me, 'idle', 'down', t * 2, 14, 40); if (c < 0.9) d.item('grilled_fish', lerp(30, 7, c / 0.8), lerp(4, 22, c / 0.8)); return; }
+    const w = c - 1.7, work = w >= 0;
+    if (w < 0.5) d.crop('turnip', 4, 26, 26); if (w < 1.7) d.crop('turnip', 4, 42, 26);
+    d.who(me, work && w < 2.4 ? 'use' : 'idle', work && w < 2.4 ? 'right' : 'down', work ? w * 4 : t * 2, 14, 40);
+    if (!work) d.fx('emote_heart', 6, 2 - (beat(t, 2) % 2));
+    for (const [s0, x] of [[0.5, 28], [0.85, 34], [1.7, 40], [2.05, 46]]) { const p = (w - s0) / 1.1; if (p >= 0 && p < 1) d.pix('xp', x, lerp(27, 13, p)); }
+    paintRing(d.g, 43, 1 + Math.round(hop((c - 1.1) / 0.3, 2)), 1 - Math.max(0, w) / 6);
   } },
   // 灶台上咕嘟咕嘟，菜跳出来
   cook: { still: 2.6, draw(d, t, me) {

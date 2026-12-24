@@ -134,7 +134,6 @@ export function parts(book) {
   if (h.crop || over('harvest')) out.push('level', 'bag');
   if (h.sell || over('sell')) out.push('coins');
   if (h.egg || over('egg')) out.push('today', 'hotbar');
-  if (h.till || h.plant || h.water || over('farm')) out.push('stamina');
   return out;
 }
 /** 体验日过完了，或者该趁今天做的都做完了：可以挑两门手艺了 */
@@ -188,7 +187,7 @@ export function payoff(id, c = {}) {
   const n = (x) => (c.name ? c.name(x) : x);
   switch (id) {
     case 'farm': return ['item:turnip', '6 分钟就熟，到时候来收'];
-    case 'cook': return ['ui:stamina', '按 B 打开背包就能吃，补力气'];
+    case 'cook': return ['pix:full', '按 B 打开背包就能吃，吃饱了经验多'];
     case 'fish': return [c.item ? 'item:' + c.item : 'item:crucian', '钓到了' + (c.item ? n(c.item) : '') + '，能卖钱'];
     case 'sell': return ['ui:coin', c.coins ? '赚了 ' + c.coins + ' 铜板' : '赚到铜板了'];
     case 'egg': return ['pix:egg', '热一点了，热够了就破壳'];

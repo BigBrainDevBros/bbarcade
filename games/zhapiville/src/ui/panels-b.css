@@ -132,12 +132,12 @@
 .tn-b-fishing[data-phase="bite"] .tn-b-ftitle { color: var(--orange2); font-size: 24px; animation: tn-b-shake 240ms steps(2) infinite; }
 .tn-b-fishing[data-phase="reel"] .tn-b-fkeys, .tn-b-fishing[data-phase="done"] .tn-b-fkeys { visibility: hidden; }
 .tn-b-fishing[data-phase="bite"] .tn-b-fcard { animation: tn-b-jolt 160ms steps(2) 2; }
-/* 时机条：外框 bar.png（和体力条一家），中间绿区，游标是一个往下的小箭头 + 一根深色小棍 */
+/* 时机条：外框 bar.png（和进度条一家），中间绿区，游标是一个往下的小箭头 + 一根深色小棍 */
 .tn-b-meter { position: relative; width: 100%; height: calc(12 * var(--u)); margin-top: calc(10 * var(--u));
   border-style: solid; border-color: transparent; border-width: calc(4 * var(--u)); border-image: url(../../assets/ui/bar.png) 4 fill / calc(4 * var(--u)) stretch; image-rendering: pixelated; }
 .tn-b-track { position: absolute; left: calc(-2 * var(--u)); right: calc(-2 * var(--u)); top: calc(-2 * var(--u)); bottom: calc(-2 * var(--u)); }
 .tn-b-zone { position: absolute; top: 0; bottom: 0; left: calc((1 - var(--z, .16)) * 50%); width: calc(var(--z, .16) * 100%);
-  background: url(../../assets/ui/bar_fill_stamina.png) 0 0 / calc(4 * var(--u)) calc(8 * var(--u)) repeat-x; image-rendering: pixelated; }
+  background: url(../../assets/ui/bar_fill.png) 0 0 / calc(4 * var(--u)) calc(8 * var(--u)) repeat-x; image-rendering: pixelated; }
 .tn-b-cursor { position: absolute; left: 0; bottom: calc(-1 * var(--u)); width: calc(10 * var(--u)); display: grid; justify-items: center; will-change: transform; }
 .tn-b-cursor .tn-ico { --s: calc(var(--px) - 1); margin-bottom: calc(-1 * var(--u)); }
 .tn-b-cursor::after { content: ""; width: calc(2 * var(--u)); height: calc(10 * var(--u)); background: var(--ink); }

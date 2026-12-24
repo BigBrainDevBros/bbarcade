@@ -20,7 +20,7 @@ export const CRAFT_INFO = {
   fish:   { icon: 'craft_fish',   verb: '钓', show: ['catfish', 'trout', 'eel', 'goldfish'], basic: ['crucian', 'carp', 'shrimp'],
     yes: '钓得到鲶鱼、鳟鱼、鳗鱼、金鱼，好鱼更常上钩', no: '只能钓到常见的鱼' },
   cook:   { icon: 'craft_cook',   verb: '做', show: ['fish_soup', 'pumpkin_pie', 'honey_bread', 'lingzhi_soup'], basic: ['roast_potato', 'grilled_fish', 'berry_jam'],
-    yes: '所有菜都会做，好菜补的体力多', no: '只会烤土豆、烤鱼、莓果酱' },
+    yes: '所有菜都会做，好菜饱得久、回的心多', no: '只会烤土豆、烤鱼、莓果酱' },
   // 手艺 id 还是 'wood'（老存档里选过木工的照样算），名字改成锻造师
   wood:   { icon: 'craft_smith',  verb: '做', show: ['sword_iron', 'shoe_gold', 'kit2', 'f_table'], basic: [],
     yes: '能打剑、做跑鞋，还有野外工具包、好工具、家具', no: '锻造台用不了，剑、跑鞋和工具可以找人买' },
@@ -98,7 +98,7 @@ export function itemUse(id, C) {
   const fixed = {
     kit2: '背包里有它就能进深林，不会用掉。',
     kit3: '背包里有它就能进雪山，不会用掉。',
-    hoe2: '背包里有它，锄地不费体力。',
+    hoe2: '背包里有它，一下锄一排三格。',
     can2: '背包里有它，浇一次水多湿 2 小时。',
     rod2: '背包里有它，咬钩更快，钓得更好。',
     cloth: '做衣服、帽子、地毯的材料。',

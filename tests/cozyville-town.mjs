@@ -332,10 +332,9 @@ section('帮浇水');
 {
   await run(3100);
   await A.b.town.members();
-  const sta0 = rules.staminaNow(A.st, clock.now);
   let r = await A.b.help.water(B.uid, 0, 0);
-  ok(r.ok && rules.staminaNow(A.st, clock.now) === sta0 - C.HELP.stamina && rowsOf('cz_helps', (h) => h.to_uid === B.uid && h.from_uid === A.uid && h.x === 0 && h.y === 0 && h.at === clock.now).length === 1, 'A 帮 B 浇一格干地：扣 1 点体力，记了一笔（时间是数据库盖的）');
-  ok(code(await A.b.help.water(B.uid, 0, 0)) === 'not_dry' && rowsOf('cz_helps').length === 1 && rules.staminaNow(A.st, clock.now) === sta0 - 1, '同一格再帮一次：不用浇，不再扣体力');
+  ok(r.ok && rowsOf('cz_helps', (h) => h.to_uid === B.uid && h.from_uid === A.uid && h.x === 0 && h.y === 0 && h.at === clock.now).length === 1, 'A 帮 B 浇一格干地：记了一笔（时间是数据库盖的）');
+  ok(code(await A.b.help.water(B.uid, 0, 0)) === 'not_dry' && rowsOf('cz_helps').length === 1, '同一格再帮一次：不用浇');
   let view = (await A.b.town.members()).find((m) => m.uid === B.uid);
   ok(rules.cellView({ plot: view.plot }, 0, 0, clock.now).wet === true && rules.cellView({ plot: view.plot }, 1, 0, clock.now).wet === false, 'A 这边看 B 的地：那一格已经是湿的');
   ok(code(await A.b.help.water(B.uid, 7, 5)) === 'no_cell' && code(await A.b.help.water(newUid(), 0, 0)) === 'no_home' && code(await A.b.help.water(A.uid, 0, 0)) === 'no_home' && code(await A.b.help.water(B.uid, 0.5, 0)) === 'no_cell', '没锄过的格子、不认识的人、自己：帮不了');
@@ -350,22 +349,26 @@ section('帮浇水');
   ok(cell.wetUntil > clock.now && B.evs('helped').length === 1 && B.evs('helped')[0].by === '阿明' && B.evs('helped')[0].n === 1 && rowsOf('cz_helps').length === 0, 'B 这边：下一次检查时收到，那一格湿了，说了一声，账清了');
   await B.b._settle();
   ok(B.evs('helped').length === 1, '不会收第二遍');
-  /* 一天最多帮 10 次 */
+  /* 想帮多少次都行，不给铜板 */
+  const coins0 = A.st.coins;
   for (let i = 1; i <= 9; i++) r = await A.b.help.water(B.uid, i % 8, i < 8 ? 0 : 1);
   ok(r.ok && A.st.helps.n === 10 && rowsOf('cz_helps').length === 9, '一共帮了 10 次');
-  const before = snap([A]);
-  ok(code(await A.b.help.water(B.uid, 2, 1)) === 'help_full' && rowsOf('cz_helps').length === 9 && snap([A]) === before && rules.staminaNow(A.st, clock.now) === sta0 - 10, '第 11 次：今天帮够了，库里不多记，体力不多扣');
-  /* 没体力的人 */
+  r = await A.b.help.water(B.uid, 2, 1);
+  ok(r.ok && A.st.helps.n === 11 && rowsOf('cz_helps').length === 10 && A.st.coins === coins0, '第 11 次照样帮得成；帮忙不给铜板');
+  /* 我帮过、又干了、主人还没回来收：库里同一格只记一次，说清楚，不假装“不用浇” */
+  view = (await A.b.town.members()).find((m) => m.uid === B.uid);
+  ok(view.helped.includes('2,1') && !view.helped.includes('5,1'), '认得出哪几格是自己帮过的');
+  /* 以前的存档里体力是 0 的人：旧字段不管用了 */
   const tired = await enter({ name: '累坏了', patch: { stamina: 0, staminaDay: today() } });
   await tired.b.town.members('T1');
   const tx = tired.st.xp;
   r = await tired.b.help.water(B.uid, 5, 1);
-  ok(tired.st.town === 'T2' && r.ok && rowsOf('cz_helps', (h) => h.from_uid === tired.uid && h.x === 5 && h.y === 1).length === 1 && rowsOf('cz_helps').length === 10, '没体力：照样帮得成，库里记了一笔（跨城串门也一样）');
-  ok(rules.staminaNow(tired.st, clock.now) === 0 && tired.st.helps.n === 1 && tired.st.xp === tx && tired.st.xpBit === C.SMALL_XP.help * C.STAMINA.tiredXp, '体力不会变成负的，经验只有一半（零头先攒着），一样算今天帮过一次');
-  ok(code(await tired.b.help.water(B.uid, 5, 1)) === 'not_dry' && rowsOf('cz_helps').length === 10, '没体力也不能把同一格刷两遍');
+  ok(tired.st.town === 'T2' && r.ok && rowsOf('cz_helps', (h) => h.from_uid === tired.uid && h.x === 5 && h.y === 1).length === 1 && rowsOf('cz_helps').length === 11, '存档里体力是 0：照样帮得成，库里记了一笔（跨城串门也一样）');
+  ok(tired.st.stamina === 0 && tired.st.helps.n === 1 && tired.st.xp === tx + C.SMALL_XP.help, '旧的体力字段没人动，经验是满的，一样算今天帮过一次');
+  ok(code(await tired.b.help.water(B.uid, 5, 1)) === 'not_dry' && rowsOf('cz_helps').length === 11, '同一格不能刷两遍');
   tired.b.destroy();
   await B.b._settle();
-  ok(B.evs('helped').reduce((a, e) => a + e.n, 0) === 11 && Object.values(B.st.plot.cells).filter((c) => c.wetUntil > clock.now).length === 11, 'B 把 11 格都收下了（阿明 10 格，累坏了 1 格）');
+  ok(B.evs('helped').reduce((a, e) => a + e.n, 0) === 12 && Object.values(B.st.plot.cells).filter((c) => c.wetUntil > clock.now).length === 12, 'B 把 12 格都收下了（阿明 11 格，累坏了 1 格）');
 }
 
 /* ================================================================== 留言本 */
@@ -564,14 +567,14 @@ section('小城工程：全城一本账');
   await A.b.town.donate('coins', 2000);
   const pk = await K.b.town.project();
   ok(pk.key === def.key && Object.values(pk.have).every((n) => n === 0) && pk.top.length === 0, 'T2 的工程一点没动');
-  const maxA = rules.staminaMax(A.st), maxB = rules.staminaMax(B.st);
+  const rate = (p) => rules.xpRate({ ...p.st, full: null }, clock.now), rA = rate(A), rB = rate(B);
   r = await B.b.town.donate('coins', 5000);
   ok(r.ok && B.st.coins < 30000 && rowsOf('cz_gifts', (g) => g.uid === B.uid && g.item === 'coins')[0].n === 3000, 'B 捐铜板把最后的缺口补上（多的不收）');
-  ok(B.st.perks.join() === def.key && rules.staminaMax(B.st) === maxB + 10, '盖好了：捐最后一笔的 B 马上有了好处（体力上限 +10）');
+  ok(B.st.perks.join() === def.key && rB === 1 && rate(B) === 1.1, '盖好了：捐最后一笔的 B 马上有了好处（经验 +10%）');
   await A.b._settle();
-  ok(A.st.perks.join() === def.key && rules.staminaMax(A.st) === maxA + 10 && A.evs('project_done').length === 1 && A.evs('project_done')[0].key === def.key, 'A 下一次检查时也有了，还说了一声');
+  ok(A.st.perks.join() === def.key && rA === 1 && rate(A) === 1.1 && A.evs('project_done').length === 1 && A.evs('project_done')[0].key === def.key, 'A 下一次检查时也有了，还说了一声');
   await I.b._settle(); await K.b._settle();
-  ok(I.st.perks.join() === def.key && K.st.perks.length === 0 && rules.staminaMax(K.st) === rules.staminaMax(L.st), '同城没捐的人也有；T2 的人没有');
+  ok(I.st.perks.join() === def.key && K.st.perks.length === 0 && rate(K) === 1 && rate(L) === 1, '同城没捐的人也有；T2 的人没有');
   const p2 = await A.b.town.project();
   ok(p2.key === C.PROJECTS[1].key && p2.done.join() === def.key && p2.have.stone === 0, '接着盖下一个，进度从头算');
 }
@@ -582,9 +585,9 @@ section('二三级野外：全城共用，今天谁先采到算谁的');
   const n2 = 'w2:amber:0', n3 = 'w3:pearl:0';
   let r = await A.b.act({ type: 'gather', node: n2 });
   ok(r.ok && inv(A, 'amber') === 1 && rowsOf('cz_wild', (w) => w.town === 'T1' && w.node === n2 && w.uid === A.uid && w.day === today()).length === 1, 'A 采了一个二级节点：库里记着今天是他的');
-  const q0 = rules.wildQuota(B.st, 2, clock.now).used, s0 = snap([B]), sta = rules.staminaNow(B.st, clock.now);
+  const q0 = rules.wildQuota(B.st, 2, clock.now).used, s0 = snap([B]);
   r = await B.b.act({ type: 'gather', node: n2 });
-  ok(code(r) === 'taken' && snap([B]) === s0 && rules.wildQuota(B.st, 2, clock.now).used === q0 && rules.staminaNow(B.st, clock.now) === sta && B.log.errors.some((e) => e.code === 'taken'), '同城的 B 再采同一个：被人抢先了，东西、体力、今天的次数都不动');
+  ok(code(r) === 'taken' && snap([B]) === s0 && rules.wildQuota(B.st, 2, clock.now).used === q0 && B.log.errors.some((e) => e.code === 'taken'), '同城的 B 再采同一个：被人抢先了，东西、今天的次数都不动');
   r = await K.b.act({ type: 'gather', node: n2 });
   ok(r.ok && inv(K, 'amber') === 1 && rowsOf('cz_wild', (w) => w.node === n2).length === 2, 'T2 的 K 采“同一个”节点：各城是各城的，采得到');
   ok((await A.b.wild.taken(2)).join() === n2 && (await B.b.wild.taken(2)).join() === n2 && (await L.b.wild.taken(2)).join() === n2 && (await I.b.wild.taken(3)).length === 0, '“被采走的”名单：同城的人都看得到');

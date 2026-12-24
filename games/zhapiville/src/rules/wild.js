@@ -1,14 +1,14 @@
 /* 野外：采集节点、钓鱼。
 
    钓鱼分两步，防的是“脚本直接要鱼”：
-   - fish_start 扣体力，用确定性随机定好咬钩时刻 biteAt 和一个令牌 token，都写进 state.fishing；
+   - fish_start 用确定性随机定好咬钩时刻 biteAt 和一个令牌 token，都写进 state.fishing；
    - fish_finish 必须带上同一个 token，而且 now 要过了 biteAt（服务器时间说了算），
      太早收竿鱼就跑了；咬钩后 windowMs 内不收也跑了。鱼是在收竿这一刻才掷出来的。
    - quality（小游戏打得多好）是客户端报的，没法完全验证；只做了一条：咬钩后 minGameMs 内交上来的分数按比例打折。 */
-import { NODES, NODES2, NODES3, WILD_LEVELS, FISH, RARITY, FISHING, STAMINA, SPOTS, MASTERY, CRAFT_UP, GEAR, FISH_SIZE } from '../data/content.js';
+import { NODES, NODES2, NODES3, WILD_LEVELS, FISH, RARITY, FISHING, SPOTS, MASTERY, CRAFT_UP, GEAR, FISH_SIZE } from '../data/content.js';
 import { season, dayIndex, msToNextDay } from './time.js';
 import { next, nextInt, pick, token } from './rng.js';
-import { deny, give, spend, addXp, stat, has, masters, craftStars, extraMut, hasGear, perkMul, bumpContest } from './core.js';
+import { deny, give, addXp, addXpDaily, stat, has, masters, craftStars, extraMut, hasGear, perkMul, bumpContest } from './core.js';
 import { craftSkill } from '../data/content.js';
 import { rollSize, fishGrade } from './fishsize.js';
 
@@ -62,7 +62,6 @@ export function gather(st, a, now, ev) {
   if (p.def.need && !masters(st, p.def.need)) deny('need_craft', '要精通' + craftSkill(p.def.need) + '才挖得动' + p.def.name);
   const view = nodeView(st, a.node, now);
   if (!view.ready) deny('node_cooldown', p.level > 1 ? '今天采过了，明天再来' : undefined);
-  spend(st, p.def.stamina, now, ev);
   if (p.level > 1) {
     const d = dayIndex(now);
     if (!st.wild || st.wild.day !== d) st.wild = { day: d, n2: 0, n3: 0 };
@@ -94,12 +93,10 @@ export function fishStart(st, a, now, ev) {
   const f = st.fishing;
   // 上一竿还在“有效期”里就不让重新甩；过期了（比如掉线）就当没这回事
   if (f && now <= f.biteAt + FISHING.windowMs) deny('fishing_busy');
-  spend(st, STAMINA.fish, now, ev);
   // 好鱼竿、渔船、钓鱼升级：咬钩更快（最短不少于 1 秒）
   const k = (hasGear(st, 'rod2') ? GEAR.rod2.bite : 1) * perkMul(st, 'bite') * (1 - craftStars(st, 'fish') * CRAFT_UP.fishBite);
   const biteAt = now + Math.max(1000, Math.round(nextInt(st, FISHING.biteMin, FISHING.biteMax) * k));
   st.fishing = { token: token(st), spot: a.spot, startedAt: now, biteAt };
-  if (ev.tired) st.fishing.tired = true;      // 甩竿的时候没体力了：钓上来经验减半
   ev.push({ type: 'fish_start', spot: a.spot, biteAt });
 }
 
@@ -124,7 +121,6 @@ export function fishFinish(st, a, now, ev) {
   if (!f) deny('not_fishing');
   if (typeof a.token !== 'string' || a.token !== f.token) deny('bad_token');
   const q = a.quality;
-  if (f.tired) ev.tired = true;
   if (typeof q !== 'number' || !Number.isFinite(q) || q < 0 || q > 1) deny('bad_quality');
   st.fishing = null;
   if (now < f.biteAt) {
@@ -157,7 +153,7 @@ export function fishFinish(st, a, now, ev) {
   if (real) bumpContest(st, 'fish', g.score, now);
   st.best = st.best || {};
   if (real && size > old) st.best[got.id] = size;
-  addXp(st, Math.round(def.xp * g.xp), ev);
+  addXpDaily(st, 'fish', Math.round(def.xp * g.xp), now, ev);
   ev.push({ type: 'fish', id, base: got.id, grade, size, old, spot: f.spot });
 }
 

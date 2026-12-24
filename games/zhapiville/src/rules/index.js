@@ -9,10 +9,10 @@ import * as time from './time.js';
 import { hashStr } from './rng.js';
 import {
   RuleError, fail, clone, MSG, needQty, needItem, count, give, take, coinsMut,
-  staminaNow, staminaMax, levelOf, levelInfo, craftStars, keptStars, upPoints, canUpgrade, ownsCraft, ownCrafts, craftLevel, craftNext, has, masters, hasGear, weekOf,
+  maxHp, foodOf, fullView, xpRate, levelOf, levelInfo, craftStars, keptStars, upPoints, canUpgrade, ownsCraft, ownCrafts, craftLevel, craftNext, has, masters, hasGear, weekOf,
   trialOn, newTrial, endTrialMut, expireTrialMut, trackTrialMut, deny,
 } from './core.js';
-import { cellView, plantable, cropInfo, till, plant, water, harvest, clear, canPlant, wetMsFor } from './farm.js';
+import { cellView, plantable, cropInfo, till, tillCells, plant, water, harvest, clear, canPlant, wetMsFor } from './farm.js';
 import { nodeView, parseNode, gather, fishStart, fishFinish, fishCancel, fishTable, wildQuota } from './wild.js';
 import { canCook, cook, eat, shopBuy, stationSell, setLook, setName, cleanName, canMakeRecipe, wardrobeOf } from './home.js';
 import { setCrafts, craftUp, craft, wear, canCraft, needOf } from './craft.js';
@@ -24,14 +24,14 @@ import { fishKind, fishMarks, fishGrade } from './fishsize.js';
 import { hunt, faint, parseMob, allMobs, mobView, weaponOf, hitDamage, huntQuota } from './hunt.js';
 import { shoesOf, runOf } from './shoes.js';
 import { newPet, goodPet, petView, eggPat, eggHatch, eggBuy, petOut, petGift } from './pet.js';
-import { goodToday, todayView, trackTodayMut } from './today.js';
+import { goodToday, todayView, trackTodayMut, playedDay } from './today.js';
 import { goodParty, partyView, partyEnd } from './party.js';
 import { goodStory, storyView, storyRead } from './story.js';
 
 export { CONTENT };
 export { time, MSG };
 export { dayIndex, season, seasonDay, msToNextDay, msToNextSeason, year } from './time.js';
-export { staminaNow, staminaMax, levelOf, cellView, plantable, cropInfo, nodeView, parseNode, fishTable, canCook, cleanName };
+export { maxHp, foodOf, fullView, xpRate, tillCells, levelOf, cellView, plantable, cropInfo, nodeView, parseNode, fishTable, canCook, cleanName };
 // 完整版
 export { masters, trialOn, hasGear, canPlant, canMakeRecipe, canCraft, wardrobeOf, wildQuota, wetMsFor, placeError, currentProject, marketFee, contestView, cleanText, weekOf };
 // 等级、职业升级
@@ -43,7 +43,7 @@ export { shoesOf, runOf };
 // 鱼的大小、圣诞礼物
 export { fishKind, fishMarks, fishGrade, xmasOf, xmasPhase };
 // 蛋和小动物、今天的小事、敲钟玩一局
-export { petView, todayView, partyView, storyView };
+export { playedDay, petView, todayView, partyView, storyView };
 
 export const STATE_VERSION = 1;
 
@@ -88,7 +88,7 @@ function goodLook(l) {
   return out;
 }
 
-/** 新玩家：新手礼包（萝卜种子 + 一点铜板）+ 体验日小礼包，体力满，第一天是体验日 */
+/** 新玩家：新手礼包（萝卜种子 + 一点铜板）+ 体验日小礼包，第一天是体验日 */
 export function newState({ uid, name, look, town, slot, now } = {}) {
   uid = typeof uid === 'string' && uid ? uid : 'u_guest';
   now = Number.isFinite(now) ? now : time.ORIGIN;
@@ -100,15 +100,12 @@ export function newState({ uid, name, look, town, slot, now } = {}) {
     town: typeof town === 'string' && town ? town : 'T1',
     slot: Number.isInteger(slot) && slot >= 0 && slot <= 9 ? slot : 0,
     coins: STARTER.coins,
-    stamina: CONTENT.STAMINA.max,
-    staminaDay: time.dayIndex(now),
     inv: kitPlus(STARTER.inv, TRIAL.kit),
     plot: { cells: ripeCells(now) },
     nodes: {},
     fishing: null,
     stats: { harvested: 0, fished: 0, cooked: 0, sold: 0, gathered: 0 },
     xp: 0,
-    fed: { day: time.dayIndex(now), n: 0 },
     best: {},
     // 随机种子由 uid 和建号时间定：同一个玩家同一串动作重放结果一样
     rng: { s: hashStr(uid + ':' + now), n: 0 },
@@ -214,6 +211,10 @@ export function normalize(st) {
   out.party = goodParty(out.party);
   out.story = goodStory(out.story);
   if (!(out.xpBit > 0 && out.xpBit < 1)) delete out.xpBit;
+  // 吃饱了（饱到什么时候）、今天各样重复的事做了几次：以前的存档没有。
+  // 体力那几个旧字段（stamina、staminaDay、fed）不用了，也不删：没刷新的旧网页还在读
+  if (!out.full || typeof out.full !== 'object' || !Number.isFinite(out.full.until)) delete out.full;
+  if (!out.xpDay || typeof out.xpDay !== 'object' || !Number.isInteger(out.xpDay.day)) delete out.xpDay;
   // 圣诞礼物：领过哪样（没领过就没有这个字段）
   const xm = goodXmas(out.xmas);
   if (xm) out.xmas = xm; else delete out.xmas;
@@ -229,6 +230,7 @@ export function apply(state, action, now) {
   if (!action || typeof action !== 'object' || typeof action.type !== 'string' || !has(ACTIONS, action.type)) return fail('bad_action');
   const st = clone(state);
   const events = [];
+  events.rate = xpRate(st, now);           // 这一下经验几倍（吃饱了、钟楼）
   try {
     expireTrialMut(st, now, events);       // 体验日过了就先结束（只看传进来的 now，重放一样）
     ACTIONS[action.type](st, action, now, events);
@@ -300,7 +302,7 @@ export function addCoins(state, n) {
 // ---------------------------------------------------------------------------
 // 完整版给后端用的小函数（跨玩家的东西，不走 apply）。返回值和 apply 一样的形状。
 // ---------------------------------------------------------------------------
-/** 帮别人浇水：扣自己 1 体力（一天最多 10 次） */
+/** 帮别人浇水：记一次、给经验（不限次数） */
 export function helpCost(state, now) { return wrap(state, (st, ev) => helpCostMut(st, now, ev)); }
 /** 别人帮我浇的水入账：helps = [{ x, y, by, at }]；events 里是 { type: 'helped', by, n } */
 export function applyHelps(state, helps, now) { return wrap(state, (st, ev) => applyHelpsMut(st, helps, now, ev)); }

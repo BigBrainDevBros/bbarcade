@@ -4,6 +4,7 @@
 import { h, openPanel, itemIcon, uiIcon, badge, button, coins, itemName, durationText, emptyState, tooltip, SEASON_ZH, sfx, currentPanel } from './core.js';
 import { cssV2, itemUse, lockTag } from './info.js';
 import { recipeBook, hasRecipes, usedIn } from './recipes.js';
+import { foodText } from './full.js';
 
 const GROUPS = [
   ['seed', '种子'], ['crop', '作物'], ['fish', '鱼'], ['forage', '采集'], ['food', '食物'],
@@ -47,7 +48,7 @@ export default function register(ui, game) {
     if (it.cat === 'fish') { const k = C.FISH_KIND[id] || { base: id, grade: 0 }, f = C.FISH[k.base], top = (game.state.best || {})[k.base]; const where = f ? f.spots.map((s) => (C.SPOTS[s] || {}).name || s).join('、') : ''; return (f ? ((C.RARITY[f.rarity] || {}).name || '') + '的鱼，' + where + '里钓的。' : '') + (k.grade === 2 ? '太大了舍不得吃，挂在家里墙上给大家看！' : k.grade === 1 ? '个头大，比普通的值钱。' : '') + (top ? '钓过最长的 ' + top + ' 厘米。' : ''); }
     if (it.cat === 'forage') return FORAGE_DESC[id] || itemUse(id, C) || '野外采的。';
     if (['gear', 'material', 'cloth', 'furniture'].includes(it.cat)) return itemUse(id, C);
-    if (it.cat === 'food') return '吃了补 ' + it.stamina + ' 点力气。有力气的时候，经验是满的。';
+    if (it.cat === 'food') return foodText(game, id);
     if (it.cat === 'junk') return '不知道谁扔河里的……收购站给 ' + it.sell + ' 个铜板。';
     return '';
   }
@@ -98,11 +99,10 @@ export default function register(ui, game) {
     );
     if (foot) { card.appendChild(homeButton(foot)); return card; }
     if (it.cat === 'food') {
-      const cur = game.rules.staminaNow(s, now), max = game.rules.staminaMax(s);
-      const full = cur >= max;
-      card.appendChild(button({ label: full ? '力气是满的' : '吃 · +' + Math.min(it.stamina, max - cur) + ' 力气', disabled: full, sound: 'eat', onClick: async () => {
+      const F = ui.full, use = !F || F.useful();      // 心是满的、也饱到顶了：再吃就白吃了，先拦一下
+      card.appendChild(button({ label: use ? '吃' : '饱得吃不下了', disabled: !use, sound: 'eat', onClick: async () => {
         const r = await game.act({ type: 'eat', item: id });
-        if (r.ok) ui.toast('好吃！力气 +' + ((r.events || []).find((e) => e.type === 'stamina') || { n: 0 }).n, 'good');
+        if (r.ok) ui.toast(F ? F.said() : '好吃！', 'good');
       } }));
     } else if (it.cat === 'seed') {
       const ok = game.rules.plantable(id, now) && (!game.rules.canPlant || game.rules.canPlant(s, it.crop));
