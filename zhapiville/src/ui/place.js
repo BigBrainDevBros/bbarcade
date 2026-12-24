@@ -115,7 +115,7 @@ export function paintPlace(g, P, T, key, t, hour) {
 }
 
 export default function register(ui, game) {
-  useCss('tn-place-css', new URL('./panels-place.css?v=1226ab91a251', import.meta.url).href);
+  useCss('tn-place-css', new URL('./panels-place.css?v=9026032dcf9a', import.meta.url).href);
   const still = reduceMotion(), teller = createTeller();
   let P = null, T = null, box = null, cv = null, name = null, key = '', t0 = 0, timer = 0, bye = 0, out = 0;
   const where = () => { const w = game.world || {}; return w.place || (w.scene === 'town' ? 'town:' + ((w.view && w.view.town) || (game.state && game.state.town) || 'T1') : w.scene || ''); };

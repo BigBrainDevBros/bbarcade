@@ -134,6 +134,12 @@ export function createLive(opts) {
     const r = rows[0];
     return r && String(r.uid) !== uid && TOWN_RE.test(r.town) ? { uid: String(r.uid), name: cleanName(r.name), town: r.town } : null;
   }
+  /** 正常开出来的城：号码是一座挨一座开的（最多隔一个）。凭空冒出来的大号码（有人改了自己那一行）不算，新人不往那儿分 */
+  function realTowns(towns) {
+    let last = 0; const out = [];
+    for (const t of [...towns].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)))) { const n = Number(t.id.slice(1)); if (n - last > 2) break; last = n; out.push(t); }
+    return out;
+  }
   async function hello(state) {
     lastState = state;
     let row = await q(T('cz_players').select('uid,town,slot,invited_by').eq('uid', uid).maybeSingle());
@@ -141,7 +147,7 @@ export function createLive(opts) {
     if (opts.invite) inviter = await findInviter();   // 查不到人是 null；断网就抛出去，hello 整个重来，邀请不作废
     if (!row) {
       const c = cardOf(state);
-      const towns = ((await q(db.rpc('cz_towns', { p_week: c.week }))) || []).map((t) => ({ id: String(t.town), pop: t.pop | 0 })).filter((t) => TOWN_RE.test(t.id));
+      const towns = realTowns(((await q(db.rpc('cz_towns', { p_week: c.week }))) || []).map((t) => ({ id: String(t.town), pop: t.pop | 0 })).filter((t) => TOWN_RE.test(t.id)));
       const maxN = towns.reduce((a, t) => Math.max(a, Number(t.id.slice(1)) || 0), 0);
       // 先去请我来的人那座城；再挑还有空房、人最多的城（真人凑在一起才热闹）；都满了就开一座新城
       const order = [];

@@ -6,7 +6,7 @@ import { h, openPanel, uiIcon, button, sfx, currentPanel } from './core.js';
 
 function useCss() {
   if (document.getElementById('tn-b-css')) return;
-  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=1226ab91a251', import.meta.url).href }));
+  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=9026032dcf9a', import.meta.url).href }));
 }
 const errText = (r, fb) => (r && r.error ? (typeof r.error === 'string' ? r.error : r.error.msg) : '') || fb;
 

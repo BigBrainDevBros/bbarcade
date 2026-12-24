@@ -7,7 +7,7 @@
 import { h, openPanel, button, coins, sfx, tooltip, useCss, hold, uiRoot } from './core.js';
 import { sheet2d, rays, reduceMotion } from './sheet2d.js';
 
-export function petCss() { useCss('tn-pt-css', new URL('./panels-pet.css?v=1226ab91a251', import.meta.url).href); }
+export function petCss() { useCss('tn-pt-css', new URL('./panels-pet.css?v=9026032dcf9a', import.meta.url).href); }
 const at = (S, g, name, x, y, o) => { const f = S.frames[name]; if (f) S.draw(g, name, x - (f.ax ?? f.w >> 1), y - (f.ay ?? f.h - 1), o); return f; };   // 按脚底放
 /** 图集里的一帧，放在 size×size 的小画布正中（按 --u 放大；scale 给 'half' 就小一号） */
 export function petIcon(frame, size = 16, o = {}) {
