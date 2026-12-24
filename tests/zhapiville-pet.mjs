@@ -34,6 +34,20 @@ const withPet = (p, more) => fresh({ pet: { ...petRules.newPet(), ...p }, ...mor
 const view = (st, now = NOW) => rules.petView(st, now);
 
 /* ================================================================== 规则 */
+section('今天的三件事，半路不换');
+{
+  /* 第二天才选手艺的人：早上看到的三件，选完手艺还是那三件 */
+  let moved = 0, craftSeen = 0, tried = 0;
+  for (let k = 0; k < 60; k++) {
+    const now = NOW + DAY * (1 + (k % 5)), uid = 'u_day' + k, ids = (st) => rules.todayView(st, now).map((x) => x.id).join();
+    const s0 = fresh({ coins: 200 }, uid), was = ids(s0);
+    let r = act(s0, { type: 'set_crafts', crafts: ['wood', 'tailor'] }, now); if (r.ok) { tried++; if (ids(r.state) !== was) moved++; }      /* 今天头一回动手就是选手艺 */
+    const s1 = act(s0, { type: 'egg_pat' }, now); r = act(s1.state, { type: 'set_crafts', crafts: ['wood', 'farm'] }, now); if (r.ok) { tried++; if (ids(r.state) !== was) moved++; }     /* 先摸了蛋再选 */
+    if (r.ok && rules.todayView(r.state, now + DAY).some((x) => x.id === 'craft')) craftSeen++;
+  }
+  ok(tried === 120 && moved === 0, '选了手艺，今天这三件一件没换（换了的：' + moved + ' / ' + tried + '）'); ok(craftSeen > 5, '第二天起才会轮到「做一件手工」');
+}
+
 section('第一颗蛋');
 {
   let st = fresh(), v = view(st);
@@ -224,6 +238,8 @@ async function town(modules) {
   me.x = nest().x + 30; me.y = nest().y + 200; await go(400); ok(gap() < 30, '一下子挪开很远：它也跟过来了');
   const onNest = () => { const p = dbg().me, n = nest(); return Math.abs(p.x - n.x) < 13 && p.y > n.y - 8 && p.y < n.y + 11; };
   let over = 0; for (const [dx, dy, dir] of [[-14, 6, 'right'], [0, 16, 'up'], [16, 6, 'left']]) { await stand(dx, dy, dir); await go(2500); if (onNest()) over++; } ok(over === 0, '人站在窝边，它不踩在窝上挡着蛋');
+  let trod = 0, seenAt = 0; for (const [k, sx] of [['KeyD', -46], ['KeyA', 46], ['KeyD', -46]]) { await stand(sx, 3, k === 'KeyD' ? 'right' : 'left'); await go(600); key(k); for (let i = 0; i < 34; i++) { await go(50); seenAt++; if (onNest()) trod++; } key(k, false); await go(300); }
+  ok(seenAt > 90 && trod === 0, '人从窝上走过去，它贴着边绕，不从蛋上踩（踩着的有 ' + trod + ' 拍）');
   game.act({ type: 'pet_out', i: -1 }); await go(1500); ok(!dbg().me && w.pets.tag() === '' && dbg().yard.length === 1, '留在家：在窝边待着');
 
   section('在镇里：早上的礼物、别人带的');

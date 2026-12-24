@@ -119,7 +119,7 @@ function make({ game, art, gfx, effects, player, peers, view, cur, myUid, blocke
     else if (e.type === 'lost') { if (inTown()) player.say('emote_exclaim', 0.9); }
     else if (e.type === 'hit') { const b = bossNow(); if (b && inTown()) { hitT = time; if (!e.me) { const a = actorOf(e.uid); splat(b, a ? a.x : b.x + (((hitN * 29) % 40) - 20), a ? a.y : b.y, false); } hitN++; } }
     else if (e.type === 'dead') { sfx('bossdown'); }
-    else if (e.type === 'end') { crowned(e.result); if (e.result.me) sfx(e.result.me.place === 1 && e.result.won ? 'partywin' : 'partyend'); }
+    else if (e.type === 'end') { if (e.result.stale) { game.emit('party', e); return; } crowned(e.result); if (e.result.me) sfx(e.result.me.place === 1 && e.result.won ? 'partywin' : 'partyend'); }
     game.emit('party', e);
   }
   function crowned(r) {
@@ -284,10 +284,11 @@ function make({ game, art, gfx, effects, player, peers, view, cur, myUid, blocke
     const last = game.state && game.state.party, wait = last && last.at ? last.at + PARTY.games[p.game].ms * 0.8 - game.now() : 0;
     if (wait > 0 && wait < 120000) { f.unprize(p); payAt = time + Math.min(5, wait / 1000 + 0.1); return; }
     paying = true;
-    let r = null; try { r = await game.act({ type: 'party_end', game: p.game, score: p.score, players: p.players, place: p.place, quiet: true }); } catch (e) { r = null; }
+    let r = null; try { r = await game.act({ type: 'party_end', id: p.id, game: p.game, score: p.score, players: p.players, place: p.place, quiet: true }); } catch (e) { r = null; }
     paying = false;
     const code = r && r.error && r.error.code;
     if (!r || (!r.ok && code === 'party_soon')) { f.unprize(p); payAt = time + 6; return; }
+    f.paid(p.id); if (code === 'party_done') return;
     const e = r.ok && (r.events || []).find((x) => x.type === 'party');
     game.emit('party', { type: 'paid', ok: !!r.ok, prize: p, coins: e ? e.coins : 0, best: !!(e && e.best), full: !!(e && e.full) });
   }

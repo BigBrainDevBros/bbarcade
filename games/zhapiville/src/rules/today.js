@@ -31,8 +31,9 @@ export function todayView(st, now) {
 /** 动作成功以后调一次：看这次的事件，把今天的小事往前推 */
 export function trackTodayMut(st, now, ev) {
   if (!ev.length) return;
-  const t = current(st, now), list = ev.slice();
-  let hit = false;
+  /* 今天头一回动手就把三件定下来：选了手艺、学了新的，今天这三件也不半路换（选手艺本身就是头一回动手的，按选之前算） */
+  const had = goodToday(st.today), set = !had || had.day !== dayIndex(now), t = current(set && ev.some((e) => e.type === 'crafts' && !e.fee) ? { ...st, crafts: [] } : st, now), list = ev.slice();
+  let hit = set;
   for (const id of t.ids) {
     if (t.done.includes(id)) continue;
     const d = TODAY.pool[id];

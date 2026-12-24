@@ -7,6 +7,7 @@ import { randAt } from './rng.js';
 
 export function goodParty(p) {
   const out = { day: -1, n: 0, at: 0, best: {} };
+  if (p && typeof p.id === 'string' && /^[a-z0-9]{8,16}$/.test(p.id)) out.id = p.id;                 /* 上一局是哪一局：同一局不领两次 */
   if (!p || typeof p !== 'object' || Array.isArray(p)) return out;
   if (Number.isInteger(p.day)) out.day = p.day;
   if (Number.isSafeInteger(p.n) && p.n > 0) out.n = p.n;
@@ -21,15 +22,17 @@ export function partyView(st, now) {
 }
 /** party_end { game, score, players, place }：一局完了领奖。score = 自己的得分，players = 一起玩的人数（含自己），place = 第几名 */
 export function partyEnd(st, a, now, ev) {
+  const id = typeof a.id === 'string' && /^[a-z0-9]{8,16}$/.test(a.id) ? a.id : '';
   const g = typeof a.game === 'string' && has(PARTY.games, a.game) ? PARTY.games[a.game] : null;
   if (!g || !Number.isSafeInteger(a.score) || a.score < 0 || a.score > 999) deny('bad_party');
   const players = Number.isInteger(a.players) && a.players >= 1 && a.players <= 50 ? a.players : 1;
   const place = Number.isInteger(a.place) && a.place >= 1 && a.place <= players ? a.place : 1;
   const p = goodParty(st.party), day = dayIndex(now);
+  if (id && p.id === id) deny('party_done');
   if (now - p.at < g.ms * 0.8 && now >= p.at) deny('party_soon');
   const n = p.day === day ? p.n : 0, full = n < PARTY.paid, best = a.score > (p.best[a.game] || 0);
   const coins = a.score > 0 ? (full ? Math.min(PARTY.coins.max, PARTY.coins.base + a.score * PARTY.coins.each) : PARTY.coins.more) : 0;
-  st.party = { day, n: n + 1, at: now, best: best ? { ...p.best, [a.game]: a.score } : p.best };
+  st.party = { day, n: n + 1, at: now, best: best ? { ...p.best, [a.game]: a.score } : p.best, ...(id ? { id } : {}) };
   stat(st, 'parties', 1);
   if (players > 1 && place === 1) stat(st, 'partyWins', 1);
   if (coins) coinsMut(st, coins, ev);
@@ -63,9 +66,9 @@ export function slimePlan(seed) {
     t = land;
   }
 }
-/** 领奖报的分：星星就是自己的颗数，打史莱姆按打中的下数折算，打倒了大家都多 3 分。最多 30 */
+/** 领奖报的分：星星就是自己的颗数，打史莱姆按打中的下数折算，打倒了大家都多 3 分，最多 30。星星一局最多就那么些颗，不封顶（铜板另有上限） */
 export function partyScore(game, n, won) {
   n = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
   if (!n) return 0;
-  return Math.min(30, game === 'slime' ? Math.ceil(n * 0.55) + (won ? 3 : 0) : n);
+  return game === 'slime' ? Math.min(30, Math.ceil(n * 0.55) + (won ? 3 : 0)) : Math.min(STAR.n + Math.ceil(STAR.n / 12) * (STAR.big - 1), n);
 }

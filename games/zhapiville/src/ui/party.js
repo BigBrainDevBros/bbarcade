@@ -234,7 +234,7 @@ export default function register(ui, game) {
   // ================================================================ 接线
   game.on('party', (e) => {
     if (!e) return;
-    if (e.type === 'end') setTimeout(() => { paint(); openRes(e.result || (fun() && fun().result())); }, e.result && e.result.game === 'slime' && e.result.won ? 1500 : 500);
+    if (e.type === 'end') { if (!(e.result && e.result.stale)) setTimeout(() => { paint(); openRes(e.result || (fun() && fun().result())); }, e.result && e.result.game === 'slime' && e.result.won ? 1500 : 500); }
     else if (e.type === 'paid') { const go = (n) => { if (res) paid(e); else if (n) setTimeout(() => go(n - 1), 200); }; go(12); }
     else if (e.type === 'ring' || e.type === 'swap') { closeRes(); paint(); }
     else if (e.type === 'off') { closeRes(); sig = ''; top.hidden = true; uiRoot().classList.remove('tn-z-play'); }

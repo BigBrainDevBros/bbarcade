@@ -149,7 +149,7 @@ section('一局怎么排：同一个种子到哪儿都一样');
   for (let k = 0; k < 50; k++) { const p = plans.slimePlan(k * 7919); if (!p.every((h, i) => h.warn < h.jump && h.jump < h.land && h.land < G.slime.ms && (!i || h.warn - p[i - 1].land >= 2000))) good = false; }
   ok(good, '大史莱姆：每一下都先亮红圈再跳，两下之间至少歇两秒');
   ok(plans.bossMax(1) < 45 && plans.bossMax(2) > plans.bossMax(1) && plans.bossMax(5) < plans.bossMax(1) * 5, '血跟着人数涨，但是人越多越好打');
-  ok(plans.partyScore('slime', 0, true) === 0 && plans.partyScore('star', 12) === 12 && plans.partyScore('star', 80) === 30 && plans.partyScore('slime', 40, true) <= 30 && plans.partyScore('slime', 40, true) > plans.partyScore('slime', 40, false), '领奖报的分：没动手是 0，封顶 30，打倒了多一点');
+  ok(plans.partyScore('slime', 0, true) === 0 && plans.partyScore('star', 12) === 12 && plans.partyScore('star', 42) === 42 && plans.partyScore('star', 999) === 70 && plans.partyScore('slime', 40, true) <= 30 && plans.partyScore('slime', 40, true) > plans.partyScore('slime', 40, false), '领奖报的分：没动手是 0，封顶 30，打倒了多一点');
 }
 
 /* ================================================================== 位置 */
@@ -228,17 +228,40 @@ section('抢星星：一颗只归一个人，到哪儿都是同一个结果');
 
   /* 领奖 */
   const coins = a.st.coins, prize = a.fun.prize(), me = a.fun.result().me;
-  ok(prize && prize.game === 'star' && prize.score === Math.min(30, me.n) && prize.players === 3 && prize.place === me.place, '该领的奖：自己的分、几个人玩的、第几名');
+  ok(prize && prize.game === 'star' && prize.score === me.n && prize.id === a.fun.result().id && prize.players === 3 && prize.place === me.place, '该领的奖：自己的分、几个人玩的、第几名');
   ok(a.fun.prize() === null, '一局只给一次');
   let r = await a.b.act({ type: 'party_end', ...prize });
   ok(r.ok && a.st.coins > coins && a.evs('party').length === 1 && rules.partyView(a.st, clock.now).n === 1, '规则收下了，铜板到手');
   r = await a.b.act({ type: 'party_end', ...prize });
-  ok(code(r) === 'party_soon' && rules.partyView(a.st, clock.now).n === 1, '马上再报一次：规则不认（party_soon）');
+  ok(code(r) === 'party_done' && rules.partyView(a.st, clock.now).n === 1, '同一局再报一次：规则不认（party_done）');
+  r = await a.b.act({ type: 'party_end', ...prize, id: 'anotherone12' });
+  ok(code(r) === 'party_soon' && rules.partyView(a.st, clock.now).n === 1, '别的局报得太快：也不认（party_soon）');
+  { const st = JSON.parse(JSON.stringify(a.st)), late = clock.now + 10 * 60000, again = (q) => { try { return rules.apply(st, { type: 'party_end', ...q }, late); } catch (e) { return { error: e }; } }, one = again(prize), two = again({ ...prize, id: 'anotherone12' });
+    ok(code(one) === 'party_done' && (two.ok !== false && !two.error), '开着两个标签页：同一局过了十分钟再领也只算一次，新的一局照领'); }
   await play(ps, 21000);
   ok(a.fun.waitMs() === 0 && b.fun.ring('slime') === true, '歇够了，又能敲了');
   await play(ps, 600);
   ok(same(ps, (p) => p.fun.view().id), '第二局大家也都收到了');
   await quit(ps);
+}
+
+/* ================================================================== 刷新、一直在后台 */
+section('玩到一半刷新了、一直切在别的页面');
+{
+  const uid = newUid(); S.users[uid] = true; let note = '', off = 0;
+  const open = () => { const seen = [], f = funMod.createFun({ P: { people: async () => [] }, getState: () => ({ uid, name: 'x' }), clock: () => clock.now + off, keep: { get: () => note, set: (v) => { note = v; } } }); f.join('T1'); f.on((e) => seen.push(e)); return { fun: f, seen }; };
+  let a = open(); a.fun.ring('star'); const plan = plans.starPlan(a.fun.view().seed), id = a.fun.view().id;
+  off += LEAD + plan[0].at + 60; a.fun.tick(); ok(a.fun.claim(0), '捡到一颗');
+  a.fun.stop(); a = open(); a.fun.tick();
+  ok(a.fun.view().id === id && a.fun.view().phase === 'run' && a.fun.star(0) === uid && a.fun.people()[0].n === (plan[0].big ? 3 : 1), '玩到一半刷新：还是这一局，捡到的还在');
+  off += 5000; const j = plan.findIndex((x, i) => i && a.fun.view().t > x.at && a.fun.view().t < x.end); a.fun.tick(); ok(a.fun.claim(j), '接着捡');
+  off += G.star.ms; a.fun.tick(); a.fun.stop(); a = open(); a.fun.tick();
+  const p = a.fun.prize(); ok(p && p.id === id && p.score >= 2, '刚完就刷新，奖还没领：回来补上');
+  a.fun.paid(id); a.fun.stop(); a = open(); a.fun.tick(); ok(note === '' && a.fun.view().phase === 'none' && !a.fun.prize(), '领过了：再刷新就没有了');
+  a.fun.ring('star'); off += LEAD + plans.starPlan(a.fun.view().seed)[0].at + 60; a.fun.claim(0); off += 10 * 60000; a.fun.tick();
+  const end = a.seen.find((e) => e.type === 'end'); ok(end && end.result.stale && a.fun.pending === 1, '切走十分钟才回来：奖照领，领奖台不再弹出来');
+  for (const bad of ['{', '5', '[]', JSON.stringify({ u: uid, town: 'T1', id: '<x>', game: 'star', seed: 1, at: clock.now + off }), JSON.stringify({ u: uid, town: 'T1', id: 'abcdefgh12', game: 'constructor', seed: 1, at: clock.now + off })]) { note = bad; const q = open(); q.fun.tick(); if (q.fun.view().phase !== 'none') ok(false, '坏掉的纸条不认：' + bad); q.fun.stop(); }
+  note = JSON.stringify({ u: newUid(), town: 'T1', id: 'abcdefgh12', game: 'star', s: 1, seed: 1, by: uid, at: clock.now + off, c: [], n: 0 }); const q = open(); ok(q.fun.view().phase === 'none', '换了一个号登录：不接别人那一局'); q.fun.stop(); a.fun.stop();
 }
 
 /* ================================================================== 坏纸条 */

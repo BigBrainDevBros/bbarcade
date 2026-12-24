@@ -45,6 +45,7 @@ export function funWire(db) {
 }
 
 /**
+ * keep：{ get(), set(字) }，这一局记在哪儿（这个标签页自己的，关了就没）。玩到一半刷新了、奖还没领就刷新了，回来接着算；没有就不记
  * P：{ fun: funWire(db) | 没有, people(uids), skew() 服务器时间 - 本机时间 }
  * 给 world/party.js 用的：
  *   join(town)     在哪个镇（重复叫没关系）
@@ -58,9 +59,9 @@ export function funWire(db) {
  *   prize()        该领的奖（一局只给一次）：{ game, score, players, place } | null
  *   on(fn)         fn({ type:'ring'|'swap'|'take'|'lost'|'hit'|'dead'|'end'|'names', … })
  */
-export function createFun({ P, getState, clock = Date.now, rand = Math.random }) {
+export function createFun({ P, getState, clock = Date.now, rand = Math.random, keep = null }) {
   const subs = new Set(), dir = new Map(), want = new Set(), quota = new Map(), rang = new Map(), done = [];
-  let R = null, town = '', wire = null, live = false, wiring = 0, wiredAt = 0, dead = false;
+  let R = null, town = '', town0 = false, wire = null, live = false, wiring = 0, wiredAt = 0, dead = false;
   let last = null, owed = [], flood = { n: 0, at: 0 };
   let out = new Set(), sentAt = -1e9, timer = null, replyAt = 0, meAt = 0, whoAt = -1e9, nagAt = -1e9, fixes = 0, askAt = 0, asking = false;
 
@@ -128,17 +129,36 @@ export function createFun({ P, getState, clock = Date.now, rand = Math.random })
     if (!r || r.closed) return;
     r.closed = true; done.push(r.id); if (done.length > 20) done.shift();
     const rows = table(r), mine = rows.find((x) => x.me), won = r.game !== 'slime' || r.deadAt != null;
-    last = { id: r.id, game: r.game, rows, won, me: mine || null };
+    /* stale：完了好一阵才回来看（页面一直在后台、刷新了一下）：奖照领，领奖台就别再弹了 */
+    last = { id: r.id, game: r.game, rows, won, me: mine || null, stale: T(r) > endOf(r) + PARTY.gapMs };
     if (mine) owed.push({ id: r.id, game: r.game, score: partyScore(r.game, mine.n, won && r.game === 'slime'), players: Math.min(50, rows.length), place: Math.min(50, mine.place) });
     if (owed.length > 3) owed.shift();
+    if (!mine) jot(true);
     fire({ type: 'end', result: last });
   }
   function start(o, how) {
     const old = R;
     if (old && !old.closed && (T(old) >= 0)) close(old);
     if (old && how === 'swap') done.push(old.id);
-    R = make(o); fixes = 0; meAt = 0; replyAt = 0; last = null;
+    R = make(o); fixes = 0; meAt = 0; replyAt = 0; last = null; jot();
     fire({ type: how, id: R.id, game: R.game, by: R.by });
+  }
+
+  /* ---------- 刷新了也接得上 ---------- */
+  function jot(over) {
+    if (!keep) return;
+    try { keep.set(!over && R ? JSON.stringify({ u: me(), town, id: R.id, game: R.game, s: R.s, seed: R.seed, by: R.by, at: R.at, dead: R.deadAt, c: [...R.mine.c].flat(), n: R.mine.n, a: R.mine.a }) : ''); } catch (e) { /* 记不下就算了 */ }
+  }
+  /** 上一回这一局还没完、或者奖还没领：接回来 */
+  function resume() {
+    let v = null; try { v = keep ? JSON.parse(keep.get() || 'null') : null; } catch (e) { v = null; }
+    if (!v || typeof v !== 'object' || v.u !== me() || v.town !== town || !Object.prototype.hasOwnProperty.call(PARTY.games, v.game) || !ID_RE.test(String(v.id)) || !Number.isFinite(v.at) || int(v.seed, 0, 4294967295) === null) return;
+    const r = make({ id: v.id, game: v.game, s: v.s, seed: v.seed, by: String(v.by || ''), at: v.at, late: true }), t = T(r);
+    if (t < -PARTY.leadMs - 1000 || t > r.ms + PARTY.gapMs) return jot(true);
+    if (Array.isArray(v.c)) for (let k = 0; k + 1 < v.c.length; k += 2) if (r.plan && r.plan[v.c[k]] && Number.isInteger(v.c[k + 1])) r.mine.c.set(v.c[k], v.c[k + 1]);
+    if (int(v.n, 0, 999) !== null) r.mine.n = v.n; if (Number.isInteger(v.a)) r.mine.a = v.a;
+    if (Number.isFinite(v.dead)) r.deadAt = v.dead;
+    R = r; for (const i of r.mine.c.keys()) r.took.set(i, { u: me(), seen: clock() });
   }
 
   /* ---------- 发 ---------- */
@@ -267,7 +287,7 @@ export function createFun({ P, getState, clock = Date.now, rand = Math.random })
     const p = R.plan[i], t = Math.round(T());
     if (t < p.at || t > p.end || R.took.has(i) || R.mine.c.has(i) || clock() - pickedAt < STAR.gapMs) return false;
     pickedAt = clock(); R.mine.c.set(i, t);
-    recount(R, [i]); post('me');
+    recount(R, [i]); post('me'); jot();
     return true;
   }
   let hitAt = -1e9;
@@ -275,7 +295,7 @@ export function createFun({ P, getState, clock = Date.now, rand = Math.random })
     if (!R || R.game !== 'slime' || phaseOf(R) !== 'run' || clock() - hitAt < BOSS.hitMs - 20) return false;
     hitAt = clock(); if (R.mine.a === null) R.mine.a = Math.round(T());
     R.mine.n++; fire({ type: 'hit', uid: me(), me: true, n: 1 });
-    checkBoss(R); post('me');
+    checkBoss(R); post('me'); jot();
     return true;
   }
 
@@ -338,7 +358,8 @@ export function createFun({ P, getState, clock = Date.now, rand = Math.random })
     t = String(t || ''); if (dead || t === town) return;
     town = t;
     if (R && !R.closed && T() >= 0) close(R);      // 换了一个镇：玩到哪儿算到哪儿
-    R = null; out.clear(); replyAt = meAt = 0;
+    const first = !town0; town0 = true; R = null; out.clear(); replyAt = meAt = 0;
+    if (first) resume();
     rewire();
   }
 
@@ -351,7 +372,9 @@ export function createFun({ P, getState, clock = Date.now, rand = Math.random })
     boss: () => (R && R.game === 'slime' ? bossOf(R) : null),
     people: () => (R ? table(R) : []),
     result: () => last,
-    prize: () => { const o = owed.shift(); return o ? { game: o.game, score: o.score, players: o.players, place: o.place } : null; },
+    prize: () => { const o = owed.shift(); return o ? { id: o.id, game: o.game, score: o.score, players: o.players, place: o.place } : null; },
+    /** 领到手了：这一局不用再记着 */
+    paid(id) { if (R && R.id === id) jot(true); },
     /** 没领成（太快了、出错了）：放回去等会儿再领 */
     unprize(o) { if (o && owed.length < 3) owed.unshift(o); },
     on(fn) { subs.add(fn); return () => subs.delete(fn); },

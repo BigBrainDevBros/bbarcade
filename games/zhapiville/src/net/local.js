@@ -13,6 +13,9 @@ import { createFun } from './fun.js';
 import { BAD_NAME } from './names.js';
 import { createOps, OPS_KEY } from './ops.js';
 
+/* 只在这个标签页里记着的一张小纸条（刷新还在，关了就没）。没有 sessionStorage 就不记 */
+const tabNote = (key) => { const s = () => (typeof sessionStorage !== 'undefined' ? sessionStorage : null); return { get() { try { return s() && s().getItem(key); } catch (e) { return null; } }, set(v) { try { if (s()) { if (v) s().setItem(key, v); else s().removeItem(key); } } catch (e) { /* 隐私模式：不记 */ } } }; };
+
 export const SAVE_KEY = 'town.save.v1';
 export const SALES_KEY = 'town.sales.v1';
 export { MARKET_KEY, OPS_KEY };
@@ -82,7 +85,7 @@ export function createLocal(opts = {}) {
   // ---- 完整版的那些（野外被抢、摊位、工程、比赛、家、帮浇水、好友、留言）
   const xmas = createXmas({ P, clock, getState: () => state, setState, commit });
   const chat = createChat({ P, getState: () => state });
-  const fun = createFun({ P, getState: () => state, clock });   // 敲钟玩一局
+  const fun = createFun({ P, getState: () => state, clock, keep: tabNote('town.fun.v1') });   // 敲钟玩一局
   const v2 = createLocalV2({ store, clock, P, getState: () => state, setState, commit, ops: () => ops, emit: (evt, d) => bus.emit(evt, d) });
 
   /* 挂单、买、撤单、捐、租摊：每件带一个操作号，库里做成了没做成都对得上账，一件只算一次（见 ops.js）。
