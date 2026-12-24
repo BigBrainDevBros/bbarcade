@@ -1,0 +1,62 @@
+/* 今天的小卡、你不在的时候那一条。皮肤和尺寸都用 ui.css 那一套：1 美术像素 = --u，动画都用 steps()。 */
+.tn-y-card { pointer-events: auto; display: inline-flex; align-items: center; gap: calc(1 * var(--u)); color: var(--text); width: max-content;
+  border-style: solid; border-color: transparent; border-width: calc(3 * var(--u)); border-image: url(../../assets/ui/card.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; }
+.tn-y-card.full { border-image-source: url(../../assets/ui/slot_selected.png); }
+.tn-y-items { display: inline-flex; gap: calc(1 * var(--u)); }
+.tn-y-b { position: relative; flex: none; display: block; width: calc(22 * var(--u)); height: calc(22 * var(--u)); padding: 0; background: none; border: 0; line-height: 0; }
+.tn-y-ring { display: block; width: calc(22 * var(--u)); height: calc(22 * var(--u)); image-rendering: pixelated; }
+.tn-y-in { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: grid; place-items: center; line-height: 0; }
+.tn-y-in .tn-ico { --s: calc(var(--px) - 1); }
+.tn-y-b:hover .tn-y-in, .tn-y-b:focus-visible .tn-y-in { transform: translateY(calc(-1 * var(--u))); }
+.tn-y-b:active .tn-y-in { transform: translateY(var(--u)); }
+.tn-y-ok { position: absolute; right: calc(-1 * var(--u)); bottom: calc(-1 * var(--u)); line-height: 0; display: none; }
+.tn-y-ok .tn-ico { --s: calc(var(--px) - 1); }
+.tn-y-b.done .tn-y-ok, .tn-y-n.done .tn-y-ok { display: block; }
+.tn-y-b.done .tn-y-in .tn-ico { opacity: .55; }
+.tn-y-b.won { animation: tn-y-won 420ms steps(6) both; }
+@keyframes tn-y-won { 0% { transform: none; } 45% { transform: translateY(calc(-4 * var(--u))); } 100% { transform: none; } }
+.tn-y-to { line-height: 0; opacity: .45; }
+.tn-y-to .tn-ico { --s: 1; }
+/* 窝和蛋：窝在下，蛋坐在窝里 */
+.tn-y-egg .tn-y-in > .tn-ico { position: absolute; left: calc(50% - 8 * (var(--px) - 1) * 1px); top: calc(50% - 6 * (var(--px) - 1) * 1px); }
+.tn-y-shell { position: absolute; left: calc(50% - 8 * (var(--px) - 1) * 1px); top: calc(50% - 10 * (var(--px) - 1) * 1px); line-height: 0; clip-path: inset(0 0 25% 0); }
+.tn-y-egg.warmer .tn-y-shell { animation: tn-y-wob 300ms steps(2) 3; }
+.tn-y-egg.warmer .tn-y-ring { animation: tn-y-glow 300ms steps(2) 3; }
+@keyframes tn-y-wob { 0% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } 100% { transform: none; } }
+@keyframes tn-y-glow { 50% { filter: brightness(1.15); } }
+.tn-y-egg.ready .tn-y-shell { animation: tn-y-wob 700ms steps(2) infinite; }
+.tn-y-mark { position: absolute; right: calc(-2 * var(--u)); top: calc(-2 * var(--u)); line-height: 0; animation: tn-y-bob 900ms steps(2) infinite; }
+.tn-y-mark[hidden] { display: none; }
+.tn-y-mark .tn-ico { --s: calc(var(--px) - 1); }
+@keyframes tn-y-bob { 50% { transform: translateY(calc(-1 * var(--u))); } }
+.tn-y-fly { position: fixed; z-index: 47; line-height: 0; pointer-events: none; margin: calc(-8 * var(--u)) 0 0 calc(-8 * var(--u)); animation: tn-y-fly 700ms steps(14) both; }
+@keyframes tn-y-fly { 0% { transform: scale(.5); } 35% { transform: translate(calc(var(--dx) * .4), calc(var(--dy) * .4 - 16 * var(--u))) scale(1.2); } 100% { transform: translate(var(--dx), var(--dy)) scale(.8); } }
+
+/* 你不在的时候：正上方一条，只有几张画 */
+.tn-y-back { position: absolute; z-index: 17; left: 50%; top: calc(4 * var(--u)); transform: translateX(-50%); display: grid; justify-items: center; gap: calc(2 * var(--u)); color: var(--text); width: max-content; min-width: calc(72 * var(--u));
+  border-style: solid; border-color: transparent; border-width: calc(3 * var(--u)) calc(5 * var(--u)) calc(4 * var(--u)); border-image: url(../../assets/ui/card.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; }
+.tn-y-back[hidden] { display: none; }
+.tn-y-back.pop { animation: tn-y-drop 260ms steps(5) both; }
+@keyframes tn-y-drop { 0% { transform: translate(-50%, calc(-40 * var(--u))); } 70% { transform: translate(-50%, calc(2 * var(--u))); } 100% { transform: translate(-50%, 0); } }
+.tn-y-say { font-size: 15px; line-height: 1.2; color: var(--muted); }
+.tn-y-row { display: flex; gap: calc(3 * var(--u)); }
+.tn-y-n { position: relative; display: grid; justify-items: center; align-content: center; gap: calc(2 * var(--u)); min-width: calc(30 * var(--u)); padding: calc(2 * var(--u)) calc(1 * var(--u)); background: none; color: var(--text); pointer-events: auto;
+  border-style: solid; border-color: transparent; border-width: calc(3 * var(--u)); border-image: url(../../assets/ui/slot.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; }
+.tn-y-n:hover, .tn-y-n:focus-visible { border-image-source: url(../../assets/ui/slot_selected.png); outline: none; }
+.tn-y-n:active { transform: translateY(var(--u)); }
+.tn-y-npic { position: relative; line-height: 0; }
+.tn-y-npic .tn-ico { --s: var(--px); }
+.tn-y-badge { position: absolute; right: calc(-5 * var(--u)); bottom: calc(-2 * var(--u)); line-height: 0; }
+.tn-y-badge .tn-ico { --s: calc(var(--px) - 1); }
+.tn-y-nt { font-size: 15px; line-height: 1; max-width: calc(34 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tn-y-n.hatch .tn-y-npic > .tn-ico { animation: tn-y-wob 700ms steps(2) infinite; }
+.tn-y-n.done .tn-y-npic, .tn-y-n.done .tn-y-nt { opacity: .5; }
+.tn-y-x { position: absolute; right: calc(-3 * var(--u)); top: calc(-1 * var(--u)); width: calc(11 * var(--u)); height: calc(11 * var(--u)); display: grid; place-items: center; padding: 0; background: none; border: 0; line-height: 0; opacity: .6; pointer-events: auto; }
+.tn-y-x .tn-ico { --s: calc(var(--px) - 2); }
+.tn-y-x:hover, .tn-y-x:focus-visible { opacity: 1; }
+#ui.tn-y-on:not(.tn-has-panel) .tn-toasts { bottom: auto; top: calc(58 * var(--u)); }
+.tn-has-panel .tn-y-back, .tn-b-fishing-on .tn-y-back { visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tn-y-card *, .tn-y-back, .tn-y-back *, .tn-y-fly { animation: none !important; }
+}

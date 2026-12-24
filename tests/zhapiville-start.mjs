@@ -21,6 +21,14 @@ const town = new Scene({ scene: { add() {} } }, { has: (n) => n in frames, frame
 const free = (x, y) => !town.blocked(x - 4, y - 4, x + 4, y), plots = town.map.plots;
 const bad = plots.filter((p) => { const x = p.gate.x, y = p.gate.y + 12; return !free(x, y) || !(free(x, y + 6) || (free(x - 6, y) && free(x + 6, y))) || town.map.exits.some((e) => x >= e.x0 && x <= e.x1 && y >= e.y0 && y <= e.y1); });
 ok(town.rects.length > 100 && plots.length > 1 && !bad.length, `${plots.length} 户的地门口都站得下、走得开，不在出口上`);
+/* 一进来，自己地里就有熟的：从门口走到第一颗萝卜跟前，几秒钟的事；窝也在门边 */
+const { CONTENT: C } = await import(pathToFileURL(path.join(G, 'src/rules/index.js')).href);
+const len = (l) => l.reduce((a, q, i) => (i ? a + Math.hypot(q.x - l[i - 1].x, q.y - l[i - 1].y) : 0), 0);
+const far = (p, x, y) => { const l = town.findPath(p.gate.x, p.gate.y + 12, x, y); return l ? Math.hypot(l[0].x - p.gate.x, l[0].y - p.gate.y - 12) + len(l) : Infinity; };
+const near = (p) => Math.min(...C.STARTER.ripe.cells.map(([x, y]) => far(p, (p.farm.x + x) * 16 + 8, (p.farm.y + y + 1) * 16 + 8)));
+const first = plots.map((p) => near(p) / C.MOVE.walk), nest = plots.map((p) => Math.hypot(p.nest.x - p.gate.x, p.nest.y - p.gate.y - 12) / C.MOVE.walk);
+ok(Math.max(...first) < 3, `每一户：走 ${Math.max(...first).toFixed(1)} 秒以内就到第一颗熟萝卜跟前`);
+ok(Math.max(...nest) < 2, `每一户：窝就在门边，走 ${Math.max(...nest).toFixed(1)} 秒以内`);
 ok(fs.readdirSync(path.join(G, 'src'), { recursive: true }).filter((f) => f.endsWith('.js')).every((f) => !read('src/' + f).includes('town.pos')), '游戏里没有记位置、读位置的地方了');
 
 const save = { 'town.save.v1': '{"coins":7,"inv":{"wood":3}}' }, dev = new Map([['town.pos.v1', '{"uid":"a","scene":"wild","x":300,"y":300}'], ['cz.owner', 'a']]);

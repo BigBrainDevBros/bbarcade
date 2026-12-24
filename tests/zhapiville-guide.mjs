@@ -37,7 +37,7 @@ function player(st, now, o = {}) {
     const s = g.step, row = s.row || '', key = row.split(':').slice(1).join(':');
     if (g.id === 'star') return act({ type: 'craft_up', craft: key || R.canUpgrade(p.st)[0] });
     if (s.panel === 'crafts') return act({ type: 'set_crafts', crafts: p.crafts });
-    if (s.panel === 'bag') return g.id === 'rest' ? 'rest' : act({ type: 'eat', item: s.params.item });
+    if (s.panel === 'bag') return act({ type: 'eat', item: s.params.item });
     if (s.scene !== p.scene) {                              // 走过去：一道门十来秒；去得了才算数
       if (LV[s.scene] > 1 && !R.hasGear(p.st, C.WILD_LEVELS[LV[s.scene]].kit)) return '去不了 ' + s.scene;
       p.scene = s.scene; p.moved = true; p.now += 12e3; return '';
@@ -54,6 +54,8 @@ function player(st, now, o = {}) {
       p.now = p.st.fishing.biteAt + 2500; return act({ type: 'fish_finish', token: p.st.fishing.token, quality: 0.7 });
     }
     if (s.spot === 'xmas_tree') { p.xmas = false; p.st = { ...p.st, inv: { ...p.st.inv, f_train: 1 } }; return ''; }
+    if (s.spot === 'nest') { const v = R.petView(p.st, p.now); return act({ type: v.egg && v.egg.ready ? 'egg_hatch' : v.gift ? 'pet_gift' : 'egg_pat' }); }
+    if (s.spot === 'bell') { p.now += C.PARTY.leadMs + C.PARTY.games.star.ms + C.PARTY.gapMs; return act({ type: 'party_end', game: 'star', score: 8, players: 1, place: 1 }); }   // 敲了钟，玩完一局
     if (s.spot === 'station') return act({ type: 'station_sell', item: key, n: bag(key) });
     if (s.spot === 'seedshop') { const it = 'seed_' + key, n = Math.min(8, Math.floor(p.st.coins / C.ITEMS[it].buy)); return act({ type: 'shop_buy', item: it, n }); }
     if (s.spot === 'stove') return act({ type: 'cook', recipe: key, n: 1 });
@@ -80,7 +82,6 @@ function player(st, now, o = {}) {
       if (p.cur && p.cur !== g.id && !l.some((x) => x.id === p.cur) && reached(p.cur, p.st, p.now, env())) p.done.push(p.cur);
       if (LOG && p.cur !== g.id) console.log('    ' + new Date(p.now + 8 * HOUR).toISOString().slice(5, 16) + ' ' + g.id + ' ' + g.title + ' 体力 ' + R.staminaNow(p.st, p.now) + ' 钱 ' + p.st.coins);
       p.cur = g.id;
-      if (g.id === 'rest') { p.now += 20 * MIN; continue; }
       const err = step(g);
       if (err) { p.bad.push(g.id + '：' + err); if (p.bad.length > 5) break; p.now += MIN; }
     }
@@ -109,6 +110,7 @@ section('新号');
 {
   const p = player(fresh(), T0, { xmas: true }), first = p.list()[0];
   ok(first.id === 't:farm' && first.step.tool === 'hoe', '一进来第一件事是种地，手上该拿锄头');
+  ok(ids(p.list()).includes('pat'), '新号的单子里有一件：摸摸窝里的蛋');
   ok(p.list().every((g) => g.title.length <= 8), '每件事的名字不超过八个字');
   p.crafts = ['farm', 'cook'];
   const t0 = p.now; p.play(3 * HOUR);
@@ -137,11 +139,33 @@ section('老玩家');
   ok(!ids(k3).some((x) => /^kit|^sword|^shoe/.test(x)) && ids(k3).includes('wild3'), '什么都有的人：不再提工具包、剑和鞋，说的是三级野外');
   const x = goals(old(), T0, { scene: 'wild', xmas: true });
   ok(x[0].id !== 'xmas' && goals(old(), T0, { scene: 'town', xmas: true })[0].id === 'xmas', '礼物在镇上才先说，人在野外不催他回来');
-  const tired = old((s) => { s.stamina = 1; });
-  ok(goals(tired, T0, { scene: 'town' })[0].id === 'eat', '没力气了：先说吃的');
-  ok(goals(tired, T0, { scene: 'town' }).every((g) => !(g.step.nodes || g.step.mobs || g.step.water)), '没力气了：不会叫他去采、去打、去钓');
-  ok(!ids(goals(old((s) => { s.stamina = 1; s.inv = { grilled_fish: 2 }; s.fed = { day: R.dayIndex(T0), n: C.STAMINA.eatCapPerDay }; }), T0, { scene: 'town' })).includes('eat'), '今天吃饱了：不再叫他吃');
-  ok(goals(old((s) => { s.stamina = 1; s.inv = {}; }), T0, { scene: 'town' }).length >= 1, '没力气又没吃的，也有一句话（歇一歇）');
+  /* 体力见底只是经验减半，什么都照样能做：指路说的跟有力气的时候一个样 */
+  const tired = ids(goals(old((s) => { s.stamina = 0; }), T0, { scene: 'town' })), full = ids(goals(old(), T0, { scene: 'town' }));
+  ok(tired.join() === full.join() && !tired.includes('eat') && !tired.includes('rest'), '力气用完了：指的路一样不少，不叫他吃，也不叫他歇');
+  ok(goals(old((s) => { s.stamina = 0; }), T0, { scene: 'town' }).some((g) => g.step.nodes || g.step.mobs || g.step.water), '力气用完了：照样叫他去采、去打、去钓');
+}
+
+/* ============================================================ 窝、今天的小事、钟 */
+section('窝、今天的小事、敲钟');
+{
+  const day = R.dayIndex(T0), old = (f) => { const st = fresh(T0 - 5 * 24 * HOUR); delete st.trial; st.crafts = ['farm', 'cook']; st.staminaDay = day; st.coins = 300; f && f(st); return st; };
+  const pet = (o) => old((s) => { s.pet = { ...R.newState({ uid: 'x', name: 'x', now: T0 }).pet, ...o }; });
+  const at = (st, sc = 'town') => goals(st, T0, { scene: sc });
+  ok(ids(at(pet({}))).includes('pat') && at(pet({})).find((g) => g.id === 'pat').step.spot === 'nest', '今天还没摸蛋：叫他去门口摸一摸');
+  ok(!ids(at(pet({ patDay: day }))).includes('pat'), '今天摸过了：不再提');
+  ok(at(pet({ egg: { kind: 'plain', warm: 5, need: 5 } }))[0].id === 'hatch' && !ids(at(pet({ egg: { kind: 'plain', warm: 5, need: 5 } }))).includes('pat'), '蛋热够了：第一件就是看它破壳');
+  const kind = Object.keys(C.PETS)[0], own = pet({ own: [{ id: kind, c: 0, day: day - 2 }], out: 0, patDay: day });
+  ok(ids(at(own)).includes('petgift') && !ids(at(pet({ own: [{ id: kind, c: 0, day: day - 2 }], out: 0, patDay: day, giftDay: day }))).includes('petgift'), '小动物叼了东西回来：提一句；拿过就不提');
+  const st = old(), todo = R.todayView(st, T0), list = ids(at(st));
+  ok(todo.length === 3 && todo.filter((x) => list.includes('y:' + x.id)).length >= 2, '今天的小事排进单子里：' + todo.map((x) => x.id));
+  const pool = Object.keys(C.TODAY.pool), none = [], ways = [];
+  for (let d = 0; d < 28; d++) { const now = T0 + d * 24 * HOUR, s = old((x) => { x.staminaDay = R.dayIndex(now); x.crafts = ['farm', 'wood']; }); for (const x of R.todayView(s, now)) { ways.push(x.id); const g = goals(s, now, { scene: 'town', today: x.id }); if (g.length !== 1 || g[0].id !== 'y:' + x.id || !g[0].step) none.push(d + ':' + x.id); } }
+  ok(pool.every((id) => ways.includes(id)) && !none.length, '四个星期里每一件小事，点了都带得到地方 ' + none.slice(0, 5));
+  const c = old((s) => { s.today = { day, ids: ['craft', 'fish', 'sell'], got: {}, done: [] }; });     // 种地加做饭：打不了东西，这一件带不了路（界面会说一声），别的照样
+  ok(!goals(c, T0, { scene: 'town', today: 'craft' }).length && !ids(at(c)).includes('y:craft') && ids(at(c)).includes('y:fish'), '手艺做不了的那件：不带他白跑');
+  const done = old((s) => { s.today = { day, ids: ['party', 'fish', 'sell'], got: {}, done: ['party', 'fish', 'sell'] }; });
+  ok(!ids(at(done)).some((x) => x.startsWith('y:')) && ids(at(done)).includes('bell'), '三件都做完了：不再提，平时也能去敲钟');
+  ok(reached('y:fish', done, T0) && !reached('y:fish', st, T0) && reached('pat', pet({ patDay: day, egg: { kind: 'plain', warm: 1, need: 5 } }), T0) && !reached('pat', pet({}), T0), '真的做完了才算到');
 }
 
 /* ============================================================ 换一件、做成了 */

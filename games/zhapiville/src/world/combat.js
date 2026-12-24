@@ -3,7 +3,7 @@
    - 怪：每只有固定的家（地图 map.mobs），在家附近转；主角走近了就追，追远了回家。史莱姆和雪绒球一跳一跳地走，蘑菇怪迈小碎步。
    - 挥剑：E / 空格 / 点怪。在野外剑一直拿在手上（画法在 held.js）。朝着面前挥一道弧，弧里的怪都挨一下。拿的是背包里最好的那把剑，没有剑就是木棍。
    - 手感：打中时停顿几帧（顿帧）、怪闪白、往后弹、飘伤害数字、镜头轻轻一抖；被碰到时主角也往后弹，闪一秒（这一秒不会再掉心）。
-   - 心：5 颗（10 点），过一会儿不挨打就慢慢回；回到城里立刻回满。掉光了就晕过去，醒来在城门口，体力少一半，东西一样不掉。
+   - 心：5 颗（10 点），过一会儿不挨打就慢慢回；回到城里立刻回满。掉光了就晕过去，醒来在城门口，力气少一半，东西一样不掉。
    出错就整个关掉（和 deco.js 的 safe() 一样）：怪不见了、剑挥不出来，但别的照常玩。 */
 import { Z, zOf } from '../engine/gfx.js';
 import { SWING_SHOW } from './held.js';
@@ -37,7 +37,7 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
   let stop = 0, shakeT = 0, shakeA = 0;
   let pushX = 0, pushY = 0;
   const nums = [], poofs = [];
-  let lastHp = '', noStaminaAt = -99, fullSaid = false, broken = false;
+  let lastHp = '', fullSaid = false, broken = false;
 
   const now = () => game.now();
   const name = (kind) => (KINDS[kind] && KINDS[kind].name) || '怪';
@@ -230,7 +230,6 @@ function makeCombat({ game, art, player, scene, move, effects, faint }) {
     }
     const code = res && res.error && res.error.code;
     if (code === 'too_fast_hunt' && tries < 3) { setTimeout(() => report(id, tries + 1), 1500); return; }
-    if (code === 'no_stamina') { if (time - noStaminaAt > 20) { noStaminaAt = time; game.ui.toast('没体力了，打倒了也拿不到东西。吃点东西再来', 'bad'); } return; }
     if (code === 'mob_gone' || code === 'too_fast_hunt') return;
     if (res && res.error && res.error.msg) game.ui.toast(res.error.msg, 'bad');
   }

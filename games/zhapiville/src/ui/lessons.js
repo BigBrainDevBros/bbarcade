@@ -1,20 +1,21 @@
-/* 一步一步教：新玩家头几分钟，一次只说一件事，做完了才说下一件。
+/* 一步一步教：新玩家头一分半钟，一次只说一件事，做完了才说下一件；然后「挑一个玩」。
    教什么、什么时候算学会，在 src/guide/lessons.js（纯规则）；去哪儿由指路（way.js + world/guide.js）带。这里管看得见的：
-   - 开课：新号捏完人先出一张大画，按「开始」就教；说「我会玩」就不教。老号从不自己弹，只有还没怎么上手的问一次。
-   - 教学条：快捷栏上面一条。左边一张会动的小画（主角就是自己），中间是要按的键和几个字，底下一排是这几课学到哪儿了。
+   - 开场：一点没玩过的号进来不弹任何面板，直接站在自己家门口，教学条就在底下。界面先只有这一条，
+     别的一样一样出来（#ui.tn-fresh + .f-level .f-coins …，样子在 panels-lessons.css）。玩过的号从不藏东西，也从不自己弹，只有还没怎么上手的问一次。
+   - 教学条：快捷栏上面一条。左边一张会动的小画（主角就是自己），中间是要按的键和几个字，底下一排是走到第几步了。
    - 小手：要点哪个按钮就指着哪个按钮，外面框四个角。面板里、钓鱼的时候、快捷栏上都是它。
    - 学会一件：打个勾，说一句「有什么用」。
+   - 挑一个玩（面板 'choose'）：三张会动的大画，挑一张就带去、只教那一件。开场走完摆一次，以后从「怎么玩」里打开。
    教的时候左上角的指路卡先收着；教完指给他看，以后就看那张卡。
-   只记在本地：localStorage['town.lessons.v1'] = { on, tail, all, fold, at, hits, skip, list, asked }。不往存档里写。 */
+   只记在本地（跟着账号走）：localStorage['town.lessons.v1'] = { on, one, tail, all, fold, at, hits, skip, list, asked, fresh, walked, v }。不往游戏存档里写。 */
 import { h, uiRoot, uiIcon, anyIcon, useCss, sfx, tooltip, currentPanel, isOpen, openPanel, button, itemName } from './core.js';
 import { cssV2 } from './info.js';
-import { createScenes, DAY_STOPS, DAY_W } from './scenes.js';
-import { COURSE, lessonOf, WALK_PX, hear, finished, lesson, plan, moment, payoff, missing } from '../guide/lessons.js';
+import { createScenes } from './scenes.js';
+import { lessonOf, WALK_PX, hear, finished, lesson, plan, moment, payoff, missing, brandNew, choices, handSeed, parts as partsOf } from '../guide/lessons.js';
 
 const KEY = 'town.lessons.v1';
 const PANEL_OF = { station: 'station', seedshop: 'seedshop', stove: 'cook', workbench: 'craft', loom: 'craft', xmas_tree: 'xmas', market: 'market' };
 const PAY_MS = 2600, BYE_MS = 12e3, STRAY_MS = 3500;
-const DAY = ['锄地', '播种', '浇水', '收菜', '卖钱'];
 const coarse = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 function read() { try { const v = JSON.parse(localStorage.getItem(KEY)); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
 
@@ -26,26 +27,49 @@ export default function register(ui, game) {
   const running = () => !!(save.on || save.tail) && !save.fold;
   const guide = () => (game.world && game.world.guide) || null;
 
-  let cur = null, thinkAt = 0, hold = 0, bye = 0, offer = false, sig = null, panelAt = 0, panelWas = null, stray = 0, bag = {}, broken = false, want = false;
+  let cur = null, thinkAt = 0, hold = 0, bye = 0, offer = false, sig = null, panelAt = 0, panelWas = null, stray = 0, bag = {}, broken = false, want = false, pickSoon = false;
 
   // ================================================================ 开课、下课
   const env = () => (ui.way && ui.way.env ? ui.way.env() : {});
-  function begin(all) {
-    Object.assign(save, { on: true, tail: false, all: !!all, fold: false, at: null, hits: {}, skip: [], asked: true });
+  const reset = () => { offer = false; want = false; bye = 0; hold = 0; cur = null; sig = null; pickSoon = false; };
+  function begin(all) {                                      /* 开场那四步。all = 从「怎么玩」里点进来重学 */
+    Object.assign(save, { on: true, one: null, tail: false, all: !!all, fold: false, at: null, hits: {}, skip: [], asked: true });
     save.list = plan(save, game.state, game.now(), env());
-    offer = false; want = false; bye = 0; hold = 0; cur = null; sig = null; write();
+    reset(); write(); dress();
     if (isOpen()) ui.close();
     sfx('open'); think(true); game.emit('way', true);
   }
-  function stop() {                                          /* 不学了 */
-    Object.assign(save, { on: false, tail: false, fold: false, at: null, asked: true });
-    offer = false; want = false; bye = 0; cur = null; write(); lead(null); tick();
+  function learn(id) {                                       /* 挑中了一张：带去，只教这一件 */
+    if (isOpen()) ui.close();
+    if (id === 'look') { reset(); ui.open('look'); return; }
+    Object.assign(save, { on: true, one: id, tail: false, all: true, fold: false, at: null, hits: {}, skip: [], list: [id], asked: true });
+    reset(); write(); think(true); tick(); game.emit('way', true);
   }
-  function finish() {                                        /* 主课上完：指一指左上角的卡 */
-    save.on = false; save.tail = !save.all; save.at = null; write();
+  function stop() {                                          /* 不学了 */
+    Object.assign(save, { on: false, one: null, tail: false, fold: false, at: null, asked: true, fresh: false });
+    reset(); write(); dress(); lead(null); tick();
+  }
+  function finish() {                                        /* 开场走完：摆三张大画；挑的那一件学完：问要不要再挑一个 */
+    const one = save.one;
+    Object.assign(save, { on: false, one: null, tail: true, at: null, fresh: false }); write(); dress();
     cur = null; lead(null);
     if (ui.way && !ui.way.on()) ui.way.turnOn();
-    bye = Date.now() + BYE_MS; sfx('star'); tick();
+    if (one) { bye = Date.now() + BYE_MS; byeOf = 'one'; } else pickSoon = true;
+    sfx('star'); tick();
+  }
+  let byeOf = '';
+  function choose() { if (isOpen()) ui.close(); reset(); lead(null); ui.open('choose'); }
+
+  /* 界面一样一样出来：新露出来的那块跳一下。露到哪儿只看做过什么，刷新了也接得上 */
+  let shown = null;
+  function dress() {
+    const st = game.state, on = !!(save.fresh && st && missing(st) >= 2 && !(st.crafts || []).length), root = uiRoot(), was = shown;
+    const list = on ? [...new Set([...partsOf(save), ...(st.xp > 0 ? ['level'] : []), ...((st.stats || {}).sold > 0 ? ['coins'] : [])])] : null, k = list ? list.sort().join() : '';
+    if (was !== null && k === was) return;
+    shown = k;
+    root.classList.toggle('tn-fresh', on);
+    for (const x of ['level', 'bag', 'coins', 'today', 'hotbar', 'stamina']) root.classList.toggle('f-' + x, !!(list && list.includes(x)));
+    if (was !== null && was !== k) { root.classList.remove('tn-grow'); void root.offsetWidth; root.classList.add('tn-grow'); clearTimeout(dress.t); dress.t = setTimeout(() => root.classList.remove('tn-grow'), 900); sfx('tab'); }
   }
   function fold(on) { save.fold = !!on; write(); sfx(on ? 'close' : 'open'); cur = null; if (on) lead(null); sig = null; think(true); tick(); }
   let led = false;                                           /* 指路现在归这儿管着 */
@@ -59,6 +83,7 @@ export default function register(ui, game) {
     if (!running()) { if (cur) { cur = null; lead(null); } return; }
     if (t < hold || bye) return;
     let next = null;
+    dress();
     try {
       const e = env(), now = game.now(), l = save.at && lessonOf(save.at);
       if (l && finished(l, save, st, now, e)) { learned(l.id); return; }
@@ -67,10 +92,13 @@ export default function register(ui, game) {
     if (!next) { if (save.on) finish(); else { cur = null; lead(null); if (save.at) { save.at = null; write(); } } return; }
     if (next.id !== save.at) { save.at = next.id; bag = {}; write(); }
     cur = next; lead({ goal: next.goal });
+    /* 光顾着锄地：锄了三格就把种子递到手上 */
+    const seed = handSeed(cur, save.hits, game.tool); if (seed) game.setTool(seed);
   }
   function learned(id) {
     const skipped = save.skip.includes(id);
     save.at = null; write(); cur = null; lead({ goal: null });
+    dress();
     if (skipped) { think(true); return; }
     hold = Date.now() + PAY_MS; if (id !== 'sell') sfx('coin');
     pay(payoff(id, { ...bag, name: itemName }));
@@ -78,7 +106,7 @@ export default function register(ui, game) {
   }
   function skip() {
     if (!cur) return;
-    sfx('tab'); save.skip = [...save.skip, cur.id]; save.at = null; write(); cur = null; think(true); tick();
+    sfx('tab'); save.skip = [...save.skip, cur.id]; save.at = null; write(); cur = null; dress(); think(true); tick();
   }
 
   // ================================================================ 教学条
@@ -124,7 +152,7 @@ export default function register(ui, game) {
     /* 上面一行：这是哪一课，一共几课，学到第几课（一课一小格） */
     head.hidden = !!m.plain; name.textContent = ''; pips.textContent = '';
     const now = lessonOf(save.at); if (now && !m.plain) name.append(anyIcon(now.icon), h('b', null, now.name));
-    pips.hidden = !!save.tail || save.list.length < 2;
+    pips.hidden = !!save.tail || !!save.one || save.list.length < 2;
     if (!pips.hidden) { const e = env(); for (const id of save.list) { const l = lessonOf(id); if (l) pips.appendChild(h('i', { class: [(save.skip.includes(id) || finished(l, save, game.state, game.now(), e)) && 'on', id === save.at && 'cur'] })); } }
     seat();
     if (was !== strip.dataset.key) { strip.classList.remove('pop'); void strip.offsetWidth; strip.classList.add('pop'); }
@@ -179,7 +207,7 @@ export default function register(ui, game) {
   /** 面板开着：该点哪儿 */
   function inPanel(p) {
     const s = cur && cur.goal && cur.goal.step, want = s && (s.panel || PANEL_OF[s.spot]), q = (sel) => p.el.querySelector(sel), t = Date.now();
-    if (p.name === 'lessons' || p.name === 'look') return null;
+    if (p.name === 'choose' || p.name === 'look') return null;
     /* 锻造台和裁缝台是同一个面板：开错了台子，要做的那一行就不在里头 */
     if (p.name !== want || (p.name === 'craft' && !q('[data-key="' + s.row + '"]'))) {
       const got = p.name === 'xmas' && q('.tn-x-acts .tn-btn'); if (got) return { el: got, text: '收好' };
@@ -226,38 +254,41 @@ export default function register(ui, game) {
     if (p !== tick.p) { tick.p = p; panelAt = Date.now(); }
     mini.hidden = !(save.fold && (save.on || save.tail));
     const quiet = Date.now() < hold;
+    /* 开场走完：手头没开着东西了，摆出三张大画 */
+    if (pickSoon && !quiet && !f && !p) { pickSoon = false; ui.open('choose'); return; }
     if (quiet) panelWas = p ? p.el : null;
     if (f || p || quiet || !(cur || bye || offer)) {
       show(null); aim(!cur || quiet ? null : f ? inFishing(f) : p ? inPanel(p) : null);
       /* 老号：从不自己弹面板。只有最要紧的四件事里还差两件以上的，等手头没开着东西的时候在条上问一次 */
-      if (want && !f && !p && Date.now() - panelAt > 2000) { want = false; if (!save.asked) { save.asked = true; write(); offer = true; } }
+      if (want && !f && !p && Date.now() - panelAt > 2000 && !(ui.today && ui.today.busy())) { want = false; if (!save.asked) { save.asked = true; write(); offer = true; } }
       return;
     }
     if (offer) { aim(null); show({ key: 'offer', plain: true, pic: 'walk', text: '要一步一步带你玩吗？', btns: [{ label: '好，教我', onClick: () => begin(false) }, { label: '我会玩', kind: 'plain', onClick: stop }] }); return; }
     if (bye) {
-      const card = document.querySelector('.tn-w-card');
+      const card = document.querySelector('.tn-w-card'), one = byeOf === 'one';
       if (Date.now() > bye) { bye = 0; aim(null); show(null); return; }
-      show({ key: 'bye', plain: true, pic: 'follow', text: '都学会了，真厉害！', say: '以后想不起做什么，就看左上角', btns: [{ label: '知道了', onClick: () => { bye = 0; tick(); } }] });
+      if (one) { show({ key: 'bye', plain: true, pic: 'contest', text: '会了，真能干！', btns: [{ label: '再挑一个', icon: 'pix:next', onClick: choose }, { label: '自己玩', kind: 'plain', onClick: () => { bye = 0; tick(); } }] }); aim(null); return; }
+      show({ key: 'bye', plain: true, pic: 'follow', text: '想不起做什么，看这儿', btns: [{ label: '知道了', onClick: () => { bye = 0; tick(); } }] });
       aim(card && !card.hidden ? { el: card, text: '点一下，自己走过去', dir: 'left' } : null); return;
     }
     const g = guide(), e = g ? g.env() : {}, s = cur.goal && cur.goal.step;
-    const m = moment({ id: cur.id, goal: cur.goal, scene: e.scene || 'town', info: g ? g.info() : {}, tool: game.tool, slot: (t) => ui.hud.slots().indexOf(t) + 1, place: ui.way.place(s), hits: save.hits });
+    const m = moment({ id: cur.id, goal: cur.goal, scene: e.scene || 'town', info: g ? g.info() : {}, tool: game.tool, slot: (t) => ui.hud.slots().indexOf(t) + 1, place: ui.way.place(s), hits: save.hits, walked: !save.fresh || !!save.walked });
     if (!m) { show(null); aim(null); return; }
-    if (coarse()) { m.keys = []; if (cur.id === 'walk') { m.text = '点地面，走两步试试'; m.say = ''; } }
-    if (m.open) m.btns = [{ label: '去挑', icon: 'star', onClick: () => ui.open(m.open) }];
-    if (!m.say && !m.btns && cur.goal) m.parts = cur.goal.parts;
+    if (coarse()) m.keys = [];
+    if (m.open) m.btns = [{ label: '去挑', icon: m.open === 'look' ? 'shirt' : 'star', onClick: () => ui.open(m.open) }];
+    if (!m.say && !m.btns && cur.goal && m.key !== 'walk') m.parts = cur.goal.parts;
     show(m); seat();
     aim(m.at && m.at.slot ? { el: slotEl(m.at.slot), dir: 'down' } : m.at && m.at.hud ? { el: document.querySelector('.tn-v-craftsb'), dir: 'left' } : null);
   }
 
-  /* 走路那一课：真的走出去一段才算；按着的键亮起来 */
+  /* 头一回走路：真的走出去一小段，按键的提示才收掉；按着的键亮起来 */
   let px0 = null, gone = 0;
   function walked() {
-    if (!cur || cur.id !== 'walk' || isOpen()) { px0 = null; return; }
+    if (!save.fresh || save.walked || isOpen()) { px0 = null; return; }
     const p = game.world.player; if (!p) return;
     if (px0) { const d = Math.hypot(p.x - px0[0], p.y - px0[1]); if (d < 60) gone += d; }
     px0 = [p.x, p.y];
-    if (gone >= WALK_PX) { gone = 0; save.hits = { ...save.hits, walk: 1 }; write(); think(true); }
+    if (gone >= WALK_PX) { save.walked = true; write(); }
   }
   const CODE = { KeyW: 'W', ArrowUp: 'W', KeyA: 'A', ArrowLeft: 'A', KeyS: 'S', ArrowDown: 'S', KeyD: 'D', ArrowRight: 'D' };
   const lit = (e, on) => { const k = CODE[e.code]; if (k && !strip.hidden) line.querySelectorAll('.tn-l-wasd [data-k="' + k + '"]').forEach((b) => { b.classList.toggle('down', on); if (on) b.classList.add('ok'); }); };
@@ -276,32 +307,49 @@ export default function register(ui, game) {
     think(true); tick();
   });
   game.on('scene', () => { think(true); });
+  /* 钟敲响了（party.js 会说一声）：这一课就算会了，等着开玩就好 */
+  game.on('ring', () => { if (save.on && !(save.hits.bell > 0)) { save.hits = { ...save.hits, bell: 1 }; write(); think(true); tick(); } });
 
-  // ================================================================ 开课那一张
-  ui.registerPanel('lessons', () => {
+  // ================================================================ 挑一个玩：三张大画
+  ui.registerPanel('choose', () => {
     const stage = createScenes(game);
-    let chose = false;
-    return openPanel({ name: 'lessons', title: '欢迎来到扎啤小镇', icon: 'home', width: 306, coins: false, cls: 'tn-l-start', onClose: () => { stage.stop(); if (!chose && !save.asked) { save.asked = true; write(); } },
-      render(body) {
-        body.appendChild(h('figure', { class: 'tn-v-day' }, stage.canvas('day'),
-          h('figcaption', { class: 'tn-v-daycap' }, DAY.map((t, i) => h('span', { style: { left: (DAY_STOPS[i] / DAY_W * 100).toFixed(2) + '%' } }, h('b', { class: 'tn-num' }, String(i + 1)), t)))));
-        body.appendChild(h('div', { class: 'tn-l-course', 'aria-hidden': 'true' }, COURSE.filter((l) => !['walk', 'farm', 'harvest', 'sell'].includes(l.id)).map((l) => h('span', null, h('i', { class: 'tn-inset' }, anyIcon(l.icon)), l.name))));
+    let page = 0, chose = false;
+    return openPanel({ name: 'choose', title: '挑一个玩', icon: 'star', width: 336, coins: false, cls: 'tn-l-choose', onClose: () => { stage.stop(); if (!chose && !save.on) { bye = Date.now() + BYE_MS; byeOf = 'card'; } },
+      render(body, panel) {
+        const all = choices(game.state, game.now(), env()), n = Math.max(1, Math.ceil(all.length / 3));
+        const list = all.slice(page * 3, page * 3 + 3); for (let i = 0; list.length < 3 && i < page * 3 && all[i]; i++) list.push(all[i]);     /* 最后一页不满三张：从头补 */
+        body.appendChild(h('div', { class: 'tn-l-picks' }, list.map((l) => {
+          const b = h('button', { type: 'button', class: ['tn-l-pick', l.ok && 'ok'], dataset: { key: 'pick:' + l.id } },
+            stage.canvas(l.pic, 1, 'tn-l-big'), h('span', { class: 'tn-l-pname' }, anyIcon(l.icon), h('b', null, l.name), l.ok ? h('i', { class: 'tn-l-pok' }, uiIcon('check')) : null));
+          b.addEventListener('click', () => { chose = true; sfx('click'); learn(l.id); });
+          return b;
+        })));
         body.appendChild(h('div', { class: 'tn-l-foot' },
-          button({ label: '我会玩', kind: 'plain', onClick: () => { chose = true; stop(); ui.close(); } }),
-          button({ label: '开始，一步一步教我', kind: 'primary', class: 'tn-l-go', onClick: () => { chose = true; begin(false); } })));
+          n > 1 ? h('span', { class: 'tn-l-dots', 'aria-hidden': 'true' }, Array.from({ length: n }, (_, i) => h('i', { class: i === page && 'on' }))) : null,
+          n > 1 ? button({ label: '换三张', icon: 'pix:dice', kind: 'plain', class: 'tn-l-more', onClick: () => { sfx('tab'); page = (page + 1) % n; panel.rerender(); } }) : null));
       } });
   });
 
   ui.lessons = {
     /** 正在教（没收起来）：信和提示先别抢着说话 */
     on: () => !!save.on && !save.fold,
-    /** 这个号要不要一进来就问「开始」：没问过、也没怎么玩过 */
-    fresh: () => !save.asked && missing(game.state) >= 4,
-    begin, stop,
+    /** 正在开场（界面还没出全）：别的东西先别抢着说话 */
+    fresh: () => !!save.fresh,
+    begin, stop, learn, choose,
     /** G：教的时候是收起 / 接着学 */
     key: () => { if (!(save.on || save.tail && cur)) return false; fold(!save.fold); return true; },
-    now: () => ({ on: !!save.on, tail: !!save.tail, fold: !!save.fold, at: save.at, goal: cur && cur.goal, hits: save.hits, list: save.list, offer }),
+    now: () => ({ on: !!save.on, tail: !!save.tail, fold: !!save.fold, at: save.at, goal: cur && cur.goal, one: save.one || null, hits: save.hits, list: save.list, offer, fresh: !!save.fresh }),
   };
+  /* 一点没玩过：不问、不弹，直接开始带。要赶在第一次画界面之前，免得先闪出来再藏回去 */
+  if (brandNew(game.state) && save.v !== 2) {
+    Object.assign(save, { on: true, one: null, tail: false, all: false, fold: false, at: null, hits: {}, skip: [], asked: true, fresh: true, walked: false });
+    save.v = 2; save.list = ['harvest', 'sell', 'egg', 'farm']; write();
+  }
+  /* 以前的课表学到一半的：按现在的四步接着来 */
+  else if (save.v !== 2) { save.v = 2; if (save.on) { save.at = null; save.list = plan(save, game.state, game.now(), {}); } }
+  /* 自己挑的那一件，隔了一天还没学完：不拖着，今天想玩什么再说（开场那四步接着走） */
+  if (save.on && save.one && game.state && game.rules.dayIndex(game.now()) > (game.state.staminaDay || 0)) { Object.assign(save, { on: false, one: null, at: null, list: [] }); write(); }
+  dress();
   Promise.resolve(ui.ready).then(() => {
     mount(); panelAt = Date.now();
     want = !save.asked && !save.on && missing(game.state) >= 2;

@@ -1,7 +1,8 @@
 /* 换衣服 / 捏人：左边一个放大的小人（原地走路，能转方向），右边六行：肤色、发型、发色、上衣、裤子、帽子。
    每行一排能直接点的色块（发型、帽子是小脑袋）。游客还能改名字；联网模式下名字就是账号名，只读。
    上衣 / 裤子 / 帽子没解锁的上锁（rules.wardrobeOf）：要先“穿上”裁缝做的衣服。背包里有衣服时，下面列出来能直接穿上（动作 wear）。
-   “就这样”保存：set_look / set_name。入口是家里的衣柜；新号第一次进来由 guide.js 用 ui.open('look', { first: true }) 打开，标题换成“你是谁？”。 */
+   “就这样”保存：set_look / set_name。入口是家里的衣柜，和「挑一个玩」里的「换个样子」。新号不自动打开（长相先按账号随手配一身）；
+   ui.open('look', { first: true }) 是捏人的那一版，标题换成“你是谁？”，留着给要先取名字的地方用。 */
 import { h, openPanel, uiIcon, itemIcon, button, tooltip, sfx, currentPanel, itemName, divider } from './core.js';
 
 function useCss() {
