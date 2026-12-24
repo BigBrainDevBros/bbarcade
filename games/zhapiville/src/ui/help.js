@@ -21,7 +21,7 @@ const DAY = ['锄地', '播种', '浇水', '收菜', '卖钱'];
 // 图标：item: 物品，ui: 图标，pix: 就地画的小图，prop: 场景里的东西，key: 键帽，> 是小箭头
 const PAGES = [
   { id: 'pat', t: '蛋和小动物', s: [[['pix:nest', 'pix:egg'], '自家门口的窝里有颗蛋'], [['ui:hand', '>', 'ui:heart'], '每天摸一下，热一点'], [['pix:bell', 'item:rod', '>', 'pix:egg'], '做完今天的小事，也热一点'], [['pix:egg', '>', 'pix:paw'], '热够了就破壳，跟着你走']] },
-  { id: 'bell', t: '敲钟', s: [[['pix:bell'], '喷泉边上的钟，谁都能敲'], [['ui:friends'], '全镇的人跑过来玩一小局'], [['ui:star', 'ui:heart', '>', 'ui:coin'], '玩完大家都有奖']] },
+  { id: 'bell', t: '敲钟', s: [[['pix:bell'], '喷泉边上的钟，自己镇的才敲得响'], [['ui:friends'], '全镇的人跑过来玩一小局'], [['ui:star', 'ui:heart', '>', 'ui:coin'], '玩完大家都有奖']] },
   { id: 'stamina', t: '体力', s: [[['item:hoe', 'item:can', 'item:rod'], '每天前一段，经验是满的'], [['ui:stamina', '>', 'pix:xp'], '用完了接着玩，经验慢一半'], [['item:grilled_fish', '>', 'ui:stamina'], '吃点东西就补回来']] },
   { id: 'cook', t: '做饭', s: [[['prop:stove'], '家门口就有灶台'], [['item:potato', '>', 'item:roast_potato'], '放进菜，做成饭'], [['item:roast_potato', '>', 'ui:stamina'], '吃了补力气，也能卖']] },
   { id: 'trade', t: '买卖', s: [[['ui:coin'], '收购站：马上拿钱，便宜点'], [['ui:market'], '交易行：卖给别的玩家'], [['item:turnip', '>', 'ui:coin'], '价钱自己定，有人买才算']] },

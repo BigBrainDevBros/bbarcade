@@ -10,7 +10,7 @@
    出错就只关掉这一块：钟还在，别的照常玩。 */
 import { TILE, Z, zOf } from '../engine/gfx.js';
 import { T as G } from './maps.js';
-import { PARTY } from '../data/content.js';
+import { PARTY, townName } from '../data/content.js';
 import { STAR, BOSS, slimePlan, starPlan } from '../rules/party.js';
 import { createFun } from '../net/fun.js';
 import { createLit, nightOf } from './lit.js';
@@ -341,7 +341,11 @@ function make(ctx, near) {
   }
 
   /* ---------------- 敲钟 ---------------- */
+  /** 这口钟是别的镇的：那个镇叫什么；是自己镇的就是 '' */
+  const foreign = () => { const mine = String((game.state && game.state.town) || ''), t = wantTown(); return mine && t && t !== mine ? townName(t) : ''; };
+  const notMine = (n) => '这是' + n + '的钟，回自己镇敲';
   function ring(which) {
+    const n = foreign(); if (n) { game.ui.toast(notMine(n), 'info'); return false; }
     const f = bindHere(), w = f.waitMs(), v = f.view();
     if (w > 0) { if (v.phase === 'after') game.ui.toast('歇一下，' + Math.ceil(w / 1000) + ' 秒以后再敲', 'info'); else game.ui.toast('这一局还没完', 'info'); return false; }
     if (!which) { if (self.picker) return self.picker(); which = (game.state && game.state.party && game.state.party.n % 2) ? 'slime' : 'star'; }
@@ -349,7 +353,7 @@ function make(ctx, near) {
     game.emit('ring');
     player.play('use', 260); return true;
   }
-  function bellHint() { const f = bindHere(), v = f.view(); if (v.phase === 'after') return { text: '钟 · 歇一下', can: false }; return v.phase === 'none' ? { text: '敲钟玩一局', can: true } : { text: PARTY.games[v.game].name, can: false }; }
+  function bellHint() { const f = bindHere(), v = f.view(), n = foreign(); if (n) return { text: notMine(n), can: false }; if (v.phase === 'after') return { text: '钟 · 歇一下', can: false }; return v.phase === 'none' ? { text: '敲钟玩一局', can: true } : { text: PARTY.games[v.game].name, can: false }; }
 
   /* ---------------- “去”：走回广场。在家、野外就一道门一道门地走出来，在大广场就坐电车 ---------------- */
   function go() {

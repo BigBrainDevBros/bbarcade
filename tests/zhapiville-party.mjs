@@ -119,7 +119,8 @@ const sendsOf = (uid) => S.calls.filter((c) => c.kind === 'channel' && c.op === 
 async function crowd(n, more = {}) {
   const ps = [];
   for (let i = 0; i < n; i++) { const p = await enter({ name: '住户' + (all.length + 1), ...more }); p.fun = p.b.fun; p.seen = []; p.fun.on((e) => p.seen.push(e)); ps.push(p); }
-  for (const p of ps) p.fun.join('T1');
+  /* 只有自己镇的人敲得响：镇满了会分到 T2 去，这里都算住在 T1 */
+  for (const p of ps) { p.st.town = 'T1'; if (p.row()) p.row().town = 'T1'; p.fun.join('T1'); }
   await run(3000);
   return ps;
 }

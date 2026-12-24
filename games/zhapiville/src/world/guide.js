@@ -174,7 +174,7 @@ export function createGuide({ gfx, art, game, w, base }) {
   function locate(s) {
     const scene = w.cur(), id = scene.map.id;
     if (id !== 'home' && w.atlas && w.regions && scene.map.key) return locateFar(scene, s);
-    const away = id === 'town' && w.view.visiting && (s.own || s.cells || s.points || s.scene !== 'town');
+    const away = id === 'town' && w.view.visiting && (s.own || s.spot === 'bell' || s.cells || s.points || s.scene !== 'town');
     if (s.scene && (s.scene !== id || away)) return hop(scene, id, s.scene);
     if (s.exit) return exitTo(scene, s.exit);
     return locateIn(scene, s, null);
@@ -210,8 +210,8 @@ export function createGuide({ gfx, art, game, w, base }) {
   }
   function locateFar(scene, s) {
     const from = placeKey(scene), { atlas } = w;
-    /* 串门的时候，收购站、水边这些谁都能用的，就用眼前这个镇的 */
-    const here = scene.map.id === 'town' && w.view.visiting && s.scene === 'town' && !s.own && !s.cells && !s.points;
+    /* 串门的时候，收购站、水边这些谁都能用的，就用眼前这个镇的；钟只能敲自己镇的 */
+    const here = scene.map.id === 'town' && w.view.visiting && s.scene === 'town' && !s.own && s.spot !== 'bell' && !s.cells && !s.points;
     const kind = s.exit || s.scene, dest = here ? from : atlas.keyOf(kind === 'home' ? 'town' : kind, myTown());
     const all = atlas.route(from, dest, towns()); if (!all) return null;
     const stop = rideFrom(from, all, dest); riding = !!stop;
