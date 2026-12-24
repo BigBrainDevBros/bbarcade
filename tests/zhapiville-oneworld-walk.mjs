@@ -22,7 +22,7 @@ const nb = (town, slot, name) => ({ uid: town + slot, name, slot, town, look: {}
 const PEOPLE = { T1: [nb('T1', 0, '阿禾')], T2: [nb('T2', 1, '木木'), nb('T2', 4, '小满')] };
 const page = await openPage({ GAME, modules: path.resolve(process.argv[3]), save, now: NOW, wire(game) {
   const b = game.backend, P = b.presence, own = b.town.members;
-  b.town.list = async () => [1, 2, 3, 4].map((n) => ({ id: 'T' + n, pop: 3 }));
+  b.town.list = async () => [7777, 1, 2, 4].map((n) => ({ id: 'T' + n, pop: 3 }));
   b.town.members = async (t) => (t && t !== 'T1' ? PEOPLE[t] || [] : [...(await own.call(b.town)), ...PEOPLE.T1]);
   b.home.get = async (uid) => ({ uid, name: uid, items: [] });
   Object.assign(P, { onPeers: (fn) => { peersIn = fn; return () => {}; }, update: (x) => { stood = x; sent.push({ room: rooms.at(-1), ...x }); }, join: (k) => { rooms.push(k); watching = []; }, move: (k) => { rooms.push(k); }, leave: () => {}, watch: (l) => { watching = l.slice(); } });
@@ -64,7 +64,7 @@ const ride = async (o) => { const p = w.travel(o); await go(2200); return p; };
 const gate = (t, slot) => w.outdoor.mapOf('town:' + t).plots[slot].gate;
 
 section('一打开');
-{ const g = gate('T1', 2); ok(w.place === 'town:T1' && w.scene === 'town' && Math.hypot(me.x - g.x, me.y - g.y - 12) < 1, '站在自己家地门口'); ok(rooms.at(-1) === 'town:T1' && w.outdoor.count === 4, '进的是自己镇的频道，知道一共有四个镇'); }
+{ const g = gate('T1', 2); ok(w.place === 'town:T1' && w.scene === 'town' && Math.hypot(me.x - g.x, me.y - g.y - 12) < 1, '站在自己家地门口'); ok(rooms.at(-1) === 'town:T1' && w.outdoor.count === 4, '进的是自己镇的频道，知道路修到四号镇：中间空一个号没关系，名单里混进来的 T7777 不算'); }
 
 section('从自己镇走到 2 号镇（穿过大路和广场）');
 {

@@ -315,8 +315,10 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   }
   /* 一共有几个镇：路修到哪儿看这个 */
   async function countTowns() {
-    const l = await ask(() => B().town.list(), []); let n = Math.max(out.count, atlas.townNo(myTown()), 1);
-    if (Array.isArray(l)) for (const t of l) n = Math.max(n, atlas.townNo(t && (t.id || t.town)));
+    const l = await ask(() => B().town.list(), []); let n = Math.max(out.count, 1);
+    /* 镇是一个接一个开的。名单里冒出个离得老远的号（库里真有过 T7777），那是写错的：路不能为它修出去几千里。中间空几个（人搬走了）没关系 */
+    if (Array.isArray(l)) for (const k of l.map((t) => atlas.townNo(t && (t.id || t.town))).sort((a, b) => a - b)) if (k <= n + 4) n = Math.max(n, k);
+    n = Math.max(n, atlas.townNo(myTown()));
     if (out.setTowns(n) && cur && cur !== house) unstick();
   }
   /* 一个地方刚搭好：该有的都给它摆上 */
