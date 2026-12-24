@@ -2,6 +2,8 @@
 .tn-k-card { position: absolute; left: 50%; top: calc(6 * var(--u) + env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: calc(5 * var(--u)); padding: 0 calc(3 * var(--u)) calc(1 * var(--u)) calc(2 * var(--u)); background: none; color: var(--text); font: inherit; font-weight: 800; line-height: 1; cursor: pointer; pointer-events: auto; white-space: nowrap;
   border-style: solid; border-color: transparent; border-width: calc(4 * var(--u)); border-image: url(../../assets/ui/card.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; }
 .tn-k-card[hidden], .tn-story-on .tn-k-card { display: none; }
+/* 到了一个新地方、工程修好了，顶上要放牌子：钥匙先让几秒 */
+:has(> .tn-pl:not([hidden])) .tn-k-card, :has(> .tn-g-ban) .tn-k-card { visibility: hidden; }
 .tn-k-card:focus { outline: none; } .tn-k-card:focus-visible { outline: calc(1 * var(--u)) solid var(--orange); outline-offset: calc(1 * var(--u)); }
 .tn-k-key { display: block; width: calc(54 * var(--u)); height: calc(21 * var(--u)); object-fit: contain; image-rendering: pixelated; }
 .tn-k-body { display: flex; flex-direction: column; align-items: flex-start; gap: calc(3 * var(--u)); }
