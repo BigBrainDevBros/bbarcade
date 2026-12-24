@@ -30,6 +30,7 @@ import { stationQuote } from './station.js';
 import { luxBuy } from './lux.js';
 import { ticketOn, abroad, ticketMut, gatherIn, huntIn } from './ticket.js';
 import { luxSells, luxPrice, luxTier, FARE } from '../data/shop.js';
+import { goodBike, bikeView, bikePark, bikeRide } from './bike.js';
 import { goodStory, storyView, storyRead } from './story.js';
 
 import { goodVillage, bread, swap, wish, villageLevel, levelFor, villageView, eventView, eventNow, eventMobs, forecast, mobTier, tierDef, heartsOf, isNight } from './village.js';
@@ -54,6 +55,7 @@ export { playedDay, petView, todayView, partyView, storyView };
 export { stationQuote, luxSells, luxPrice, luxTier, FARE, ticketOn, abroad };
 // 村庄等级、小活动
 export { villageLevel, levelFor, villageView, eventView, eventNow, eventMobs, forecast, mobTier, tierDef, heartsOf, isNight };
+export { bikeView };
 
 export const STATE_VERSION = 1;
 
@@ -77,6 +79,7 @@ const ACTIONS = {
   lux_buy: luxBuy,
   // 面包房、集市棚、流星夜许愿
   bread, swap, wish,
+  bike_park: bikePark, bike_ride: bikeRide,
 };
 
 /** trial_end：结束体验日。换日以后界面发一个（apply 开头已经结束了，这里只是让状态落地）；体验日里发 = 不体验了。 */
@@ -138,6 +141,7 @@ export function newState({ uid, name, look, town, slot, now } = {}) {
     trial: newTrial(now),
     // 门口的蛋、今天的小事（null = 今天还没动过）、敲钟
     pet: newPet(), today: null, party: goodParty(null), story: goodStory(null),
+    bike: null,
   };
 }
 /** 新玩家的地里先长好的那几格 */
@@ -222,6 +226,7 @@ export function normalize(st) {
   out.pet = goodPet(out.pet);
   out.today = goodToday(out.today);
   out.party = goodParty(out.party);
+  out.bike = goodBike(out.bike);               // 以前的存档没有 → null = 车停在家里
   out.story = goodStory(out.story);
   const vil = goodVillage(out.village); if (vil) out.village = vil; else delete out.village;
   if (!(out.xpBit > 0 && out.xpBit < 1)) delete out.xpBit;

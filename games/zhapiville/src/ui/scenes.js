@@ -9,7 +9,7 @@ import { paintPix } from './pix.js';
 import { paintRing } from './full.js';
 import { ASSET_V } from '../engine/gfx.js';
 
-const FILES = { terrain: 'terrain', props: 'props', crops: 'crops', combat: 'combat', fx: 'fx', items: 'items', icons: 'ui_icons', shoes: 'shoes' };
+const FILES = { terrain: 'terrain', props: 'props', crops: 'crops', combat: 'combat', fx: 'fx', items: 'items', icons: 'ui_icons', shoes: 'shoes', bike: 'bike' };
 const BASE = new URL('../../assets/', import.meta.url);
 export const SCENE_W = 64, SCENE_H = 44, DAY_W = 284, DAY_H = 66;
 const INK = '#2B2228', CREAM = '#FFF4DF', PAPER = '#F1DDB9', SHADE = '#E8D7B0', ORANGE = '#F0A04B', GOLD = '#F0C04B', WOOD = '#B07A4F', WOOD_L = '#D29A68', WOOD_D = '#7E5131', GREEN = '#7CC576';
@@ -72,6 +72,12 @@ class Brush {
     if (dir === 'left') { g.translate(cx * 2, 0); g.scale(-1, 1); }
     g.drawImage(sp.canvas, sp.x, sp.y, sp.w, sp.h, cx - 12, foot - sp.h + 2, sp.w, sp.h);
     g.restore();
+  }
+  /** 骑着车的人：轮子着地的那一点；n 第几拍脚踏 */
+  ride(look, dir, n, cx, foot) {
+    const w = this.game.world, side = dir === 'left' || dir === 'right', sp = w && w.bike ? w.bike.sprite(look, side ? 'side_' + (Math.floor(n) % 8) : dir + '_' + (Math.floor(n / 2) % 4)) : null; if (!sp) return;
+    const g = this.g; cx = Math.round(cx); foot = Math.round(foot); this.shadow(cx, foot, side ? 28 : 12);
+    g.save(); if (dir === 'left') { g.translate(cx * 2, 0); g.scale(-1, 1); } g.drawImage(sp.canvas, sp.x, sp.y, sp.w, sp.h, cx - sp.ax, foot - sp.ay, sp.w, sp.h); g.restore();
   }
   shadow(cx, foot, w = 14) { const g = this.g; g.fillStyle = 'rgba(43,34,40,.28)'; g.fillRect(cx - w / 2 + 1, foot - 1, w - 2, 1); g.fillRect(cx - w / 2, foot, w, 1); g.fillRect(cx - w / 2 + 1, foot + 1, w - 2, 1); }
   /** 头顶的小气泡，里面一样东西；x,y 是气泡尖 */
@@ -413,6 +419,15 @@ const SCENES = {
     const f = (c - 0.9) / 1.1;
     if (f > 0) { d.who(PALS[1], f < 1 ? 'walk' : 'use', f < 1 ? 'left' : 'down', f < 1 ? t * 8 : 0, lerp(78, 44, f), 30); d.who(PALS[0], f < 1 ? 'walk' : 'use', f < 1 ? 'left' : 'down', f < 1 ? t * 8 + 2 : 0, lerp(84, 55, (c - 1.1) / 1.2), 42); }
     d.who(me, c < 0.9 ? 'use' : 'idle', c < 0.9 ? 'left' : 'down', c < 0.9 ? (c > 0.4 ? 1 : 0) : t * 2, 33, 42);
+  } },
+  // 从家门口骑出去，一路按铃
+  bike: { still: 1.5, draw(d, t, me) {
+    d.grass(0, 32); d.floor(['dirt_15_a', 'dirt_15_b', 'dirt_15_d'], 0, 28);
+    const go = seq(t * 26, 144), side = (x, f) => d.prop(f, x, 27);
+    for (let i = 0; i < 2; i++) { const o = i * 144 - go; side(18 + o, 'house_c'); side(48 + o, 'fence_h'); side(64 + o, 'fence_h'); side(86 + o, 'lamp'); side(108 + o, 'deco_flower_a'); side(126 + o, 'fence_h'); }
+    d.ride(me, 'right', t * 7, 30, 41);
+    for (let i = 0; i < 2; i++) { const p = seq(t * 2 + i / 2, 1); d.rect(15 - p * 9, 40 - p * 3, 2, 2, 'rgba(255,244,223,' + (0.8 - p * 0.8).toFixed(2) + ')'); }
+    const c = seq(t, 2.4); if (c > 1.2 && c < 1.9) for (let i = 0; i < 3; i++) { const r = 3 + i * 3 + beat(c, 10) % 2, a = 'rgba(255,241,168,' + (1 - i * 0.28).toFixed(2) + ')'; for (let y = -2 - i; y <= 2 + i; y++) d.rect(46 + r - Math.round(y * y / (4 + i * 3)), 17 + y, 1, 1, a); }
   } },
   // 镜子前面换一身：衣服、头发一下一个样
   look: { still: 0.4, draw(d, t, me) {

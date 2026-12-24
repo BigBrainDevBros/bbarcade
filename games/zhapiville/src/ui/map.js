@@ -20,6 +20,9 @@ const ARROW = ['....#....', '...#w#...', '...#w#...', '..#wrw#..', '..#wrw#..', 
 const HOUSE = ['....#....', '...#r#...', '..#rrr#..', '.#rrrrr#.', '#rrrrrrr#', '.#wwwww#.', '.#wwdww#.', '.#wwdww#.', '.#######.'];
 const FLAG = ['.####..', '#lyyy#.', '#lyyyY#', '#lyYY#.', '#w##...', '#w#....', '#w#....', '.#.....'];
 const DOT = ['.##.', '#ly#', '#yY#', '.##.'];
+/* 自己的车：四周自动描一圈奶油色，压在哪种地上都看得清 */
+const BIKE = ((l) => { const at = (x, y) => (l[y] || '')[x] || '.', near = (x, y) => [[0, -1], [0, 1], [-1, 0], [1, 0]].some(([i, j]) => at(x + i, y + j) !== '.'); return Array.from({ length: l.length + 2 }, (_, y) => Array.from({ length: l[0].length + 2 }, (__, x) => { const c = at(x - 1, y - 1); return c !== '.' ? c : near(x - 1, y - 1) ? 'w' : '.'; }).join('')); })(
+  ['.......##..', '..rrr...#..', '...######..', '.##..##.##.', '#ww#.#.#ww#', '#ww#...#ww#', '.##.....##.']);
 const TINT = { '#': INK, w: '#FFF4DF', r: '#D9483B', d: '#A8703F', l: '#FFF0A8', y: '#F7C948', Y: '#E09A2B' };
 export const turn = (rows, dir) => {              /* 箭头朝上画的，转到人脸朝的那边 */
   const n = rows.length, m = rows[0].length;
@@ -91,6 +94,12 @@ export default function register(ui, game) {
     return { x: c.p.x + w.player.x / 16, y: c.p.y + w.player.y / 16, dir: w.player.dir || 'down', inside: false };
   }
   const home = () => (game.state && Number.isInteger(game.state.slot) ? doorOf(myTown(), game.state.slot) : null);
+  /* 自己的车停在哪儿：在外头就是那个地方，在家就在房子旁边；正骑着就不标 */
+  function bike() {
+    const b = W().bike && W().bike.where(); if (!b) return null;
+    if (b.home) { const m = getChart().map('town:T' + myTown()), q = m && m.src.plots[game.state.slot]; return q ? { x: m.p.x + q.ox + 7, y: m.p.y + q.oy + 4, home: true } : null; }
+    const p = place(b.at); return p ? { x: p.x + b.x / 16, y: p.y + b.y / 16, home: false } : null;
+  }
   /* 附近看得见的真人；屋里的人不在街上 */
   function folk() {
     const w = W(), c = O() && O().cur, l = []; if (!c || !w.peers || String(w.place || '').startsWith('home')) return l;
@@ -134,9 +143,9 @@ export default function register(ui, game) {
   function miniDraw() {
     const m = me(); if (!m) return;
     const r = dpr(), cw = mm.cv.clientWidth, ch = mm.cv.clientHeight; if (!cw || !ch) return;
-    const s = 2 * r, k = MINI * r, f = folk(), hm = home(), gl = goal();
+    const s = 2 * r, k = MINI * r, f = folk(), hm = home(), gl = goal(), bk = bike();
     m.x = Math.round(m.x * MINI) / MINI; m.y = Math.round(m.y * MINI) / MINI;      /* 一个 CSS 像素一步 */
-    let sig = m.x + ',' + m.y + m.dir + cw + ch + r + towns() + (gl ? Math.round(gl.x) + ',' + Math.round(gl.y) : '');
+    let sig = m.x + ',' + m.y + m.dir + cw + ch + r + towns() + (gl ? Math.round(gl.x) + ',' + Math.round(gl.y) : '') + (bk ? 'b' + Math.round(bk.x * MINI) + ',' + Math.round(bk.y * MINI) : '');
     for (const p of f) sig += ';' + Math.round(p.x * MINI) + ',' + Math.round(p.y * MINI);
     if (sig === mm.sig) return; mm.sig = sig;
     const w = Math.round(cw * r), hh = Math.round(ch * r);
@@ -145,8 +154,9 @@ export default function register(ui, game) {
     getChart(); const v = clampView({ x: m.x, y: m.y, z: MINI }, extent(towns(), m.y), cw / MINI, ch / MINI), miss = draw(g, w, hh, v, 2);   /* 走到世界边上：图停住，人往边上走 */
     const X = (t) => (t.x - v.x) * k + w / 2, Y = (t) => (t.y - v.y) * k + hh / 2;
     /* 出了边就贴在边上，告诉你往哪边走 */
-    const pin = (rows, t, dy, stay) => { const a = rows[0].length * s / 2 + s, b = rows.length * s / 2 + s, x = X(t), y = Y(t) + dy * s, u = Math.max(a, Math.min(w - a, x)), v = Math.max(b, Math.min(hh - b, y)); if (stay || (u === x && v === y)) stamp(g, rows, u, v, s); };
+    const pin = (rows, t, dy, stay, low = 0) => { const a = rows[0].length * s / 2 + s, b = rows.length * s / 2 + s, x = X(t), y = Y(t) + dy * s, u = Math.max(a, Math.min(w - a, x)), v = Math.max(b, Math.min(hh - b - low, y)); if (stay || (u === x && v === y)) stamp(g, rows, u, v, s); };
     if (hm) pin(HOUSE, hm, -3, true);
+    if (bk) pin(BIKE, bk.home ? { x: hm.x + 11.5, y: hm.y } : bk, bk.home ? -3 : 0, !bk.home, 12 * r);      /* 在家：挨着小房子放，别叠在一块儿。出了下边就贴高一点，让开地名牌 */
     if (gl) pin(FLAG, gl, -4, true);
     for (const p of f) pin(DOT, p, 0, false);
     stamp(g, turn(ARROW, m.dir), X(m), Y(m), s);
@@ -189,10 +199,13 @@ export default function register(ui, game) {
     return l;
   }
   const people = new Map();
+  /* 大地图上的小车：和街上停着的那辆一模一样（颜色也是自己的） */
+  function wheels() { const p = pixels((W().bike && W().bike.frame()) || ''); const c = h('canvas', { width: p ? p.w : 1, height: p ? p.h : 1 }), g = p && c.getContext('2d'); if (g) g.putImageData(new ImageData(new Uint8ClampedArray(p.data), p.w, p.h), 0, 0); return c; }
   function walkers() {                 /* 会动的：自己、附近的人、指路的终点 */
     const b = big, m = me(), seen = new Set();
     const put = (id, x, y, make, z) => { seen.add(id); let p = people.get(id); if (!p) { p = { el: make(), min: 0, z }; p.el.hidden = true; people.set(id, p); b.pins.appendChild(p.el); } if (p.x !== x || p.y !== y) { p.x = x; p.y = y; b.dirty = true; } };
     const gl = goal(); if (gl) put('goal', gl.x, gl.y, () => { const c = h('canvas', { class: 'tn-mp-flag', width: 7, height: 8 }), g = c.getContext('2d'); if (g) stamp(g, FLAG, 3.5, 4, 1); return c; }, 4);
+    const bk = bike(); if (bk) put('bike', bk.x, bk.y, () => { const e = h('span', { class: 'tn-mp-bike' }, wheels()); tooltip(e, '你的自行车'); return e; }, 3);
     for (const p of folk()) put('p:' + p.uid, p.x, p.y, () => h('span', { class: 'tn-mp-peer' }, h('span', { class: 'tn-mp-face' }, avatar(p.look, { w: 18, h: 17 })), h('b', null, p.name)), 5);
     if (m) put('me', m.x, m.y, () => h('span', { class: 'tn-mp-me' }, h('span', { class: 'tn-mp-face' }, avatar((game.state && game.state.look) || W().player.look, { w: 18, h: 17 })), h('i')), 6);
     for (const [id, p] of people) if (!seen.has(id)) { p.el.remove(); people.delete(id); b.dirty = true; }
