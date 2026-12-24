@@ -1,0 +1,116 @@
+/* 敲钟玩一局：挑玩法的两张大图、有人敲钟的小卡、玩的时候顶上那一条、领奖台。
+   尺寸规矩和 ui.css 一样：1 美术像素 = --u，动画都用 steps()。 */
+.tn-z-pic { display: block; width: calc(var(--w) * var(--s, 2) * 1px); height: calc(var(--h) * var(--s, 2) * 1px); image-rendering: pixelated; flex: none; }
+/* 图外面的一圈墨边 */
+.tn-z-frame { position: relative; display: block; flex: none; line-height: 0; box-shadow: 0 calc(-1 * var(--u)) 0 var(--ink), 0 var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 0 var(--ink), var(--u) 0 0 var(--ink); margin: var(--u); }
+.tn-z-nm { max-width: 7em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ================================================================ 挑一个 */
+.tn-z-pips { display: inline-flex; gap: calc(1 * var(--u)); line-height: 0; }
+.tn-z-pips i { filter: grayscale(1); opacity: .3; line-height: 0; }
+.tn-z-pips i.on { filter: none; opacity: 1; }
+.tn-z-pips .tn-ico { --s: calc(var(--px) - 1); }
+.tn-z-two { display: grid; grid-template-columns: 1fr 1fr; gap: calc(4 * var(--u)); }
+#ui .tn-z-game { display: grid; justify-items: center; gap: calc(3 * var(--u)); min-height: 0; padding: calc(2 * var(--u)) 0 calc(2 * var(--u)); }
+.tn-z-game .tn-z-frame .tn-z-pic { --s: var(--px); }
+.tn-z-game:hover:not(:disabled) .tn-z-frame { filter: brightness(1.05); }
+.tn-z-game:disabled .tn-z-frame { filter: grayscale(.8); opacity: .7; }
+.tn-z-gn { display: flex; align-items: center; gap: calc(2 * var(--u)); font-size: 17px; }
+.tn-z-best { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); font-size: 14px; color: var(--orange2); }
+.tn-btn .tn-z-best .tn-ico { --s: 1; }
+
+/* ================================================================ 顶上正中 */
+.tn-z-top { position: absolute; left: 50%; top: calc(4 * var(--u)); transform: translateX(-50%); z-index: 17; pointer-events: none; width: max-content; }
+.tn-z-top[hidden], .tn-z-res[hidden] { display: none; }
+.tn-z-top button { pointer-events: auto; }
+.tn-z-tip { border-style: solid; border-color: transparent; border-image: url(../../assets/ui/tooltip.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; }
+.tn-has-panel .tn-z-top { visibility: hidden; }
+
+/* 有人敲钟 */
+.tn-z-call { position: relative; display: flex; align-items: center; gap: calc(3 * var(--u)); padding: 0 calc(1 * var(--u)) 0 0; animation: tn-z-in 240ms steps(6) both; }
+@keyframes tn-z-in { 0% { transform: translateY(calc(-60 * var(--u))); } 70% { transform: translateY(calc(2 * var(--u))); } 100% { transform: none; } }
+.tn-z-mid { display: grid; gap: calc(2 * var(--u)); justify-items: start; min-width: calc(36 * var(--u)); }
+.tn-z-t { font-size: 18px; font-weight: 800; line-height: 1.1; white-space: nowrap; }
+.tn-z-by { display: flex; align-items: center; gap: calc(1 * var(--u)); font-size: 13px; color: var(--muted); line-height: 1; margin-left: calc(-1 * var(--u)); }
+.tn-z-by .tn-z-pic { --s: 1; }
+.tn-z-by .tn-ava { margin: calc(-4 * var(--u)) 0 0; }
+.tn-z-act { display: flex; }
+#ui .tn-z-go { min-width: calc(34 * var(--u)); font-size: 16px; animation: tn-z-nudge 900ms steps(6) infinite; }
+@keyframes tn-z-nudge { 0%, 70%, 100% { transform: none; } 85% { transform: translateY(calc(-1 * var(--u))); } }
+.tn-z-ring { position: relative; display: grid; place-items: center; flex: none; width: calc(26 * var(--u)); height: calc(26 * var(--u)); }
+.tn-z-ringc { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.tn-z-ring b { position: relative; z-index: 1; font-size: 22px; font-weight: 800; line-height: 1; color: var(--text); }
+.tn-z-ring.hot b { color: var(--bad); }
+.tn-z-ring.beat { animation: tn-z-beat 300ms steps(5); }
+@keyframes tn-z-beat { 0% { transform: scale(1.2); } 100% { transform: none; } }
+#ui .tn-z-x { align-self: start; width: calc(9 * var(--u)); height: calc(9 * var(--u)); display: grid; place-items: center; padding: 0; border: 0; background: none; opacity: .55; margin: 0 calc(-2 * var(--u)) 0 calc(-3 * var(--u)); }
+.tn-z-x:hover { opacity: 1; }
+.tn-z-x .tn-ico { --s: 1; }
+/* 已经在广场上：只留图标、名字、倒数圈 */
+.tn-z-wait { display: flex; align-items: center; gap: calc(3 * var(--u)); border-width: calc(2 * var(--u)) calc(5 * var(--u)); font-size: 17px; font-weight: 800; animation: tn-up 160ms steps(4) both; }
+.tn-z-wait .tn-z-ring { margin: calc(-1 * var(--u)) calc(-2 * var(--u)) calc(-1 * var(--u)) 0; }
+
+/* 正在玩 */
+.tn-z-run { display: grid; gap: calc(2 * var(--u)); width: calc(128 * var(--u)); border-width: calc(3 * var(--u)) calc(5 * var(--u)); animation: tn-up 160ms steps(4) both; }
+.tn-z-line { display: flex; align-items: center; gap: calc(2 * var(--u)); }
+.tn-z-ic { margin: calc(-1 * var(--u)) 0 calc(-1 * var(--u)) calc(-1 * var(--u)); }
+.tn-z-bar, .tn-z-hp { position: relative; flex: 1; display: block; height: calc(8 * var(--u)); background: var(--ink); overflow: hidden;
+  clip-path: polygon(0 var(--u), var(--u) var(--u), var(--u) 0, calc(100% - var(--u)) 0, calc(100% - var(--u)) var(--u), 100% var(--u), 100% calc(100% - var(--u)), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - var(--u)) 100%, var(--u) 100%, var(--u) calc(100% - var(--u)), 0 calc(100% - var(--u))); }
+.tn-z-bar::before, .tn-z-hp::before { content: ""; position: absolute; inset: var(--u); background: #6B5445; }
+.tn-z-bar i, .tn-z-hp i, .tn-z-hp u { position: absolute; left: var(--u); top: var(--u); bottom: var(--u); max-width: calc(100% - 2 * var(--u)); }
+.tn-z-bar i { background: linear-gradient(#FFE28A 0 calc(2 * var(--u)), #F6C244 0 calc(4 * var(--u)), #D9962F 0); }
+.tn-z-bar.thin { height: calc(5 * var(--u)); margin: 0 0 0 calc(12 * var(--u)); }
+.tn-z-bar.thin i { background: linear-gradient(#FFE28A 0 calc(1 * var(--u)), #F6C244 0 calc(2 * var(--u)), #D9962F 0); }
+.low .tn-z-bar i { background: linear-gradient(#FFB08A 0 calc(2 * var(--u)), #E2574C 0 calc(4 * var(--u)), #A83A3A 0); }
+.low .tn-z-bar { animation: tn-z-low 600ms steps(2) infinite; }
+@keyframes tn-z-low { 50% { filter: brightness(1.25); } }
+.tn-z-hp { height: calc(10 * var(--u)); }
+.tn-z-hp i { background: linear-gradient(#C9F08A 0 calc(2 * var(--u)), #7CC64A 0 calc(6 * var(--u)), #3E8948 0); transition: width 120ms steps(3); }
+.tn-z-hp u { background: #FFF4DF; transition: width 500ms steps(8) 120ms; }
+.tn-z-faces { display: flex; justify-content: center; gap: calc(5 * var(--u)); min-height: calc(12 * var(--u)); }
+.tn-z-face { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); font-size: 16px; font-weight: 800; line-height: 1; color: var(--muted); pointer-events: auto; }
+.tn-z-face .tn-z-one { --s: 1; }
+.tn-z-face.me { color: var(--orange2); }
+.tn-z-av { display: block; height: calc(12 * var(--u)); overflow: hidden; line-height: 0; }
+.tn-z-face.up { animation: tn-bump 160ms steps(4); }
+#ui .tn-z-gos { min-width: calc(20 * var(--u)); margin: calc(-3 * var(--u)) calc(-2 * var(--u)) calc(-3 * var(--u)) 0; }
+
+/* ================================================================ 领奖台 */
+.tn-z-res { position: absolute; left: 50%; top: calc(4 * var(--u)); transform: translateX(-50%); z-index: 16; pointer-events: none; display: grid; justify-items: center; animation: tn-z-res 260ms steps(7) both; }
+.tn-has-panel .tn-z-res { visibility: hidden; }
+@keyframes tn-z-res { 0% { transform: translate(-50%, calc(14 * var(--u))) scale(.8); opacity: 0; } 65% { transform: translate(-50%, calc(-2 * var(--u))) scale(1.03); opacity: 1; } 100% { transform: translateX(-50%); } }
+.tn-z-res.out { animation: tn-z-bye 150ms steps(4) both; }
+@keyframes tn-z-bye { to { transform: translate(-50%, calc(-8 * var(--u))); opacity: 0; } }
+/* 横幅压在卡片上沿 */
+.tn-z-rib { position: relative; z-index: 1; width: calc(124 * var(--u)); height: calc(26 * var(--u)); margin-bottom: calc(-12 * var(--u)); text-align: center; line-height: 1; }
+.tn-z-rib canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.tn-z-rib b { position: absolute; left: 0; right: 0; top: calc(7 * var(--u)); font-size: 22px; font-weight: 800; color: #FFF4DF; text-shadow: var(--tn-numedge); }
+#ui .tn-z-rc { display: grid; background: none; text-align: center; pointer-events: auto; padding: calc(4 * var(--u)) 0 0; border-width: calc(4 * var(--u)) calc(5 * var(--u)) calc(3 * var(--u)); }
+.tn-z-stage { display: block; }
+.tn-z-pod { display: block; width: calc(158 * var(--u)); height: calc(84 * var(--u)); image-rendering: pixelated; box-shadow: 0 calc(-1 * var(--u)) 0 var(--ink), 0 var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 0 var(--ink), var(--u) 0 0 var(--ink); }
+.tn-z-names { display: grid; grid-template-columns: repeat(3, calc(41 * var(--u))); justify-content: center; margin-top: calc(3 * var(--u)); min-height: calc(14 * var(--u)); }
+.tn-z-nmc { display: grid; justify-items: center; align-content: start; gap: calc(1 * var(--u)); font-size: 14px; line-height: 1.2; min-width: 0; }
+.tn-z-nmc .tn-z-nm { max-width: 100%; }
+.tn-z-nmc.me .tn-z-nm { color: var(--orange2); }
+.tn-z-sc { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); font-size: 18px; font-weight: 800; line-height: 1; }
+.tn-z-sc .tn-z-pic { --s: 1; }
+.tn-z-foot { display: flex; align-items: center; justify-content: center; gap: calc(8 * var(--u)); min-height: calc(14 * var(--u)); margin-top: calc(1 * var(--u)); }
+.tn-z-own, .tn-z-pay, .tn-z-coin, .tn-z-rec { display: inline-flex; align-items: center; gap: calc(2 * var(--u)); }
+.tn-z-own { gap: calc(3 * var(--u)); }
+.tn-z-own .tn-z-pic { --s: 1; }
+.tn-z-pay { gap: calc(5 * var(--u)); }
+.tn-z-coin { font-size: 24px; font-weight: 800; color: var(--orange2); line-height: 1; }
+.tn-z-rec { color: var(--good); font-size: 15px; gap: calc(1 * var(--u)); }
+.tn-z-rec .tn-ico { --s: calc(var(--px) - 1); }
+.tn-z-pay > * { animation: tn-pop 160ms steps(4) both; }
+.tn-z-pay .tn-z-pips .tn-ico { --s: 1; }
+
+/* 窗口窄一点、矮一点：小卡让到右上角那排按钮底下，领奖台缩成两倍大 */
+@media (max-width: 1340px) { .tn-z-top[data-m="call"] { top: calc(26 * var(--u)); } }
+@media (max-width: 1340px), (max-height: 960px) {
+  .tn-z-res { --px: 2; --u: 2px; }
+  .tn-z-rib b { font-size: 17px; }
+  .tn-z-nmc { font-size: 13px; }
+  .tn-z-sc { font-size: 15px; }
+  .tn-z-coin { font-size: 19px; }
+}
