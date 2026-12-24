@@ -10,6 +10,7 @@ import * as maps from './maps.js';
 import * as atlas from './atlas.js';
 import { Ground } from './ground.js';
 import { createOutskirts } from './outskirts.js';
+import { dress, flavour, toneInto } from './looks.js';
 
 const { T, TERRAIN_NAMES } = maps;
 const C = 16;                                    /* 一块地皮多少格 */
@@ -35,7 +36,7 @@ export function buildMap(key, towns) {
   if (kind === 'plaza') m = maps.buildPlaza(towns);
   else if (kind === 'road') m = maps.buildRoad(p.n, towns);
   else { if (!master.has(kind)) master.set(kind, BUILD[kind]()); m = clone(master.get(kind), new Map()); }
-  m.key = key; m.town = p.town; return m;
+  m.key = key; m.town = p.town; return dress(m, p, towns);   /* 底图一样，每个镇再各自变装 */
 }
 /* 镇多了一个，这个地方的样子变不变（路修通了、尽头往前挪了） */
 const shape = (key, towns) => { const p = atlas.place(key); return p.kind === 'plaza' || p.kind === 'road' ? atlas.doors(key, towns).map((d) => d.side).join('') : ''; };
@@ -157,6 +158,15 @@ export function createOutdoor({ gfx, art, deco, towns = 1, gear = () => true, on
 
   /* ---------- 地皮 ---------- */
   const S = C + 3, sample = new Int8Array(S * S);
+  /* 这一块每个角上各种地面乘什么颜色：整块一个样（镇里、远处）只算一次，在两头中间的才逐格算。
+     格子的角：i 从 0 到 C + 1，第 i 个在 i - 0.5 格处（地形的小方块正好错开半格）；水的小方块就近取 */
+  const N = C + 2, tint = new Float32Array(N * N * 3 * 7), flat7 = new Float32Array(21);
+  function tones(X, Y, seen) {
+    const f = [[0, 0], [C + 1, 0], [0, C + 1], [C + 1, C + 1]].map(([i, j]) => flavour(X + i - 0.5, Y + j - 0.5, W.count)), same = f.every((q) => q[0] === f[0][0] && q[1] === f[0][1]);
+    if (same) { if (!(f[0][1] > 0)) return 0; for (let t = 0; t < 7; t++) toneInto(flat7, t * 3, f[0], t); return 1; }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = flavour(X + i - 0.5, Y + j - 0.5, W.count); for (const t of seen) toneInto(tint, (t * N * N + j * N + i) * 3, q, t); }
+    return 2;
+  }
   function chunk(cx, cy) {
     const X = cx * C, Y = cy * C, seen = new Set(), list = [], wet = [];
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const t = W.terrainAt(X + i - 1, Y + j - 1); sample[j * S + i] = t; seen.add(t); }
@@ -174,15 +184,20 @@ export function createOutdoor({ gfx, art, deco, towns = 1, gear = () => true, on
         const m = exact ? (a === t ? 1 : 0) | (b === t ? 2 : 0) | (c === t ? 4 : 0) | (d === t ? 8 : 0) : (a >= t ? 1 : 0) | (b >= t ? 2 : 0) | (c >= t ? 4 : 0) | (d >= t ? 8 : 0);
         if (!m) continue;
         let n = name + '_' + m; if (m === 15) { const v = hash2(X + i, Y + j) % 16; n += v < 9 ? '_a' : v < 12 ? '_b' : v < 14 ? '_c' : '_d'; }
-        list.push(art.frame(n), i * TILE - TILE / 2, j * TILE - TILE / 2, z);
+        list.push(art.frame(n), i * TILE - TILE / 2, j * TILE - TILE / 2, z, t);
       }
     }
-    const flat = (d, x, y) => { if (x >= 0 && y >= 0 && x < C && y < C) list.push(art.frame(art.has(d.frame) ? d.frame : d.frame.replace('dock_h_', 'dock_')), x * TILE, y * TILE, Z.decal); };
+    const flat = (d, x, y) => { if (x >= 0 && y >= 0 && x < C && y < C) list.push(art.frame(art.has(d.frame) ? d.frame : d.frame.replace('dock_h_', 'dock_')), x * TILE, y * TILE, Z.decal, -1); };
     for (const p of atlas.regionsIn(X, Y, X + C, Y + C, W.count)) for (const d of mapOf(p.key).decals) flat(d, d.tx + p.x - X, d.ty + p.y - Y);
     for (const d of outskirts.decals(X, Y, X + C, Y + C)) flat(d, d.tx - X, d.ty - Y);
-    const b = new QuadBatch(art.byName.terrain.texture, wet.length / 2 + list.length / 4, 'cut'), w = waterFrame(), o = { noAnchor: true };
-    for (let i = 0; i < wet.length; i += 2) b.add(w, wet[i], wet[i + 1], Z.water, o);
-    for (let i = 0; i < list.length; i += 4) b.add(list[i], list[i + 1], list[i + 2], list[i + 3], o);
+    const b = new QuadBatch(art.byName.terrain.texture, wet.length / 2 + list.length / 5, 'ground'), w = waterFrame(), o = { noAnchor: true };
+    seen.add(T.water); for (const t of LAYERS) if ([...seen].some((c) => c >= t)) seen.add(t);
+    const how = tones(X, Y, seen), paint = (n, t, x, y) => {
+      if (!how || t < 0) return; if (how === 1) return b.setTint(n, flat7, t * 3, t * 3, t * 3, t * 3);
+      const i = Math.max(0, Math.min(C, Math.floor(x / TILE + 0.5))), j = Math.max(0, Math.min(C, Math.floor(y / TILE + 0.5))), a = (t * N * N + j * N + i) * 3; b.setTint(n, tint, a, a + 3, a + N * 3, a + N * 3 + 3);
+    };
+    for (let i = 0; i < wet.length; i += 2) paint(b.add(w, wet[i], wet[i + 1], Z.water, o), T.water, wet[i], wet[i + 1]);
+    for (let i = 0; i < list.length; i += 5) paint(b.add(list[i], list[i + 1], list[i + 2], list[i + 3], o), list[i + 4], list[i + 1], list[i + 2]);
     b.end(); ground.add(b.mesh); log.chunks++;
     const c = { cx, cy, b, wet: wet.length / 2, place() { b.mesh.position.set((X - W.cur.p.x) * TILE, (Y - W.cur.p.y) * TILE, 0); }, free() { b.dispose(); } };
     c.place(); chunks.set(cx + ',' + cy, c); return c;

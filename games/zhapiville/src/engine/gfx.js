@@ -140,12 +140,14 @@ function material(texture, kind) {
     /* blend：物件自带的半透明影子要留着。放在透明队列里画（在人和地面之后），照样写深度；调用的人要保证按从后到前的顺序加进来 */
     else if (kind === 'blend') m = new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.02, transparent: true, depthWrite: true, depthTest: true, side: THREE.DoubleSide, vertexColors: true });
     else m = new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5, transparent: false, depthWrite: true, depthTest: true, side: THREE.DoubleSide, vertexColors: true });
+    /* ground：地皮。每个镇的草、水颜色不一样，是乘上去的（world/looks.js 的 tone）；快白了的像素（雪点、浪花）不乘，雪在哪个镇都是白的 */
+    if (kind === 'ground') m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'if (min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)) < 0.66) diffuseColor.rgb *= vColor.rgb;'); };
     matCache.set(key, m);
   }
   return m;
 }
 export class QuadBatch {
-  /* kind: 'cut'（默认，硬边，写深度）| 'soft'（半透明，不写深度）| 'blend'（硬边 + 自带半透明影子，写深度） */
+  /* kind: 'cut'（默认，硬边，写深度）| 'ground'（同 cut，颜色的乘法照顾雪）| 'soft'（半透明，不写深度）| 'blend'（硬边 + 自带半透明影子，写深度） */
   constructor(texture, capacity, kind = 'cut') {
     this.cap = capacity; this.n = 0; this.kind = kind;
     this.pos = new Float32Array(capacity * 12);
@@ -183,6 +185,8 @@ export class QuadBatch {
     else for (let k = 0; k < 4; k++) { const d = i * 12 + k * 3; c[d] = t[0]; c[d + 1] = t[1]; c[d + 2] = t[2]; }
     return i;
   }
+  /* 第 i 个方块四个角各乘什么颜色：c 是一串数，四个角（左上、右上、左下、右下）各从 a、b、d、e 处取三个 */
+  setTint(i, c, a, b, d, e) { const o = this.col, k = i * 12; for (let j = 0; j < 3; j++) { o[k + j] = c[a + j]; o[k + 3 + j] = c[b + j]; o[k + 6 + j] = c[d + j]; o[k + 9 + j] = c[e + j]; } }
   /* 只换第 i 个方块的贴图坐标（水面动画用） */
   setFrame(i, f) {
     const u0 = f.x / this.tw, u1 = (f.x + f.w) / this.tw, v0 = f.y / this.th, v1 = (f.y + f.h) / this.th;

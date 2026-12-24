@@ -23,7 +23,8 @@ const LATER = [['clock', 36, 72, 'clock_tower'], ['tree', 42, 66, 20.25, 27.6]];
 const centre = (map) => { const s = (map.spots || []).find((p) => p.kind === 'bell'); return s ? { x: s.x, y: s.y } : { x: (map.w * TILE) / 2, y: (map.h * TILE) / 2 }; };
 export function starSpots(map) {
   const c = centre(map), boxes = [];
-  for (const p of map.props) { if (p.deco || p.flat || p.fx) continue; const b = TALL[p.frame] || [30, 26]; boxes.push([p.x - b[0] / 2 - 4, p.y - b[1], p.x + b[0] / 2 + 4, p.y + 7]); }
+  for (const p of map.props) { if (p.deco || p.flat || p.fx || p.look) continue;   /* 每个镇自己立的东西（looks.js）不算：没刷新的老页面不知道有它，两边的星星得落在同样的地方 */
+    const b = TALL[p.frame] || [30, 26]; boxes.push([p.x - b[0] / 2 - 4, p.y - b[1], p.x + b[0] / 2 + 4, p.y + 7]); }
   for (const [, w, h, a, b] of LATER) { const s = typeof a === 'string' ? (map.projectSites || {})[a] : { x: a * TILE, y: b * TILE }; if (s) boxes.push([s.x - w / 2 - 4, s.y - h, s.x + w / 2 + 4, s.y + 7]); }
   const farm = (x, y) => map.plots.some((p) => x > (p.farm.x - 1) * TILE && x < (p.farm.x + 9) * TILE && y > (p.farm.y - 1) * TILE && y < (p.farm.y + 7) * TILE);
   const out = [];

@@ -15,6 +15,8 @@ import { buildHome, NODE_EMPTY, PLOT_W, PLOT_H, HOME_W, HOME_H, HOME_ORIGIN } fr
 import * as atlas from './atlas.js';
 import { Scene } from './scene.js';
 import { createOutdoor } from './outdoor.js';
+import { createLooksArt } from './looks-art.js';
+import { createAir } from './air.js';
 import { createDeco } from './deco.js';
 import { createCharFactory, Actor } from './chars.js';
 import { createCombat } from './combat.js';
@@ -55,9 +57,12 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   const gfx = createGfx(canvas);
   const input = createInput(canvas);
   const base = new URL('../../assets/', import.meta.url).href;
+  /* 每个镇自己那套画：自己镇的和别的图一起取，别的镇走近了再取（looks-art.js） */
+  const looks = createLooksArt({ base, snow: !!window.TOWN_XMAS }), mineArt = looks.need(atlas.townNo((game.state && game.state.town) || 'T1') || 1);
   const [terrain, props, crops, items, fx, chars, combatArt, xmasArt, charsXmas, heldArt, shoeArt, petArt, partyArt, storyArt, ...moreArt] = await Promise.all(['terrain', 'props', 'crops', 'items', 'fx', 'chars', 'combat', 'xmas', 'chars_xmas', 'held', 'shoes', 'pets', 'party', 'story', 'tools', 'post', 'village'].map((n) => loadAtlas(base, n)));
   /* combat：矿、怪、剑光（打怪用）。没加载出来时是空的，矿用石头顶着、野外不放怪 */
   const art = createArt([terrain, props, crops, items, fx, combatArt, xmasArt, heldArt, shoeArt, petArt, partyArt, storyArt, ...moreArt]);
+  await mineArt; looks.join(art); const air = createAir({ art, gfx });
   /* 牌子和节日装饰：运行时画的图集要在搭场景之前准备好 */
   /* 无人小店、野外售票亭：冬天换成有雪的那张 */
   art.atlases.push(winterArt(await loadAtlas(base, 'lux'), !!window.TOWN_XMAS));
@@ -78,6 +83,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   const out = createOutdoor({ gfx, art, deco, towns: atlas.townNo((game.state && game.state.town) || 'T1') || 1, gear: (id) => { const pass = toll.gate(id); return pass === undefined ? inv(id) > 0 : pass; }, toll: true, onLoad: dress, onDrop: undress, keep: (key) => key === 'town:' + myTown() });
   /* 去别的镇的野外要门票：亭子、杆子、在那边采和打算谁的 */
   const toll = createToll({ game, art, near: () => (cur && cur !== house ? out.near() : []), changed: (l) => { for (const r of l) { fill(r); syncNodes(r, true); } } });
+  looks.on(() => { out.stale = true; });
   let cur = null;                       /* 我站着的地方：外头的一个地方，或者屋里 */
   const at = (kind) => out.load(atlas.keyOf(kind, view.town));
   /* 一样一个地方，按种类拿（拿的是我现在这个镇的）：给测试和老写法用 */
@@ -133,7 +139,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
 
   const world = {
     pets, party, village, combat,
-    gfx, art, input, scenes, player, peers, view, outdoor: out,
+    gfx, art, input, scenes, player, peers, view, outdoor: out, looks,
     get scene() { return cur ? cur.map.id : null; },
     get place() { return cur ? placeKey() : null; },
     get target() { return target; },
@@ -335,6 +341,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   }
   /* 一个地方刚搭好：该有的都给它摆上 */
   function dress(r) {
+    if (r.kind === 'town' || r.kind === 'wild') looks.need(r.p.n);
     if (r.kind === 'town') {
       const t = burg(r.town); t.region = r;
       if (!t.farm) t.farm = new Layer(r.group, 600, 'cut');
@@ -820,17 +827,17 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     /* 水面上会动的小东西，和会动的建筑（喷泉） */
     const v = gfx.view;
     for (const r of around()) for (const p of r.animProps) {
-      const x = p.x + r.dx, y = p.y + r.dy; if (x < v.x - 40 || x > v.x + v.w + 40 || y < v.y - 20 || y > v.y + v.h + 60) continue;
+      const x = p.x + r.dx, y = p.y + r.dy; if (x < v.x - 40 || x > v.x + v.w + 40 || y < v.y - 20 || y > v.y + v.h + (p.up ? 110 : 60)) continue;
       const a = art.anim(p.frame); let f;
-      if (a) f = art.frame(a.frames[Math.floor(time * (a.fps || 3) + p.x * 0.07) % a.frames.length]); else f = art.frame(p.frame);
-      dyn.add(f, x, y, Z.ground);
+      if (a) f = art.frame(a.frames[Math.floor(time * (a.fps || 3) + p.x * 0.07) % a.frames.length]); else if (p.look && !art.has(p.frame)) continue; else f = art.frame(p.frame);   /* look：这个镇的画还没取到，先不画 */
+      dyn.add(f, x, y, p.up ? zOf(y + (p.over || 0)) : Z.ground);   /* up：立着的（瀑布、风车的帆），和人分前后 */
     }
     /* 画出来的人只有两种：别的真人玩家，和自己 */
     for (const p of peers.values()) if (p.actor) drawActor(p.actor, WILD_LEVEL[NAME_OF(p.at)] ? p.tier : null, p.swing);
     if (!combat.hidePlayer()) drawActor(player, chop.tool() || combat.weapon(), chop.swinging() || combat.swinging());   /* 挨打以后闪一秒 */
     xm.draw(dyn, cur, furn, around());
     pets.draw(dyn, soft); party.draw(dyn, soft); letters.draw(dyn);
-    guide.draw(dyn, soft);
+    guide.draw(dyn, soft); air.draw(soft);
     lvup.draw(dyn, soft, player); village.draw(dyn);
     mobLayer.begin(); chop.draw(mobLayer); combat.draw(dyn, mobLayer); mobLayer.end();
     /* 光标：对着的那一格 / 那个东西 */
@@ -936,7 +943,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     tintT += dt; if (tintT > 20) { tintT = 0; applyTint(); }
     musicT += dt; if (musicT > 1.5 && musicOn) { musicT = 0; music.update({ scene: cur && cur.map.id, hour: hourNow(), season: season(game.now()), story: !!(game.ui && game.ui.story && game.ui.story.playing()) }); }
     presenceT += dt; if (presenceT > 0.13) { presenceT = 0; try { B().presence.update(myPos()); } catch (e) { /* 没有就算了 */ } }
-    camera(); if (cur !== house) out.update(gfx.view); sight(); deco.tick(dt, cur); draw();
+    camera(); if (cur !== house) out.update(gfx.view); sight(); deco.tick(dt, cur); air.tick(dt, cur === house ? null : cur, out.count, season(game.now()) !== 'winter', hourNow() >= 19 || hourNow() < 4.5 ? 1 : 0); draw();
     if (!hitStop) input.endFrame();
     requestAnimationFrame(frame);
   }

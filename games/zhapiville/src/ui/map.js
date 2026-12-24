@@ -9,6 +9,7 @@ import { reduceMotion } from './sheet2d.js';
 import { CH, createChart, extent } from '../world/chart.js';
 import { SIZE, exists, place, townNo } from '../world/atlas.js';
 import { TREE_SPOTS } from '../world/deco-art.js';
+import { flavour } from '../world/looks.js';
 
 const INK = '#2B2228';
 const NAME = { plaza: '广场', wild: '野外', wild2: '深林', wild3: '雪山' }, NEED = { wild2: 'kit2', wild3: 'kit3' };
@@ -65,12 +66,13 @@ export default function register(ui, game) {
   }
   const towns = () => (O() && O().count) || 1;
   function getChart() {
-    if (!chart) chart = createChart({ towns, pixels, trees: W().art.has('xmas_tree') ? TREE_SPOTS : null });
+    if (!chart) { chart = createChart({ towns, pixels, trees: W().art.has('xmas_tree') ? TREE_SPOTS : null }); if (W().looks) W().looks.on(() => { chart.forget(); tiles.clear(); }); }   /* 又取到一个镇的画：换上重画 */
     if (towns() !== seenTowns) { seenTowns = towns(); tiles.clear(); }          /* 多了一个镇：路通了，重画 */
     return chart;
   }
   const idOf = (S, cx, cy) => S + ':' + cx + ':' + cy;
   function paint(S, cx, cy) {
+    const near = flavour((cx + 0.5) * CH, (cy + 0.5) * CH, towns())[0]; if (near && W().looks) W().looks.need(near);
     const p = getChart().paint(cx, cy, S), c = document.createElement('canvas'); c.width = c.height = p.size;
     c.getContext('2d').putImageData(new ImageData(p.data, p.size, p.size), 0, 0);
     if (tiles.size >= KEEP) { let n = 60; for (const k of tiles.keys()) { tiles.delete(k); if (!--n) break; } }
