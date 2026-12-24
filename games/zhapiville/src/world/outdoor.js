@@ -88,10 +88,11 @@ export class Region extends Ground {
   isWater(tx, ty) { if (this.own(tx, ty)) return super.isWater(tx, ty); const x = tx + this.p.x, y = ty + this.p.y, r = this.world.at(x, y); return !!r && Ground.prototype.isWater.call(r, x - r.p.x, y - r.p.y); }
   terrainAt(tx, ty) { return this.own(tx, ty) ? this.map.terrain[ty * this.map.w + tx] : this.world.terrainAt(tx + this.p.x, ty + this.p.y); }
   /** 找路：从一格迈到挨着的一格，跨地方只能走门、不能斜着跨 */
-  passable(ax, ay, bx, by) {
-    const a = this.own(ax, ay), b = this.own(bx, by); if (a && b) return true;
+  passable(ax, ay, bx, by, px, py) {
+    const a = this.own(ax, ay), b = this.own(bx, by); if (a && b) return this.gap(ax, ay, bx, by, px, py);
     const wd = this.world, x = ax + this.p.x, y = ay + this.p.y, p = a ? this : wd.at(x, y), q = b ? this : wd.at(bx + this.p.x, by + this.p.y);
-    if (p === q) return true; if (!p || !q || (ax !== bx && ay !== by)) return false;
+    if (!p || !q) return false; if (p === q) { const mx = this.p.x - p.p.x, my = this.p.y - p.p.y; return p.gap(ax + mx, ay + my, bx + mx, by + my, px === undefined ? px : px + mx * TILE, py === undefined ? py : py + my * TILE); }
+    if ((ax !== bx && ay !== by)) return false;
     const side = bx > ax ? 'e' : bx < ax ? 'w' : by > ay ? 's' : 'n', k = (side === 'e' || side === 'w' ? y - p.p.y : x - p.p.x) * TILE, d = p.door(side, k, k + TILE, true);
     return !!d && d.to === q.key;
   }

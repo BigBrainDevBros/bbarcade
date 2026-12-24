@@ -132,4 +132,13 @@ section('电车还是快路');
 section('走到路的尽头');
 { await ride({ to: 'town', town: 'T4' }); const n = blacks; await walk('town:T4', gate('T4', 0).x, gate('T4', 0).y + 14); key('KeyS'); key('ShiftLeft'); await go(20000, 33); up(); const p = atlas.place(w.place); ok(['town:T4', 'road:6'].includes(w.place) && me.y <= p.h * 16 + 7 && blacks === n, '最后一个镇再往外：路没修通，停在 ' + w.place); }
 ok(!problems.length, '控制台没有报错' + (problems.length ? '：' + problems.slice(0, 4).join(' | ') : ''));
+section('点着走：随便挑两处，照人脚的大小真走一遍，不卡在信箱、篱笆上');
+{
+  const r = w.outdoor.loaded.get('town:T1'); let seed = 7, n = 0, stuck = 0, lost = 0; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const spot = () => { for (;;) { const x = 4 + rnd() * (r.pxW - 8), y = 4 + rnd() * (r.pxH - 4); if (!r.blockedIn(x - 4, y - 4, x + 4, y)) return [x, y]; } };
+  const free = (x, y) => !r.blocked(x - 4, y - 4, x + 4, y);
+  const follow = (x, y, way) => way.every((p) => { for (let i = 0; i < 400; i++) { const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy); if (d < 1.5) return true; const s = Math.min(d, 1.2), nx = x + dx / d * s, ny = y + dy / d * s; let m = false; if (dx && free(nx, y)) { x = nx; m = true; } if (dy && free(x, ny)) { y = ny; m = true; } if (!m) return false; } return false; });
+  for (; n < 300; n++) { const a = spot(), b = spot(), way = r.findPath(...a, ...b); if (!way) lost++; else if (!follow(...a, way)) stuck++; }
+  ok(stuck <= 2, '镇里走 ' + n + ' 趟，卡住 ' + stuck + ' 趟（从前要卡四十多趟）'); log('    找不到路的 ' + lost + ' 趟');
+}
 log(`\n${pass} 项通过，${fail} 项没过`); process.exit(fail ? 1 : 0);

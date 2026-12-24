@@ -82,7 +82,22 @@ export class Ground {
   blocked(x0, y0, x1, y1) { return this.blockedIn(x0, y0, x1, y1); }
   walkable(tx, ty) { const { map } = this; return tx >= 0 && ty >= 0 && tx < map.w && ty < map.h && !this.nav[ty * map.w + tx]; }
   /** 从一格迈到挨着的一格，中间有没有墙（两格都能站的前提下） */
-  passable() { return true; }
+  passable(ax, ay, bx, by, px, py) { return this.gap(ax, ay, bx, by, px, py); }
+  /* 两格都站得住，可挡路的东西正好压在两格中间（邻居家的信箱就是）：照人脚的大小顺着量过去，过不去就不算通。
+     (px, py)：从哪儿起步（像素），不给就是格子正中间；NaN 是不量 */
+  gap(ax, ay, bx, by, px = ax * TILE + 8, py = ay * TILE + 11) {
+    const w = this.map.w, b = this.buckets; if (!b.has(ay * w + ax) && !b.has(by * w + bx) && (ax === bx || ay === by || (!b.has(ay * w + bx) && !b.has(by * w + ax)))) return true;
+    const dx = bx * TILE + 8 - px, dy = by * TILE + 11 - py;
+    for (let i = 1; i <= 4; i++) { const x = px + dx * i / 4, y = py + dy * i / 4; if (this.hits(x - 4, y - 4, x + 4, y)) return false; }
+    return true;
+  }
+  /** 这个小方块碰没碰着东西（只看物件，不管水和边） */
+  hits(x0, y0, x1, y1) {
+    for (let ty = Math.floor(y0 / TILE); ty <= Math.floor((y1 - 0.01) / TILE); ty++) for (let tx = Math.floor(x0 / TILE); tx <= Math.floor((x1 - 0.01) / TILE); tx++) {
+      const l = this.buckets.get(ty * this.map.w + tx); if (l) for (const r of l) if (x0 < r.x1 && x1 > r.x0 && y0 < r.y1 && y1 > r.y0) return true;
+    }
+    return false;
+  }
   terrainAt(tx, ty) { const { map } = this; return map.terrain[Math.max(0, Math.min(map.h - 1, ty)) * map.w + Math.max(0, Math.min(map.w - 1, tx))]; }
   /** 找路时最多看多大一块（格，x1、y1 不含） */
   reach() { return [0, 0, this.map.w, this.map.h]; }
@@ -103,7 +118,7 @@ export class Ground {
   }
   /* A*，八个方向，不许斜着擦过墙角。返回像素的路点（每格的中心偏下，人的脚踩在那儿）；走不到是 null。
      cost(tx, ty)：这一格走起来几倍费劲（最少 1；不给就都一样），指路用它让线顺着大路走。 */
-  findPath(sx, sy, gx, gy, limit = 6000, cost = null) {
+  findPath(sx, sy, gx, gy, limit = 6000, cost = null, loose = false) {
     const s0 = Math.floor(sx / TILE), s1 = Math.floor((sy - 3) / TILE); let g0 = Math.floor(gx / TILE), g1 = Math.floor((gy - 3) / TILE);
     if (!this.walkable(g0, g1)) { const n = this.nearestWalkable(g0, g1, s0, s1, 4); if (!n) return null; g0 = n[0]; g1 = n[1]; }
     if (s0 === g0 && s1 === g1) return [{ x: gx, y: gy }];
@@ -132,13 +147,14 @@ export class Ground {
         const k = at(x, y); if (mark[k] === DONE) continue;
         if (!this.walkable(x, y) && !(x === s0 && y === s1)) continue;
         if (dx && dy && (!this.walkable(x, cy) || !this.walkable(cx, y))) continue;
-        if (!this.passable(cx, cy, x, y)) continue;
+        /* 头一步从人真站着的地方量，不从格子正中间量；站的这格挤着东西、量下来哪头都不通，就不量这一步再找一回 */
+        if (c === start ? !this.passable(cx, cy, x, y, loose ? NaN : sx, sy) : !this.passable(cx, cy, x, y)) continue;
         const ng = here + (dx && dy ? 1.414 : 1) * (cost ? cost(x, y) : 1);
         if (mark[k] === OPEN && ng >= gs[k]) continue;
         gs[k] = ng; from[k] = c; mark[k] = OPEN; push(k, ng + h(x, y));
       }
     }
-    return null;
+    return loose || this.walkable(s0, s1) ? null : this.findPath(sx, sy, gx, gy, limit, cost, true);
   }
 }
 
