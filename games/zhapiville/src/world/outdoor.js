@@ -66,13 +66,15 @@ export class Region extends Ground {
     if (x0 >= 0 && y0 >= 0 && x1 <= this.pxW && y1 <= this.pxH) return this.blockedIn(x0, y0, x1, y1);
     const ox = this.p.x * TILE, oy = this.p.y * TILE, r = this.world.at(Math.floor(((x0 + x1) / 2 + ox) / TILE), Math.floor(((y0 + y1) / 2 + oy) / TILE));
     if (!r) return true;
+    /* 锁着的门只拦进去的人：从里头出来、半个身子还在门里，都不拦 */
+    if (r !== this) for (const d of this.doors) if (d.to === r.key && d.need && !this.world.gear(d.need)) return true;
     const mx = ox - r.p.x * TILE, my = oy - r.p.y * TILE; return r.cross(x0 + mx, y0 + my, x1 + mx, y1 + my);
   }
   /* 中心在自己这儿的一个小方块，可能有一截伸到隔壁：只能从门口伸过去 */
   cross(x0, y0, x1, y1) {
     const w = x0 < 0, n = y0 < 0, e = x1 > this.pxW, s = y1 > this.pxH; if (!w && !n && !e && !s) return this.blockedIn(x0, y0, x1, y1);
     if ((w || e) && (n || s)) return true;
-    const side = w ? 'w' : e ? 'e' : n ? 'n' : 's', d = w || e ? this.door(side, y0, y1, true) : this.door(side, x0, x1, true); if (!d) return true;
+    const side = w ? 'w' : e ? 'e' : n ? 'n' : 's', d = w || e ? this.door(side, y0, y1) : this.door(side, x0, x1); if (!d) return true;
     const q = this.world.loaded.get(d.to); if (!q) return true;
     if (this.blockedIn(Math.max(0, x0), Math.max(0, y0), Math.min(this.pxW, x1), Math.min(this.pxH, y1))) return true;
     const mx = (this.p.x - q.p.x) * TILE, my = (this.p.y - q.p.y) * TILE;
