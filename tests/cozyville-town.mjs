@@ -232,8 +232,10 @@ for (let slot = 4; slot <= 9; slot++) {
   } else FakeCz.plant(S, 'cz_players', { uid: newUid(), name: '住户' + slot, town: 'T1', slot, week: WEEK, score: slot });
 }
 FakeCz.plant(S, 'cz_players', { uid: G3, name: '第十二户', town: 'T1', slot: 12 });      // 门牌号不对的
+FakeCz.plant(S, 'cz_players', { uid: newUid(), name: '改过的', town: 'T7777', slot: 0, week: WEEK, score: 99999999 });   // 有人把自己那一行改到一座不存在的城
 let K = await enter({ name: '十一郎', patch: { ...RICH, season: { id: WEEK, score: 11, last: null, claimed: null } } });
-ok(K.st.town === 'T2' && K.st.slot === 0, '第十一个人：T1 住满了，开出 T2');
+ok(K.st.town === 'T2' && K.st.slot === 0, '第十一个人：T1 住满了，开出 T2（不去凭空冒出来的 T7777）');
+S.tables.cz_players = S.tables.cz_players.filter((r) => r.town !== 'T7777');
 let L = await enter({ name: '十二娘', patch: RICH });
 ok(L.st.town === 'T2' && L.st.slot === 1, '再来一个：去还有空房、人最多的那座城');
 let M = await enter({ name: '晚到的', patch: RICH, invite: { u: A.uid } });
