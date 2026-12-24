@@ -1,0 +1,48 @@
+/* 小动物的收藏册和破壳的画面（tn-pt-*）。尺寸规矩和 ui.css 一样：美术像素 × --u。 */
+.tn-pt-ico { display: block; width: calc(var(--n) * var(--u)); height: calc(var(--n) * var(--u)); image-rendering: pixelated; }
+.tn-pt-ico.half { width: calc(var(--n) * (var(--px) - 1) * 1px); height: calc(var(--n) * (var(--px) - 1) * 1px); }
+
+/* ================================================================ 上面那张小画 */
+.tn-inset.tn-pt-scene { display: block; width: max-content; max-width: 100%; margin: 0 auto; overflow: hidden; }
+.tn-pt-in { position: relative; width: calc(215 * var(--u)); height: calc(64 * var(--u)); overflow: hidden; background: #86CB72; }
+.tn-pt-cv { display: block; width: calc(215 * var(--u)); height: calc(64 * var(--u)); image-rendering: pixelated; }
+#ui .tn-pt-egg { position: absolute; left: calc(10 * var(--u)); top: calc(12 * var(--u)); width: calc(60 * var(--u)); height: calc(48 * var(--u)); padding: 0; border: 0; background: none; cursor: pointer; }
+#ui .tn-pt-egg:focus-visible { outline-offset: calc(-1 * var(--u)); }
+.tn-pt-say { position: absolute; left: calc(77 * var(--u)); top: calc(43 * var(--u)); display: flex; align-items: center; gap: calc(2 * var(--u)); font-size: 14px; }
+.tn-pt-say > b { padding: calc(1 * var(--u)) 0; color: #2E5B34; font-weight: 800; }
+.tn-pt-go { animation: tn-bump 700ms steps(4) infinite; }
+
+/* ================================================================ 24 格 */
+.tn-pt-book { display: grid; grid-template-columns: repeat(8, calc(26 * var(--u))); gap: calc(1 * var(--u)) calc(1.857 * var(--u)); justify-content: center; margin-top: calc(4 * var(--u)); }
+#ui .tn-slot.tn-pt-cell { position: relative; width: calc(26 * var(--u)); height: calc(26 * var(--u)); padding: 0; border-width: calc(1 * var(--u)); display: grid; place-items: center; overflow: visible; }
+.tn-pt-cell .tn-pt-ico + .tn-pt-ico { position: absolute; right: calc(1 * var(--u)); top: calc(1 * var(--u)); }
+.tn-pt-cell.no { cursor: default !important; }
+.tn-pt-cell.no .tn-pt-ico + .tn-pt-ico { opacity: .55; }
+.tn-pt-cell:not(.no):hover .tn-pt-ico:first-child { transform: translateY(calc(-1 * var(--u))); }
+.tn-pt-cell.on .tn-pt-ico:first-child { animation: tn-pt-hop 620ms steps(4) infinite; }
+@keyframes tn-pt-hop { 50% { transform: translateY(calc(-2 * var(--u))); } }
+
+/* ================================================================ 种子铺里的蛋 */
+.tn-pt-eggs { display: grid; grid-template-columns: 1fr 1fr; gap: calc(3 * var(--u)); }
+.tn-pt-eggcard { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: calc(3 * var(--u)); row-gap: calc(3 * var(--u)); align-items: center; }
+.tn-pt-eggcard .tn-pt-pic { width: calc(44 * var(--u)); height: calc(46 * var(--u)); background: none; }
+.tn-pt-eggcard:hover .tn-pt-pic .tn-pt-ico { animation: tn-pt-tilt 420ms steps(4) 2; }
+.tn-pt-can { display: flex; flex-wrap: wrap; gap: calc(1 * var(--u)); margin-top: calc(2 * var(--u)); }
+.tn-pt-eggcard .tn-btn { grid-column: 1 / -1; }
+@keyframes tn-pt-tilt { 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
+
+/* ================================================================ 破壳 */
+.tn-pt-show { position: absolute; inset: 0; z-index: 35; display: grid; place-items: center; background: rgba(30, 22, 36, .66); pointer-events: auto; cursor: pointer; animation: tn-pt-in 160ms steps(4) both; }
+#ui .tn-pt-show:focus, #ui .tn-pt-show:focus-visible { outline: none; }
+.tn-pt-show.out { opacity: 0; transition: opacity 150ms steps(4); pointer-events: none; }
+.tn-pt-stage { position: relative; display: grid; justify-items: center; }
+.tn-pt-hcv { width: calc(240 * (var(--px) + 1) * 1px); height: calc(180 * (var(--px) + 1) * 1px); max-width: 100vw; image-rendering: pixelated; }
+.tn-pt-name { display: flex; align-items: center; gap: calc(3 * var(--u)); min-height: calc(14 * var(--u)); margin-top: calc(-46 * var(--u)); position: relative; color: var(--cream); font-size: 20px; font-weight: 800; text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); visibility: hidden; }
+.tn-pt-name.shiny { color: #FFE28A; }
+.tn-pt-name .tn-coins b { color: var(--butter); }
+.tn-pt-show.named .tn-pt-name { visibility: visible; animation: tn-up 180ms steps(4) both; }
+@keyframes tn-pt-in { from { opacity: 0; } to { opacity: 1; } }
+/* 窗口矮：小一号，名字才不会掉出去 */
+@media (max-height: 799px), (max-width: 979px) { .tn-pt-hcv { width: calc(240 * var(--u)); height: calc(180 * var(--u)); } }
+@media (max-width: 719px) { .tn-pt-eggs { grid-template-columns: 1fr; } .tn-pt-book { grid-template-columns: repeat(6, calc(26 * var(--u))); } }
+@media (prefers-reduced-motion: reduce) { .tn-pt-go, .tn-pt-cell.on .tn-pt-ico:first-child, .tn-pt-eggcard:hover .tn-pt-pic .tn-pt-ico, .tn-pt-show, .tn-pt-show.named .tn-pt-name { animation: none; } }

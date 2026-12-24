@@ -1,7 +1,8 @@
-/* 种子铺（像 CatNest 的 Fish Shop：每种当季种子一张卡）和收购站（一行一样东西，选好数量一起卖）。
+/* 种子铺（像 CatNest 的 Fish Shop：每种当季种子一张卡；还卖两种好蛋）和收购站（一行一样东西，选好数量一起卖）。
    完整版：没精通种地时，萝卜土豆小麦以外的当季种子上锁（rules.canPlant），排在后面写“要精通种地”。 */
 import { h, openPanel, itemIcon, uiIcon, button, stepper, coins, num, itemName, durationText, emptyState, badge, divider, SEASON_ZH, sfx } from './core.js';
 import { cssV2, trialLine } from './info.js';
+import { petCss, petIcon } from './pet.js';
 
 export default function register(ui, game) {
   registerSeedShop(ui, game);
@@ -10,7 +11,7 @@ export default function register(ui, game) {
 
 // ===================================================================== 种子铺
 function registerSeedShop(ui, game) {
-  cssV2();
+  cssV2(); petCss();
   const qty = new Map();
   ui.registerPanel('seedshop', () => {
     qty.clear();
@@ -34,6 +35,15 @@ function registerSeedShop(ui, game) {
     for (const id of on) grid.appendChild(card(id));
     body.appendChild(grid);
 
+    /* 好蛋：放进门口的窝，暖够了就破壳 */
+    const eggs = Object.keys(C.EGGS || {}).filter((k) => C.EGGS[k].coins);
+    if (eggs.length) {
+      body.appendChild(h('div', { class: 'tn-shop-sub' }, petIcon('item_egg_star', 16, { half: true }), '放进门口的窝里孵', divider()));
+      const eg = h('div', { class: 'tn-pt-eggs' });
+      for (const k of eggs) eg.appendChild(eggCard(k));
+      body.appendChild(eg);
+    }
+
     if (locked.length) {
       body.appendChild(h('div', { class: 'tn-shop-sub' }, uiIcon('lock'), '要精通种地', divider()));
       body.appendChild(h('div', { class: 'tn-v-lockline' }, uiIcon('craft_farm'), h('span', null, '这几样要精通种地才能种。'),
@@ -53,6 +63,24 @@ function registerSeedShop(ui, game) {
       }
       body.appendChild(og);
     }
+  }
+
+  /* 一颗蛋：大图、里头可能是谁（小脸）、价钱 */
+  function eggCard(kind) {
+    const C = game.content, s = game.state, E = C.EGGS[kind], v = game.rules.petView(s, game.now()), full = !!v.egg && v.next.length >= C.PET.queue;
+    const btn = button({ label: '', kind: 'primary', sound: 'buy' });
+    btn.textContent = ''; btn.dataset.key = 'egg:' + kind;
+    if (full) { btn.disabled = true; btn.append(h('span', { class: 'tn-btn-t' }, '窝边放满了')); }
+    else if (s.coins < E.coins) { btn.disabled = true; btn.append(h('span', { class: 'tn-btn-t' }, '还差 ' + num(E.coins - s.coins))); }
+    else btn.append(h('span', { class: 'tn-btn-t' }, '买 ·'), coins(E.coins));
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return; btn.disabled = true;
+      const r = await game.act({ type: 'egg_buy', kind });
+      if (r.ok) ui.toast(v.egg ? E.name + '排在窝边了' : E.name + '放进窝里了', 'good'); else btn.disabled = false;
+    });
+    const can = h('div', { class: 'tn-pt-can', role: 'img', 'aria-label': '可能孵出' + Object.keys(E.w).map((id) => C.PETS[id].name).join('、') });
+    for (const id of Object.keys(E.w)) can.appendChild(petIcon('item_pet_' + id + '_0', 16, { half: true }));
+    return h('div', { class: 'tn-card tn-pt-eggcard' }, h('div', { class: 'tn-inset tn-pt-pic' }, petIcon('show_' + kind + '_0', 38)), h('div', { class: 'tn-col' }, h('span', { class: 'tn-name' }, E.name), can), btn);
   }
 
   function card(id, locked) {
