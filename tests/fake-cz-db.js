@@ -62,6 +62,19 @@
   };
   /* 留言、告示的屏蔽词（zhapiville-words2.sql）：同一个替身。挡下来只报 bad_words */
   const textCheck = (r, c) => { if (!c.noNames && !nameOk(r.text)) throw pg('P0001', 'bad_words'); };
+  /* 做完新手教学才占门牌（zhapiville-eve-tutor.sql）。S.keySaves：uid → 云存档（{ 'town.save.v1': '…' }）；没给 = 库里还没跑那份脚本 */
+  const keyOk = (save) => {
+    const raw = save && save['town.save.v1']; if (raw == null) return false;
+    try {
+      const st = JSON.parse(raw); if (!isObj(st)) return true;
+      const l = st.lodge, s = st.stats || {}, pet = st.pet || {}, n = (v) => Number(v) || 0;
+      if (!isObj(l)) return n(st.xp) > 0 || (st.crafts || []).length > 0 || Object.values(s).some((v) => v > 0);
+      const did = l.did || [];
+      return n(s.harvested) > 0 && n(s.sold) > 0 && (n(pet.egg && pet.egg.warm) > 0 || (pet.patDay == null ? -1 : pet.patDay) >= 0 || (pet.own || []).length > 0)
+        && ((did.includes('plant') && did.includes('water')) || ((st.trial || {}).done || []).includes('farm') || n(s.harvested) > 10);
+    } catch (e) { return true; }
+  };
+  const keyCheck = (r, c) => { if (c.keySaves && !keyOk(c.keySaves(r.uid))) throw pg('P0001', 'no_key'); };
   const SCHEMA = {
     cz_players: {
       cols: { uid: 'uuid', name: 'text', look: 'jsonb', town: 'text', slot: 'int2', plot: 'jsonb', home: 'jsonb', week: 'int4', score: 'int4', last_week: 'int4', last_score: 'int4', invited_by: 'uuid', scene: 'text', x: 'int4', y: 'int4', dir: 'text', seen_at: 'tstz', created_at: 'tstz', must_rename: 'bool' },
@@ -81,7 +94,7 @@
       ],
       fks: [['uid', 'auth.users']],
       grants: { select: true, insert: ['uid', 'name', 'look', 'town', 'slot', 'plot', 'home', 'week', 'score', 'last_week', 'last_score', 'invited_by', 'scene', 'x', 'y', 'dir'], update: ['name', 'look', 'town', 'slot', 'plot', 'home', 'week', 'score', 'last_week', 'last_score', 'scene', 'x', 'y', 'dir'] },
-      before: { insert: (r, c) => { r.seen_at = iso(c.now); nameCheck(r, null, c); }, update: (r, c, old) => { r.seen_at = iso(c.now); nameCheck(r, old, c); } },
+      before: { insert: (r, c) => { r.seen_at = iso(c.now); nameCheck(r, null, c); keyCheck(r, c); }, update: (r, c, old) => { r.seen_at = iso(c.now); nameCheck(r, old, c); } },
       policy: { select: () => true, insert: (r, c) => r.uid === c.me, updUsing: (r, c) => r.uid === c.me, updCheck: (r, c) => r.uid === c.me },
     },
     cz_helps: {
@@ -230,7 +243,7 @@
     }
     function ctxOf(me) {
       const now = nowOf(S);
-      return { me, now, noNames: !!S.noNames, day: Math.floor((now - DAY0) / 86400000), rows: (t) => S.tables[t], myTown: () => { const p = S.tables.cz_players.find((r) => r.uid === me); return p ? p.town : null; } };
+      return { me, now, noNames: !!S.noNames, keySaves: S.keySaves || null, day: Math.floor((now - DAY0) / 86400000), rows: (t) => S.tables[t], myTown: () => { const p = S.tables.cz_players.find((r) => r.uid === me); return p ? p.town : null; } };
     }
     const tableOf = (name) => { if (!has(SCHEMA, name)) throw pg('42P01', 'relation "public.' + name + '" does not exist'); return SCHEMA[name]; };
     const colOf = (def, table, c) => { if (!has(def.cols, c)) throw pg('42703', 'column ' + table + '.' + c + ' does not exist'); return def.cols[c]; };

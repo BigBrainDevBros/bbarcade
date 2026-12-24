@@ -69,6 +69,7 @@ export function createLocalV2(ctx) {
     const p = rules.parseNode(action.node);
     if (!p || p.level === 1) return null;
     const st = state();
+    if (rules.lodging(st)) return null;   // 新人还没有门牌，占不了全镇的账：先让他采
     // 最多等 3 秒：网卡住时先让采，别让后面的动作都排着队等
     let t = null;
     const slow = new Promise((ok) => { t = setTimeout(() => ok(true), CLAIM_MS); });
@@ -430,7 +431,7 @@ export function createLocalV2(ctx) {
     ctx.emit('events', fresh.map((p) => ({ type: 'invite_joined', name: p.name, uid: p.uid, town: p.town })));
   }
   const invite = {
-    get on() { return P.kind === 'live'; },
+    get on() { return P.kind === 'live' && !rules.lodging(state()); },   // 自己还没分到房子：先别请人
     link() { return P.inviteLink(state()) || ''; },
     async list() { try { return (await P.invited()) || []; } catch (x) { return []; } },
   };

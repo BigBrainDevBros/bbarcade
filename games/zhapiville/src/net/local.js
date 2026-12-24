@@ -46,6 +46,9 @@ export function createLocal(opts = {}) {
     state = rules.newState({ uid, name: '新来的', town: 'T1', slot: 0, now: clock() });
     store.set(SAVE_KEY, state);
   }
+  /* 新号先借住：开场四步做完才分门牌（rules/deed.js）。只给一点没玩过的号记上；有进度的一律当老玩家，照旧马上有门牌 */
+  const lodges = P.kind === 'live' && !!(opts.live && opts.live.lodge);
+  if (lodges && !state.lodge && rules.isNewcomer(state)) { state = { ...state, lodge: rules.newLodge() }; store.set(SAVE_KEY, state); }
   /* 联网时，别人认的是账号：存档里的 uid 跟着账号走（以前没联网时建的档是随机 uid） */
   if (P.uid && state.uid !== P.uid) { state = { ...state, uid: P.uid }; store.set(SAVE_KEY, state); }
 
@@ -274,6 +277,9 @@ export function createLocal(opts = {}) {
   const queued = (fn) => (...a) => { const p = line.then(() => fn(...a)); line = p.catch(() => {}); return p; };
   for (const k of ['list', 'buy', 'cancel']) marketApi[k] = queued(marketApi[k].bind(marketApi));
   v2.town2.donate = queued(v2.town2.donate); v2.stalls.rent = queued(v2.stalls.rent);
+  /* 借住的人在库里还没有那一行，下面这些表都指着它：说一句短话，不去库里碰壁 */
+  const housed = (fn) => async (...a) => (rules.lodging(state) ? err('no_key', NET_MSG.no_key) : fn(...a));
+  for (const [o, ks] of [[marketApi, ['list', 'buy', 'cancel']], [v2.town2, ['donate']], [v2.stalls, ['rent']], [v2.home, ['sign']], [v2.help, ['water']], [v2.notes, ['post']], [chat, ['send']]]) for (const k of ks) o[k] = housed(o[k].bind(o));
   const settleOps = queued(() => ops.settle());
   /** 对账：货款、买卖、别人帮的水 */
   const settleAll = () => settleMine().then(settleOps).then(() => v2.tick(clock()));
@@ -282,8 +288,10 @@ export function createLocal(opts = {}) {
   const town = {
     async members(townId) {
       if (townId && townId !== state.town) return v2.town2.members(townId);
-      const me = { uid: state.uid, name: state.name, slot: state.slot, look: state.look, online: true, plot: state.plot, me: true };
-      const others = (await v2.town2.members(state.town)).filter((m) => m.slot !== state.slot);
+      const guest = rules.lodging(state);          // 借住的不算一户：那间房子在名单里还是空的
+      const me = { uid: state.uid, name: state.name, slot: guest ? null : state.slot, look: state.look, online: true, plot: state.plot, me: true };
+      const all = await v2.town2.members(state.town), others = all.filter((m) => guest || m.slot !== state.slot);
+      if (guest && all.some((m) => m.slot === state.slot)) setTimeout(() => { if (rules.lodging(state)) hello(true); }, 0);   // 借住的这间先被别人领走了：换旁边一间
       return [me].concat(others);
     },
     list: () => v2.town2.list(),
@@ -325,6 +333,8 @@ export function createLocal(opts = {}) {
     friends: v2.friends,
     notes: v2.notes,
     invite: v2.invite,
+    /** 新人借住：view() 还差几步（早就有房子的是 null），claim() 做完了来领门牌（见 ui/keys.js） */
+    lodge: { view: () => (rules.lodging(state) ? { ...rules.keyView(state, clock()), town: state.town, slot: state.slot } : null), claim: () => claimKey() },
     xmas,
     chat,
     fun,
@@ -341,7 +351,7 @@ export function createLocal(opts = {}) {
       ops.reset();
       v2.resetSoc();
       const uid = P.uid || 'u_' + Math.floor(clock()).toString(36) + Math.floor(Math.random() * 1e9).toString(36);
-      setState(rules.newState({ uid, name: '新来的', town: state.town, slot: state.slot, now: clock() }), []);
+      setState({ ...rules.newState({ uid, name: '新来的', town: state.town, slot: state.slot, now: clock() }), ...(state.lodge ? { lodge: { ...state.lodge, did: [] } } : {}) }, []);
     },
     destroy() { if (timer) clearInterval(timer); timer = null; chat.stop(); fun.stop(); try { P.destroy(); } catch (e) { /* 不管 */ } },
   };
@@ -351,8 +361,14 @@ export function createLocal(opts = {}) {
   let joined = false, started = false, greet = null;
   async function hello(late) {
     let info = null;
-    try { info = await P.hello(state); } catch (e) { return false; }
+    try { info = await P.hello(state); } catch (e) {
+      /* 有进度的人头一回来（没登录时玩的），云存档还没传上去，库里看不到他玩过：先传，再领一次 */
+      if (!/no_key/.test(String(e && e.message)) || !(await commit())) return false;
+      try { info = await P.hello(state); } catch (x) { return false; }
+    }
     joined = true;
+    if (info && info.guest) return lodge(info, late);
+    if (state.lodge) { const was = rules.lodging(state); setState(housedState(), []); if (was) bus.emit('lodge', {}); }   // 库里早就有门牌（老号、别的设备刚领的）
     chat.enter();
     if (info && typeof info.town === 'string' && Number.isInteger(info.slot) && (info.town !== state.town || info.slot !== state.slot)) {
       const next = rules.normalize({ ...state, town: info.town, slot: info.slot });
@@ -362,10 +378,40 @@ export function createLocal(opts = {}) {
     if (late || started) v2.welcome(info); else greet = info;   // 一开始的那次：等界面挂好监听再说（见下面）
     return true;
   }
+  const housedState = (at) => { const s = { ...state, ...at }; delete s.lodge; return s; };
+  /** 库里还没有门牌：先住在 info 那间空房子里，不占门牌 */
+  function lodge(info, late) {
+    const old = state, l = state.lodge || rules.newLodge();
+    setState({ ...state, town: info.town, slot: info.slot, lodge: { ...l, by: info.inviter ? info.inviter.uid : l.by, at: l.at || clock() } }, []);
+    if ((late || started) && info.town !== old.town) bus.emit('mode', 'moved');
+    else if (info.slot !== old.slot || !l.at) bus.emit('lodge', { moved: l.at > 0 && info.slot !== old.slot });
+    return true;
+  }
+  /** 四步做完了，来领门牌：先把进度存上云（库里照着存档核对），再真的占一户。连不上就下次再来，进度不会丢 */
+  let claiming = null;
+  function claimKey() { if (!claiming) claiming = doClaim().finally(() => { claiming = null; }); return claiming; }
+  async function doClaim() {
+    if (!state.lodge) return { ok: true, town: state.town, slot: state.slot };
+    if (!rules.keyView(state, clock()).ready) return err('no_key', NET_MSG.no_key);
+    if (!(await commit())) return off();
+    let info;
+    try { info = await P.hello(state, true); } catch (e) { return /no_key/.test(String(e && e.message)) ? err('no_key', NET_MSG.no_key) : off(); }
+    const was = { town: state.town, slot: state.slot };
+    joined = true;
+    const ev = { type: 'deed', town: info.town, slot: info.slot, moved: info.town !== was.town || info.slot !== was.slot };
+    setState(housedState({ town: info.town, slot: info.slot }), [ev]);
+    try { P.publish(state, clock(), true); } catch (e) { /* 不管 */ }
+    chat.enter(); v2.welcome(info); commit();
+    return { ok: true, ...ev };
+  }
   backend.ready = hello(false);
   /** createBackend 等够了、不等了：之后才认下门牌的话，按“晚到”处理（门牌变了就整页重来） */
   backend.started = () => { started = true; };
-  const tickAll = () => { if (!joined) hello(true); settleAll(); xmas.ack(); };
+  const tickAll = () => {
+    if (!joined) hello(true);
+    else if (rules.lodging(state) && !claiming) { if (rules.keyView(state, clock()).ready) claimKey(); else hello(true); }   // 别的设备先领到了、这间被人先住了：看一眼
+    settleAll(); xmas.ack();
+  };
   // （用 setTimeout 而不是微任务：createBackend 是 async 的，调用方 await 完才挂监听）
   setTimeout(() => { backend.ready.then(() => { started = true; if (greet) { v2.welcome(greet); greet = null; } return settleAll(); }).catch(() => {}); xmas.ack(); }, 0);
   if (tickMs > 0 && typeof setInterval === 'function') {
