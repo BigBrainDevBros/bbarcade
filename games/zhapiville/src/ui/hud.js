@@ -245,7 +245,7 @@ export function initHud(ui, game) {
   let slots = [];        // 当前快捷栏里的 id，按顺序
   let sig = '';
 
-  /** 现在在哪：'farm'（自己城 / 野外，列种子）、'home'（自己家，列家具）、'away'（广场、别人城、别人家，只有工具） */
+  /** 现在在哪：'farm'（自己城 / 野外 / 镇外的大路，列种子）、'home'（自己家，列家具）、'away'（广场、别人城、别人家，只有工具；坐车去的、走着去的都一样） */
   function mode() {
     const w = game.world;
     if (!w) return 'farm';

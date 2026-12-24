@@ -224,4 +224,74 @@ section('花多少时间');
   for (let k = 0; k < 20; k++) { const t = performance.now(), r = makeRoute(s, { x: 60, y: 260 }, { x: 28.6 * 16 + o.x, y: 34 * 16 + o.y }, via), d = performance.now() - t; if (!r) { n = -99; break; } sum += d; n++; worst = Math.max(worst, d); if (!k) console.log(`    镇的西北角 → 广场电车站：${Math.round(r.n / 16)} 格`); }
   ok(n === 20 && sum / n < 40, `一口气铺过三个地方：平均 ${(sum / n).toFixed(1)} 毫秒`);
 }
+
+// ================================================================ 界面
+section('地名牌：什么时候亮');
+const plain = (p) => js(read(p).replace(/^import .*$/gm, ''));
+{
+  const { createTeller, timeOf } = await import(plain('src/ui/place.js')); let now = 0, t = createTeller();
+  /* 一串 [在哪儿, 待几秒] → 亮过哪几块 */
+  const run = (list) => { const out = []; for (const [k, s] of list) for (let i = 0; i < s * 5; i++) { now += 200; const r = t.at(k, now); if (r) { out.push(r); t.done(); } } return out.join(); };
+  ok(run([['town:T1', 5]]) === '', '刚打开游戏站在自己镇上：不亮');
+  ok(run([['road:1', 4], ['plaza', 5]]) === 'plaza', '走过大路（不亮）进广场：亮一次');
+  ok(run([['road:1', 0.4], ['plaza', 0.4], ['road:1', 0.4], ['plaza', 3], ['road:1', 6], ['plaza', 3]]) === '', '在边界上来回踩、二十秒里又回来：都不亮');
+  ok(run([['road:1', 30], ['town:T1', 0.6], ['road:1', 2], ['town:T1', 4]]) === 'town:T1', '只踩进去一脚不算；真走进去才亮');
+  ok(run([['home', 60], ['town:T1', 5]]) === '', '在屋里待了一分钟再出来：还是这个镇，不亮');
+  ok(run([['wild:T1', 3], ['wild2:T1', 3], ['wild3:T1', 3]]) === 'wild:T1,wild2:T1,wild3:T1', '一路往里走：野外、深林、雪山各亮一次');
+  ok(timeOf(12) === 'day' && timeOf(18) === 'dusk' && timeOf(23) === 'night' && timeOf(3) === 'night', '天色跟着钟点');
+}
+section('教学条怎么说');
+{
+  globalThis.document = undefined; const L = await import(url('src/guide/lessons.js')), R = await import(url('src/rules/index.js'));
+  const go = (scene, step, info = {}) => L.moment({ id: 'x', goal: { step }, scene, info, walked: true, hits: {} }).text;
+  ok(go('road', { scene: 'town', spot: 'station' }) === '跟着光走，回镇里' && go('town', { scene: 'wild', nodes: ['copper'] }) === '跟着光走，去野外' && go('home', { scene: 'wild', nodes: ['copper'] }) === '跟着光走，先出屋', '大路上、镇上、屋里各说各的');
+  ok(go('plaza', { scene: 'town', spot: 'station' }, { tram: true }) === '跟着光走，去电车站', '太远要坐车的时候说清楚是去电车站');
+  const st = R.newState({ uid: 'u', name: 'a', town: 'T1', slot: 0, now: Date.UTC(2026, 11, 20) }), book = { tail: true, hits: {}, skip: [] };
+  ok(L.lesson(book, st, Date.UTC(2026, 11, 28), { scene: 'road' }) === null && L.lesson(book, st, Date.UTC(2026, 11, 28), { scene: 'town', visiting: true }) === null, '在大路上、在别人镇上玩着：不冒出新的课');
+}
+if (NM) {
+  section('左上角的小卡、电车、地名牌（真的界面代码）');
+  const { createRequire } = await import('node:module'), { JSDOM } = createRequire(path.join(NM, 'x.js'))('jsdom');
+  const dom = new JSDOM('<!doctype html><body><canvas id="game"></canvas><div id="ui"><div class="tn-todo"></div><div class="tn-v-leftrow"></div><div class="tn-dock"></div></div></body>', { url: 'http://localhost/', pretendToBeVisual: false }), win = dom.window;
+  let now = Date.UTC(2026, 11, 24, 4); const every = [], once = [];
+  const put = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
+  win.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: (_, k) => (k === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => {}), set: () => true }); win.Element.prototype.scrollIntoView = () => {};
+  for (const k of ['document', 'localStorage', 'Node', 'HTMLElement', 'Element', 'Event', 'KeyboardEvent', 'MouseEvent', 'CustomEvent']) put(k, win[k]);
+  put('window', win); put('navigator', win.navigator); put('matchMedia', () => ({ matches: false, addEventListener() {} })); put('getComputedStyle', win.getComputedStyle.bind(win)); put('requestAnimationFrame', () => 0);
+  put('Image', class { set src(v) { queueMicrotask(() => this.onload && this.onload()); } });
+  put('fetch', async (u) => { const f = String(u).replace(/^file:\/\//, '').replace(/\?.*/, ''); return fs.existsSync(f) ? { ok: true, json: async () => JSON.parse(fs.readFileSync(f, 'utf8')) } : { ok: false, status: 404, json: async () => null }; });
+  const later = globalThis.setImmediate; Date.now = () => now; performance.now = () => now;
+  put('setInterval', (fn, ms) => { every.push({ fn, ms, at: now + ms }); return every.length; }); put('clearInterval', (i) => { if (every[i - 1]) every[i - 1].fn = null; });
+  put('setTimeout', (fn, ms = 0) => { once.push({ fn, at: now + ms }); return once.length; }); put('clearTimeout', (i) => { if (once[i - 1]) once[i - 1].fn = null; });
+  const run = async (ms) => { for (const end = now + ms; now < end;) { now += 50; for (const t of once) if (t.fn && t.at <= now) { const f = t.fn; t.fn = null; f(); } for (const t of every) if (t.fn && t.at <= now) { t.at = now + t.ms; t.fn(); } await new Promise((r) => later(r)); } };
+  const R = await import(url('src/rules/index.js')), C = R.CONTENT, st = R.newState({ uid: 'u_vet', name: '小禾', town: 'T1', slot: 0, now: now - 6 * 864e5 }); Object.assign(st, { xp: 900, crafts: ['farm', 'wood'], trial: null, coins: 400, story: { read: ['arrive'] } });
+  const subs = {}, on = (n, f) => (subs[n] = subs[n] || []).push(f), emit = (n, v) => (subs[n] || []).forEach((f) => f(v));
+  let info = { on: true, near: false, id: 'a', dist: 300, x: 900, y: 40 }, set = null; const walks = [], rode = [];
+  const world = { scene: 'town', place: 'town:T1', view: { town: 'T1', visiting: false }, player: { x: 0, y: 0 }, hour: () => 12, walkTo: (x, y) => walks.push([x, y]), travel: async (o) => { rode.push(o); return true; }, target: null,
+    guide: { env: () => ({ scene: world.scene, place: world.place, visiting: world.view.visiting, gone: new Set(), help: [], project: null }), set: (s) => { set = s; }, info: () => (set ? info : {}), ahead: (d) => ({ x: world.player.x + d, y: 7 }), keys() {}, avoid() {} } };
+  const game = { state: st, rules: R, content: C, tool: 'hand', now: () => now, on, emit, setTool() {}, world, sfx: { play() {} }, backend: { market: { search: async () => ({ rows: [] }) }, town: { list: async () => [{ id: 'T1', pop: 2 }, { id: 'T2', pop: 3 }] } } };
+  const ui = game.ui = { hud: { slots: () => ['hand', 'hoe'] }, panels: {}, registerPanel(n, f) { this.panels[n] = f; }, open(n) { this.panels[n](); }, close() {}, toast() {} };
+  const at = async (scene, place, visiting = false, ms = 300) => { world.scene = scene; world.place = place; world.view = { town: visiting ? place.slice(5) : 'T1', visiting }; emit('scene', scene); await run(ms); };
+  const $ = (q) => win.document.querySelector(q);
+  for (const m of ['place', 'way', 'travel']) (await import(url('src/ui/' + m + '.js'))).default(ui, game);
+  ui.way.turnOn(); await run(1500);
+
+  const first = ui.way.goal(), sign = () => { const b = $('.tn-pl'); return b && !b.hidden && !b.classList.contains('out') ? b.textContent : ''; };
+  ok(first && first.id !== 'back' && set && !sign(), '在自己镇上：小卡写着该做的事，没有地名牌');
+  await at('road', 'road:1', false, 2500); ok(ui.way.goal().id === 'back' && !set && !sign(), '走上大路：小卡只留「回自己镇」，地上不催，没有地名牌');
+  await at('plaza', 'plaza', false, 2000); ok(sign() === '广场', '走进广场：地名牌「' + sign() + '」'); await run(3500); ok(!sign() && $('.tn-pl').hidden, '停一会儿自己走了');
+  walks.length = 0; $('.tn-w-main').click(); await run(400); ok(set && set.spot === 'door' && walks.length >= 1, '点「回自己镇」：路亮了，人也走起来');
+  for (let k = 0; k < 8; k++) { world.player.x += 60; await run(500); } const n = walks.length; ok(n >= 3, `一路自己往前接（${n} 截），不用再点`);
+  await at('road', 'road:1'); ok(ui.way.goal().id === 'back' && !!set, '走上大路：还接着带');
+  world.player.x += 60; await run(1300); ok(walks.length > n, '走过边界以后还在走'); const k0 = walks.length;
+  win.dispatchEvent(new win.KeyboardEvent('keydown', { code: 'KeyW' })); for (let k = 0; k < 6; k++) { world.player.x += 60; await run(500); } ok(walks.length === k0, '自己按了方向键：就听自己的');
+  await at('town', 'town:T1', false, 1500); ok(ui.way.goal().id === first.id, '回到自己镇：还是出门前那一件');
+  await at('road', 'road:2', false, 1500); await at('town', 'town:T2', true, 2000); ok(ui.way.goal().id === 'back' && sign() === C.townName('T2'), '走进别人的镇：牌子「' + sign() + '」，小卡写着回自己镇');
+  world.player.x += 60; ui.way.go({ id: 'pin:nest', title: '去看看蛋', icon: 'pix:egg', step: { scene: 'town', spot: 'nest', own: true, icon: 'pix:egg' } }); await at('road', 'road:2'); await at('plaza', 'plaza'); ok(ui.way.goal().id === 'pin:nest', '在外头点了「去看看蛋」：往回走路过广场，还接着带');
+  await at('town', 'town:T1', false, 1500); await at('road', 'road:1', false, 1500); ok(ui.way.goal().id === 'pin:nest', '点了要去的地方，刚出镇门还记着'); await at('plaza', 'plaza', false, 300); ok(ui.way.goal().id === 'back', '一直走到广场去了：就不去了');
+  /* 电车站：站在哪儿，哪一站就写着你在这儿 */
+  const here = async () => { ui.open('tram'); await run(300); const s = [...win.document.querySelectorAll('.tn-v-stop.here')].map((x) => x.dataset.key); const p = await import(url('src/ui/core.js')); (p.closePanel || (() => {}))(); await run(300); return s.join(); };
+  await at('plaza', 'plaza'); const a = await here(); await at('town', 'town:T2', true); const b = await here(); await at('road', 'road:2'); const c = await here();
+  ok(a === 'stop:plaza' && b === 'stop:T2' && c === '', `电车线路图：广场「${a}」、走着进别的镇「${b}」、大路上不乱说`);
+}
 console.log(`\n${pass} 项通过，${fail} 项没过`); process.exit(fail ? 1 : 0);

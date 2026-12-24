@@ -4,7 +4,8 @@
      收起来以后只剩一枚小路牌，按它或者按 G 又回来。体验日那七件小事做到哪儿了，在镇长的信里看（小信封就在旁边）。
      今天的三件小事、你不在的时候（today.js）点哪张画，也借这张卡带过去：ui.way.go(目标)。
    - 到了地方：快捷栏上该拿的那一格亮起来；打开面板，要点的那一行亮起来。
-   - 剑：快捷栏右边一枚小剑。镇里是收着的（带一个镇门），出了镇门就亮，按 E 挥；镇里点它 = 带去打小怪的地方。
+   - 剑：快捷栏右边一枚小剑。镇里、路上是收着的（带一个牌坊），走进野外就亮，按 E 挥；镇里点它 = 带去打小怪的地方。
+   外头是连着的一张大地图：点卡片以后一直跟着光带走到底，中间走过几个地方都不停；自己按了方向键就听自己的。
    只在本地记两件事：localStorage['town.guide.v2'] = { off, skip: { 目标: 跳过的那天 }, sword: { 说过几回 } }。不往存档里写。 */
 import { h, anyIcon, uiIcon, itemIcon, useCss, sfx, tooltip, currentPanel, isOpen, bindKey, itemName, uiRoot } from './core.js';
 import { goals, pick, skipOne, reached } from '../guide/goals.js';
@@ -15,7 +16,8 @@ const PLACE = {
   loom: ['ui:craft_tailor', '裁缝台'], door: ['ui:home', '自己家'], tram: ['ui:tram', '电车站'], project: ['ui:project', '小镇工程'], xmas_tree: ['ui:gift', '圣诞树下'],
   nest: ['pix:nest', '门口的窝'], bell: ['pix:bell', '喷泉边的钟'],
 };
-const WILD = { wild: ['pix:gate', '野外'], wild2: ['item:kit2', '二级野外'], wild3: ['item:kit3', '三级野外'] };
+const WILD = { wild: ['pix:gate', '野外'], wild2: ['item:kit2', '深林'], wild3: ['item:kit3', '雪山'] };
+const STRIDE = 1200, AHEAD = 260;   // 替他走的时候：隔多久（毫秒）往前接一截、一截多长（像素）
 const ASK_EVERY = 4 * 60e3;   // 交易行里有没有人卖：隔这么久才再问一次
 
 function read() { try { const v = JSON.parse(localStorage.getItem(KEY)); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
@@ -28,7 +30,7 @@ export default function register(ui, game) {
   const guide = () => (game.world && game.world.guide) || null;
   const today = () => R.time.dayIndex(game.now());
 
-  let warned = false, cur = null, list = [], scene = null, pin = null, led = null, going = false, hold = 0, holdT = 0, sig = '';
+  let warned = false, cur = null, list = [], scene = null, pin = null, led = null, going = false, outside = false, kept = null, trek = null, hold = 0, holdT = 0, sig = '';
 
   // ================================================================ 该做什么
   /* 交易行里最便宜的多少钱：goals 用到哪样才去问哪样 */
@@ -55,15 +57,18 @@ export default function register(ui, game) {
     if (!st || !g) return;
     const e = env(), now = game.now(), at = e.scene || 'town', moved = scene !== null && scene !== at;
     scene = at;
+    /* 出来玩 = 广场、镇外的大路、别人镇上。从自己这边刚走出来，和已经在外头、只是换个地方，是两回事 */
+    const was = outside; outside = at === 'plaza' || at === 'road' || !!e.visiting;
     sword(at);
     /* 正在一步一步教（lessons.js）：去哪儿由那一课说了算，左上角的小卡先收着 */
     if (led) { cur = led.goal || null; pin = null; g.set(cur && cur.step && !cur.step.panel ? cur.step : null); draw(); return; }
-    if (pin && moved && (at === 'plaza' || e.visiting)) pin = null;
+    /* 点名要去的那一件：自己从家里跑去广场、别人镇上 = 不去了；本来就在外头、正往回走的，路过哪儿都接着带 */
+    if (pin) { if (pin.far === undefined) pin.far = outside; if (!pin.far && moved && (at === 'plaza' || e.visiting)) pin = null; else if (!outside) pin.far = false; }
     if (save.off && !pin) { cur = null; g.set(null); draw(); return; }
     if (Date.now() < hold) return;
-    /* 在广场、在别人镇上：是自己跑出来玩的，不催；想回家点一下卡片 */
-    if ((at === 'plaza' || e.visiting) && !pin) {
-      if (moved) going = false;
+    /* 在广场、大路上、别人镇上：是自己跑出来玩的，不催；想回家点一下卡片，一路带到家门口 */
+    if (outside && !pin) {
+      if (!was) { going = false; if (cur && cur.id !== 'back') kept = cur.id; }
       cur = { id: 'back', title: '回自己镇', icon: 'ui:home', parts: [], step: { scene: 'town', spot: 'door', own: true, icon: 'ui:home' } };
       g.set(going ? cur.step : null); draw(); return;
     }
@@ -82,7 +87,7 @@ export default function register(ui, game) {
     }
     try { list = goals(st, now, e); } catch (err) { if (!warned) { warned = true; console.warn('[way] 算不出下一步：' + (err && err.message)); } list = []; }   /* 指路坏了也不能碍着玩 */
     if (cur && cur.id !== 'back' && !list.some((x) => x.id === cur.id) && reached(cur.id, st, now, e)) { cheer(cur); return; }
-    cur = pick(list, cur && cur.id, { scene: at, moved, skip: save.skip, day: today() });
+    cur = pick(list, cur && cur.id === 'back' ? kept : cur && cur.id, {   /* 出去转了一圈回来：还是出门前那一件 */ scene: at, moved, skip: save.skip, day: today() });
     g.set(cur && !cur.step.panel ? cur.step : null);
     draw();
     askOffers();
@@ -157,8 +162,23 @@ export default function register(ui, game) {
     if (cur.step.panel) { ui.open(cur.step.panel, cur.step.params); return; }
     const g = guide(); going = true; think();
     /* 刚换的目的地要等下一帧才找得到 */
-    setTimeout(() => { const i = g.info(); if (i.on && !i.near && !isOpen()) game.world.walkTo(i.x, i.y); }, 60);
+    trek = null; setTimeout(() => { trek = { next: 0, still: 0, x: 0, y: 0 }; stride(); }, 60);
   });
+  /* 跟着光带走，一截一截往前接：走过边界、光带又往前铺了，都不用再点一次。走到、按了方向键、点了别处、走不动了就停 */
+  function stride() {
+    if (!trek) return;
+    const g = guide(), i = g ? g.info() : {}, p = game.world && game.world.player, now = Date.now();
+    if (!p || isOpen() || !cur || (i.on && i.near)) { trek = null; return; }
+    if (now < trek.next) return;
+    trek.still = Math.hypot(p.x - trek.x, p.y - trek.y) < 8 ? trek.still + 1 : 0; trek.x = p.x; trek.y = p.y;
+    if (trek.still > 2) { trek = null; return; }
+    if (i.gate && i.dist < 30) { if (trek.gate === i.id) { trek = null; return; } trek.gate = i.id; }      /* 到了一道过不去的门：不一直往上撞 */
+    trek.next = now + STRIDE;
+    const q = i.on && (g.ahead ? g.ahead(AHEAD) : i); if (q) game.world.walkTo(q.x, q.y);
+  }
+  const mine = () => { trek = null; };
+  window.addEventListener('keydown', (e) => { if (/^(Key[WASD]|Arrow)/.test(e.code)) mine(); }, true);
+  window.addEventListener('pointerdown', (e) => { if (!main.contains(e.target)) mine(); }, true);
   nextB.addEventListener('click', () => {
     sfx('tab');
     if (pin) { pin = null; cur = null; } else if (cur) { save.skip = skipOne(list, cur.id, save.skip, today()); write(save); cur = null; }
@@ -191,13 +211,13 @@ export default function register(ui, game) {
     sIco.textContent = ''; sIco.appendChild(itemIcon(id));
     sMark.textContent = ''; sMark.appendChild(wild ? h('kbd', { class: 'tn-key' }, 'E') : uiIcon('pix:gate'));
     sB.classList.toggle('lit', wild);
-    sB.setAttribute('aria-label', itemName(id) + (wild ? '，按 E 挥' : '，出了镇门自动拿着'));
+    sB.setAttribute('aria-label', itemName(id) + (wild ? '，按 E 挥' : '，到了野外自动拿着'));
     sB.classList.remove('pop'); void sB.offsetWidth; sB.classList.add('pop');
-    /* 头几回说一句：镇里刚有剑说一次，出门说三次 */
+    /* 头几回说一句：镇里刚有剑说一次，走进野外说三次 */
     const w = wild ? 'out' : id, n = save.sword[w] || 0;
     if (save.off || (wild ? n >= 3 : n >= 1 || !got)) { say(null); return; }
     save.sword[w] = n + 1; write(save);
-    say(wild ? [h('kbd', { class: 'tn-key' }, 'E'), '挥剑'] : [uiIcon('pix:gate'), '出镇自动拿着']);
+    say(wild ? [h('kbd', { class: 'tn-key' }, 'E'), '挥剑'] : [uiIcon('pix:gate'), '到野外自动拿着']);
   }
   function say(kids) {
     clearTimeout(sayT); sSay.textContent = ''; sSay.hidden = !kids; if (!kids) return;
@@ -205,7 +225,7 @@ export default function register(ui, game) {
     sayT = setTimeout(() => { sSay.hidden = true; }, 7000);
   }
   letGo(sB);
-  tooltip(sB, () => { const id = R.weaponOf(game.state); return !id ? '' : itemName(id) + (out() ? '：对着小怪按 E' : '：出了镇门自动拿着，按 E 挥'); });
+  tooltip(sB, () => { const id = R.weaponOf(game.state); return !id ? '' : itemName(id) + (out() ? '：对着小怪按 E' : '：到了野外自动拿着，按 E 挥'); });
   sB.addEventListener('click', () => {
     sfx('click'); say(null);
     if (save.off) toggle(false);
@@ -244,7 +264,7 @@ export default function register(ui, game) {
   });
   game.on('state', later); game.on('scene', later);
   setInterval(() => { think(); boxes(); }, 1000);
-  setInterval(mark, 200);
+  setInterval(() => { mark(); stride(); }, 200);
   ui.way = {
     on: () => !save.off || !!led, goal: () => cur, list: () => list, think,
     /** 一步一步教的时候借过去用：lead({ goal }) = 带去做这件事（goal 可以是 null：先哪儿也不去），lead(null) = 还给左上角的小卡 */

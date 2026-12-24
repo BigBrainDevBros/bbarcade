@@ -1,0 +1,17 @@
+/* 地名牌（ui/place.js）：顶上正中一小幅画 + 一块木牌。画在画布上，字是网页的字。1 美术像素 = --u，动画都用 steps()。
+   只是说一声“到哪儿了”，不抢眼：平常画成两倍大，屏幕很大的才三倍。 */
+.tn-pl { --u: 2px; position: absolute; left: 50%; top: calc(5 * var(--u)); width: calc(116 * var(--u)); height: calc(58 * var(--u)); margin-left: calc(-58 * var(--u)); z-index: 14; pointer-events: none; }
+.tn-pl[hidden] { display: none; }
+.tn-pl-cv { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.tn-pl-name { position: absolute; left: 0; right: 0; bottom: 0; height: calc(18 * var(--u)); display: flex; align-items: center; justify-content: center; gap: calc(2 * var(--u)); color: var(--cream); line-height: 1; }
+.tn-pl-name b { font-size: calc(8 * var(--u)); font-weight: 800; letter-spacing: .12em; margin-right: -.12em; text-shadow: var(--tn-numedge); }
+.tn-pl-name .tn-ico { --s: 1; }
+.tn-pl.in { animation: tn-pl-in 380ms steps(8) both; }
+.tn-pl.out { animation: tn-pl-out 300ms steps(5) both; }
+@keyframes tn-pl-in { 0% { transform: translateY(calc(-66 * var(--u))); } 70% { transform: translateY(calc(3 * var(--u))); } 100% { transform: none; } }
+@keyframes tn-pl-out { to { transform: translateY(calc(-10 * var(--u))); opacity: 0; } }
+.tn-has-panel .tn-pl, #ui.tn-z-play .tn-pl { visibility: hidden; }
+@media (min-width: 1800px) and (min-height: 960px) { .tn-pl { --u: 3px; } .tn-pl-name .tn-ico { --s: 2; } }
+/* 窗口窄：右上角那排按钮会碰到，让到它底下 */
+@media (max-width: 900px) { .tn-pl { top: 78px; } }
+@media (prefers-reduced-motion: reduce) { .tn-pl.in, .tn-pl.out { animation: none; } .tn-pl.out { opacity: 0; } }
