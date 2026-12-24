@@ -60,7 +60,7 @@ function pupil(st, now, o = {}) {
         if (m.key === 'go') { info = { arrived: true, facing: false }; p.now += 5e3; continue; }
         if (m.key === 'near') { info = { arrived: true, facing: true }; continue; }
         if (m.key.startsWith('take:')) { if (!m.at || slots()[+m.keys[0] - 1] !== s.tool) p.bad.push('指错了格子 ' + JSON.stringify(m)); p.tool = s.tool; continue; }
-        if (m.keys[0] !== 'E') p.bad.push('该按 E：' + JSON.stringify(m));
+        if (m.keys[0] !== (s.mobs || s.nodes ? 'mouse' : 'E')) p.bad.push('该按 E（野外是左键）：' + JSON.stringify(m));
         hand(s); p.tool = L.handSeed({ id: l.id, goal: l.goal }, p.book.hits, p.tool) || p.tool; break;
       }
       if (p.bad.length) break;

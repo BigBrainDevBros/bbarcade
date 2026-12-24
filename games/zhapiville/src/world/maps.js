@@ -31,6 +31,11 @@ function blank(id, w, h, fill) {
   m.prop = (frame, tx, ty, extra) => { const p = Object.assign({ frame, x: px(tx), y: px(ty) }, extra || {}); m.props.push(p); return p; };
   return m;
 }
+/* 一格横栅栏：中间一根柱子，横栏左右各伸出去半格，一格接一格正好连上。
+   一排的头和尾外面没有人接，横栏就得收在柱子上，不然会多伸出去一截（fence_h_l / fence_h_r 是同一张图裁掉那半边，props.json 里）。
+   挡路的范围也跟着只到柱子为止：foot = [宽, 高, 中心往右挪几个像素]。柱子站的地方不变，星星落在哪儿、小地图都照旧 */
+const RAIL_L = [11, 4, 2.5], RAIL_R = [11, 4, -2.5];
+function rail(m, tx, ty, first, last) { return m.prop(first ? 'fence_h_l' : last ? 'fence_h_r' : 'fence_h', tx, ty, first ? { fence: 1, foot: RAIL_L, alt: 'fence_h' } : last ? { fence: 1, foot: RAIL_R, alt: 'fence_h' } : { fence: 1 }); }
 /* 圆角的一块地形（比方角好看） */
 function blob(m, cx, cy, rx, ry, t, wob, rnd) {
   for (let y = Math.floor(cy - ry - 2); y <= cy + ry + 2; y++) for (let x = Math.floor(cx - rx - 2); x <= cx + rx + 2; x++) {
@@ -134,7 +139,7 @@ export function buildTown() {
     m.prop('mailbox', ox + 1.2, oy + 4.2, { kind: 'mailbox', slot });
     /* 栅栏：左右两条竖的，下面一条横的，中间留门 */
     for (let y = oy + 4; y <= oy + 10; y++) { m.prop('fence_v', ox + 0.5, y + 1.25, { fence: 1 }); m.prop('fence_v', ox + 9.5, y + 1.25, { fence: 1 }); }
-    for (let x = ox; x <= ox + 9; x++) { if (x === ox + 4 || x === ox + 5) continue; m.prop('fence_h', x + 0.5, oy + 11.75, { fence: 1 }); }
+    for (let x = ox; x <= ox + 9; x++) { if (x === ox + 4 || x === ox + 5) continue; rail(m, x + 0.5, oy + 11.75, x === ox || x === ox + 6, x === ox + 3 || x === ox + 9); }
     m.prop('plot_sign', ox + 3.4, oy + 12.7, { kind: 'sign', slot });
     m.prop('nest', ox + 6.7, oy + 12.7, { kind: 'nest', slot });              /* 门右边的窝：里头有颗蛋 */
     const plot = { slot, ox, oy, farm, nest: { x: px(ox + 6.7), y: px(oy + 12.7) }, door: { x: px(ox + 5), y: px(oy + 4) + 6 }, gate: { x: px(ox + 5), y: px(oy + 12) }, sign: { x: px(ox + 3.4), y: px(oy + 12.7) } };
@@ -495,7 +500,7 @@ function openPlaza(m, towns) {
   /* 过铁道的道口：轨道中间和两边铺上木板，两头各立一个叉形的道口牌；道口以外还是不让上轨道，用矮栅栏拦着 */
   m.prop('crossing', x + 2, 35 + 19 / TILE, { flat: 1, nofoot: true, alt: 'deco_pebble' });
   m.prop('rail_sign', x + 3.7, 33.9, { foot: [4, 3], alt: 'fence_post' }); m.prop('rail_sign', x - 0.5, 36.95, { foot: [4, 3], alt: 'fence_post' });
-  for (const fx of [x - 2.7, x - 1.7, x + 3.5, x + 4.5, x + 5.5]) m.prop('fence_h', fx, 36.85, { fence: 1 });
+  for (const fx of [x - 2.7, x - 1.7, x + 3.5, x + 4.5, x + 5.5]) rail(m, fx, 36.85, fx === x - 2.7 || fx === x + 3.5, fx === x - 1.7 || fx === x + 5.5);
   m.blockRows = [{ y0: px(35) - 2, y1: px(H), x0: 0, x1: px(x) }, { y0: px(35) - 2, y1: px(H), x0: px(x + 3), x1: px(W) }];
   verge(m, r, x - 0.6, 0.6, x + 0.8, 5.6, 9); verge(m, r, x + 3.1, 0.6, x + 4.2, 5.6, 9);
   waySign(m, 'u', x + 4.1, 5.2, [townName('T1')]); if (towns > 1) waySign(m, 'd', x + 5.6, 33, [townName('T2')]);

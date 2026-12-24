@@ -28,6 +28,10 @@
 .tn-l-keys { display: inline-flex; gap: calc(1 * var(--u)); flex: none; }
 .tn-l-keys .tn-b-kc { min-width: calc(20 * var(--u)); height: calc(20 * var(--u)); font-size: 24px; }
 .tn-l-keys.hit .tn-b-kc { animation: tn-l-key 700ms steps(1) infinite; }
+.tn-l-mouse { display: inline-flex; }
+.tn-l-mouse .tn-ico { --s: calc(var(--px) + 1); }
+.tn-l-keys.hit .tn-l-mouse { animation: tn-l-click 700ms steps(1) infinite; }
+@keyframes tn-l-click { 56% { transform: translateY(var(--u)); } }
 @keyframes tn-l-key { 0%, 55% { transform: none; border-image-source: url(../../assets/ui/button_hover.png); } 56% { transform: translateY(var(--u)); border-image-source: url(../../assets/ui/button_down.png); } }
 .tn-l-wasd { flex: none; gap: 0; }
 .tn-l-wasd .tn-b-kc { min-width: calc(15 * var(--u)); height: calc(15 * var(--u)); border-width: calc(2 * var(--u)) calc(2 * var(--u)) calc(3 * var(--u)); }
@@ -105,7 +109,7 @@
   .tn-l-text { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tn-l-strip.pop .tn-l-line, .tn-l-keys.hit .tn-b-kc, .tn-l-hand, .tn-l-ring, .tn-l-paid.pop, #ui.tn-grow * { animation: none !important; }
+  .tn-l-strip.pop .tn-l-line, .tn-l-keys.hit .tn-b-kc, .tn-l-keys.hit .tn-l-mouse, .tn-l-hand, .tn-l-ring, .tn-l-paid.pop, #ui.tn-grow * { animation: none !important; }
 }
 /* 快捷栏还没出来的时候，教学条坐在最底下 */
 #ui.tn-fresh:not(.f-hotbar) .tn-l-strip { bottom: calc(8 * var(--u) + env(safe-area-inset-bottom, 0px)); }

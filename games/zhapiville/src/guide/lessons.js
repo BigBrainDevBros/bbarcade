@@ -179,7 +179,7 @@ export function moment(c) {
     : s.water ? ['fish', '对着水甩竿'] : s.mobs ? ['hunt', '对着小怪挥剑'] : s.nodes ? NODE_DO[s.nodes[0]] || ['reap', '采下来'] : SPOT_DO[s.spot] || ['walk', '按一下'];
   if (!i.facing && s.cells && TURN[i.turn]) return { key: 'turn:' + i.turn, pic: what[0], keys: [TURN[i.turn]], text: '转过去，对着它' };
   if (!i.facing) return { key: 'near', pic: what[0], keys: [], text: s.mobs ? '走到小怪跟前' : s.water ? '走到水边，脸朝着水' : s.cells ? '走到框住的那格旁边' : '再走近一点' };
-  return { key: 'do:' + (s.tool || s.spot || (s.mobs ? 'mob' : s.nodes ? 'node' : 'cell')), pic: what[0], keys: ['E'], text: what[1], act: true };
+  return { key: 'do:' + (s.tool || s.spot || (s.mobs ? 'mob' : s.nodes ? 'node' : 'cell')), pic: what[0], keys: [s.mobs || s.nodes ? 'mouse' : 'E'], text: what[1], act: true };
 }
 
 /** 学会了：图标 + 一句「有什么用」。c = { coins（刚赚的）, item（刚拿到的）, name: (id) → 名字 } */

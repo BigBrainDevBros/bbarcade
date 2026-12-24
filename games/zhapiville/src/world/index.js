@@ -19,6 +19,7 @@ import { createDeco } from './deco.js';
 import { createCharFactory, Actor } from './chars.js';
 import { createCombat } from './combat.js';
 import { createHold } from './hold.js';
+import { createChop } from './chop.js';
 import { createHeld, tierNo, tierOf, SWING_SHOW } from './held.js';
 import { createXmasWorld } from './xmas.js';
 import { createPets } from './pets.js';
@@ -52,9 +53,9 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   const gfx = createGfx(canvas);
   const input = createInput(canvas);
   const base = new URL('../../assets/', import.meta.url).href;
-  const [terrain, props, crops, items, fx, chars, combatArt, xmasArt, charsXmas, heldArt, shoeArt, petArt, partyArt, storyArt] = await Promise.all(['terrain', 'props', 'crops', 'items', 'fx', 'chars', 'combat', 'xmas', 'chars_xmas', 'held', 'shoes', 'pets', 'party', 'story'].map((n) => loadAtlas(base, n)));
+  const [terrain, props, crops, items, fx, chars, combatArt, xmasArt, charsXmas, heldArt, shoeArt, petArt, partyArt, storyArt, toolArt] = await Promise.all(['terrain', 'props', 'crops', 'items', 'fx', 'chars', 'combat', 'xmas', 'chars_xmas', 'held', 'shoes', 'pets', 'party', 'story', 'tools'].map((n) => loadAtlas(base, n)));
   /* combat：矿、怪、剑光（打怪用）。没加载出来时是空的，矿用石头顶着、野外不放怪 */
-  const art = createArt([terrain, props, crops, items, fx, combatArt, xmasArt, heldArt, shoeArt, petArt, partyArt, storyArt]);
+  const art = createArt([terrain, props, crops, items, fx, combatArt, xmasArt, heldArt, shoeArt, petArt, partyArt, storyArt, toolArt]);
   /* 牌子和节日装饰：运行时画的图集要在搭场景之前准备好 */
   const deco = createDeco(gfx, art, { xmas: !!window.TOWN_XMAS });
   /* 背景音乐（town-config.js 里 TOWN_MUSIC = false 可以只关音乐；静音按钮会把音乐和音效一起关） */
@@ -173,7 +174,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     if (t.type === 'node') {
       if (foreign(t)) return { text: '这是别的镇的，回自己镇那边采', can: false };
       if (t.node.gone) return { text: '今天被人采走了', can: false };
-      return t.node.ready === false ? { text: '还没长出来', can: false } : { text: NODE_VERB[t.node.kind] || '采集', can: true };
+      return t.node.ready === false ? { text: '还没长出来', can: false } : { text: NODE_VERB[t.node.kind] || '采集', can: true, mouse: true };
     }
     if (t.type === 'peer') return { text: '向 ' + peerName(t.peer) + ' 打招呼', can: true };
     if (t.type === 'mob') return combat.hint(t.mob);
@@ -234,7 +235,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     const s = spawn || cur.map.spawn;
     player.x = s.x; player.y = s.y; if (dir) player.dir = dir;
     path = null; pending = null; target = null; peers.clear(); gateAt = null;
-    combat.enter(cur); xm.leave(); pets.enter(cur); party.enter(cur);
+    chop.stop(); combat.enter(cur); xm.leave(); pets.enter(cur); party.enter(cur);
     camera(); if (cur !== house) out.update(gfx.view); sight(); combat.sync(around());
     say('jump');
     game.emit('scene', cur.map.id);
@@ -531,7 +532,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   /* 好锄头一下锄一排：横着站，那一排就竖着 */
   const upright = (t) => !!DIRV[dirTo(t)][0];
   async function use(t) {
-    if (!t || player.lock > 0 || game.paused) return;
+    if (!t || (player.lock > 0 && !t.done) || game.paused) return;
     face(t);
     const ui = game.ui, s = game.state;
     if (t.type === 'cell') {
@@ -561,9 +562,12 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     if (t.type === 'node') {
       if (foreign(t)) return ui.toast('这是别的镇的，回自己镇那边采', 'info');
       if (t.node.gone) return ui.toast('今天被人抢先采走了，明天再来', 'info');
-      player.play('use', 340);
+      return chop.work(t);
+    }
+    if (t.type === 'reap') {               /* 砍够了（chop.js 叫的）：真的采下来。done = 动作、声音那边已经演过了 */
+      const done = t.done; t = t.of; if (!done) player.play('use', 340);
       const res = await game.act({ type: 'gather', node: t.node.id });
-      if (res.ok) { if (t.node.prop && t.node.prop.ore) { game.sfx.play('mine'); if (art.anim('hit')) effects.push({ anim: 'hit', x: t.wx, y: t.wy - 5, t: 0 }); } spark('harvest', t.wx, t.wy - 6); for (const r of out.near()) syncNodes(r, true); }
+      if (res.ok) { if (!done && t.node.prop && t.node.prop.ore) { game.sfx.play('mine'); if (art.anim('hit')) effects.push({ anim: 'hit', x: t.wx, y: t.wy - 5, t: 0 }); } spark('harvest', t.wx, t.wy - 6); for (const r of out.near()) syncNodes(r, true); }
       else if (res.error && res.error.code === 'taken') refreshScene();
       return;
     }
@@ -719,7 +723,12 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   }
   /* 按住左键连着种、连着浇 */
   const hold = createHold({ game, input, player, rules, cellAt, inReach, pointTarget, toWorld: (x, y) => gfx.toWorld(x, y), face, done: (kind, t) => { farmDirty = true; spark(kind, t.wx, t.wy); } });
+  /* 左键：野外砍树、敲石头、挥剑 */
+  const chop = createChop({ game, art, input, player, effects, combat, foreign, inReach, pointTarget, probeTarget, face, wild: () => cur !== house && !!WILD_LEVEL[cur.kind], moving: () => !!path || !!(input.axis().x || input.axis().y),
+    toWorld: (x, y) => gfx.toWorld(x, y), go: goUse, halt: () => { path = null; pending = null; }, reap: (t, done) => use({ type: 'reap', of: t, done, wx: t.wx, wy: t.wy }) });
+  function goUse(t) { if (!setPath(t.wx, t.wy + (t.type === 'spot' ? 10 : 6), t)) game.ui.toast('走不过去', 'info'); }
   function updatePlayer(dt) {
+    chop.tick(dt, !game.paused && !switching && player.anim !== 'hold');
     hold.tick(dt, !game.paused && !switching && player.anim !== 'hold' && !combat.swinging(), !!path || !!(input.axis().x || input.axis().y));
     const frozen = game.paused || switching || player.lock > 0 || player.anim === 'hold';
     let ax = 0, ay = 0, most = Infinity;                /* most：点着走的时候，这一帧最多走到路点为止 */
@@ -749,7 +758,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
 
     if (frozen) {
       /* 挥剑那一下动不了，这时候再按就记下来，收刀马上接下一刀 */
-      if (combat.active() && player.lock > 0 && (input.pressed('KeyE') || input.pressed('Space') || input.pressed('Enter'))) combat.queue();
+      if (combat.active() && !chop.on && player.lock > 0 && (input.pressed('KeyE') || input.pressed('Space') || input.pressed('Enter'))) combat.queue();
       return;
     }
     if (exitAt(player.x, player.y)) { leaveHouse(); return; }
@@ -774,8 +783,9 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     }
     for (const tap of input.takeTaps()) {
       const w = gfx.toWorld(tap.x, tap.y), t = pointTarget(w.x, w.y);
+      if (!tap.touch && chop.click(w, t)) continue;
       if (t && inReach(t)) { path = null; pending = null; use(t); }
-      else if (t) { if (!setPath(t.wx, t.wy + (t.type === 'spot' ? 10 : 6), t)) game.ui.toast('走不过去', 'info'); }
+      else if (t) goUse(t);
       else setPath(w.x, w.y + 2, null);
     }
   }
@@ -806,12 +816,12 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     }
     /* 画出来的人只有两种：别的真人玩家，和自己 */
     for (const p of peers.values()) if (p.actor) drawActor(p.actor, WILD_LEVEL[NAME_OF(p.at)] ? p.tier : null, p.swing);
-    if (!combat.hidePlayer()) drawActor(player, combat.weapon(), combat.swinging());   /* 挨打以后闪一秒 */
+    if (!combat.hidePlayer()) drawActor(player, chop.tool() || combat.weapon(), chop.swinging() || combat.swinging());   /* 挨打以后闪一秒 */
     xm.draw(dyn, cur, furn, around());
     pets.draw(dyn, soft); party.draw(dyn, soft); letters.draw(dyn);
     guide.draw(dyn, soft);
     lvup.draw(dyn, soft, player);
-    mobLayer.begin(); combat.draw(dyn, mobLayer); mobLayer.end();
+    mobLayer.begin(); chop.draw(mobLayer); combat.draw(dyn, mobLayer); mobLayer.end();
     /* 光标：对着的那一格 / 那个东西 */
     /* 按住左键的时候：够得着、等着种（浇）的那几格都框出来，淡一点 */
     if (hold.spots.length && !game.paused && art.has('cursor_tile_0')) for (const t of hold.spots) soft.add(art.frame('cursor_tile_0'), t.wx - 8, t.wy - 8, Z.ground + 0.55, { noAnchor: true, alpha: 0.6 * hold.glow });
@@ -937,7 +947,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   function myPos() {
     if (player.emoteN !== emoteN) { emoteN = player.emoteN; emoteAt = game.now(); }
     const emote = player.emote && EMOTE_RE.test(player.emote) ? player.emote : '';
-    return { x: Math.round(player.x), y: Math.round(player.y), dir: player.dir, anim: player.anim, emote, emoteAt, w: tierNo(combat.weapon()), s: combat.swings() % 1000, shoe, run: dash ? 1 : 0, pet: pets.tag() };
+    return { x: Math.round(player.x), y: Math.round(player.y), dir: player.dir, anim: player.anim, emote, emoteAt, w: tierNo(chop.tool() || combat.weapon()), s: (combat.swings() + chop.swings) % 1000, shoe, run: dash ? 1 : 0, pet: pets.tag() };
   }
   /* 别的真人玩家：位置是隔一会儿才来一次的，这里平滑一下 */
   function peerUpdate(p, dt) {

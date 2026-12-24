@@ -54,7 +54,8 @@ export class Ground {
       if (p.kind === 'gate_wild') { add(p.x - 22, p.y - 5, p.x - 14, p.y); add(p.x + 14, p.y - 5, p.x + 22, p.y); continue; }
       const foot = p.foot || FOOT_OVERRIDE[p.frame] || (art.has(p.frame) ? art.frame(p.frame).foot : null);
       if (!foot) continue;
-      add(p.x - foot[0] / 2, p.y - foot[1], p.x + foot[0] / 2, p.y);
+      const fx = p.x + (foot[2] || 0);          /* 第三个数：不对称的（栅栏头尾），中心往右挪一点 */
+      add(fx - foot[0] / 2, p.y - foot[1], fx + foot[0] / 2, p.y);
     }
     /* 格子能不能走（寻路用）：水不行；被物件占了一大块的也不行 */
     for (let ty = 0; ty < map.h; ty++) for (let tx = 0; tx < map.w; tx++) {

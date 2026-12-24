@@ -123,7 +123,8 @@ export default function register(ui, game) {
   skipB.addEventListener('click', (e) => { if (e.detail) skipB.blur(); skip(); });
   foldB.addEventListener('click', (e) => { if (e.detail) foldB.blur(); fold(true); });
   mini.addEventListener('click', (e) => { if (e.detail) mini.blur(); fold(false); });
-  const kcap = (t) => h('kbd', { class: ['tn-b-kc', 'tn-l-k'], dataset: { k: t } }, t);
+  const kcap = (t) => (t === 'mouse' ? h('span', { class: 'tn-l-mouse', dataset: { k: t } }, uiIcon('pix:mouse')) : kbd(t));     /* 野外动手是按左键：画个小鼠标 */
+  const kbd = (t) => h('kbd', { class: ['tn-b-kc', 'tn-l-k'], dataset: { k: t } }, t);
 
   function mount() {
     const row = document.querySelector('.tn-v-leftrow'), root = uiRoot();
