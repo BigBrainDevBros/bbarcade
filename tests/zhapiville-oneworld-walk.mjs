@@ -71,7 +71,7 @@ section('从自己镇走到 2 号镇（穿过大路和广场）');
   const g = gate('T2', 1), r = await walk('town:T2', g.x, g.y + 14); ok(r && w.place === 'town:T2', '走到了：' + seen.places.join(' → '));
   ok(blacks === 0, '一次黑屏都没有'); const top = C.MOVE.walk * C.SHOES.shoe_gold.run * 0.016;
   ok(seen.jump <= top * 1.6 && seen.cam <= top * 1.6 + 1, `过边界一个像素没跳：一帧最多走 ${seen.jump.toFixed(1)}，镜头最多挪 ${seen.cam.toFixed(1)}（跑得最快一帧 ${top.toFixed(1)}）`);
-  ok(seen.regions <= 9, `一路上最多同时开着 ${seen.regions} 个地方（整张图有 ${1 + 4 * 5} 个）`);
+  ok(seen.regions <= 9, `一路上最多同时开着 ${seen.regions} 个地方（整张图有 ${1 + 4 * 4 + 6} 个）`);
   ok(rooms.join() === ['town:T1', 'road:1', 'plaza', 'road:2', 'town:T2'].join(), '频道一个一个换过去：' + rooms.join(' → '));
   const bad = sent.filter((s) => { if (!s.room) return false; const p = atlas.place(s.room); return s.x < -7 || s.y < -7 || s.x > p.w * 16 + 7 || s.y > p.h * 16 + 7; }); ok(sent.length > 30 && !bad.length, `报出去的 ${sent.length} 次位置都在那个地方里头${bad.length ? JSON.stringify(bad[0]) : ''}`);
   ok(w.view.town === 'T2' && w.view.visiting && w.members.map((m) => m.name).join() === '木木,小满', '认得这是 2 号镇、里头住着谁');

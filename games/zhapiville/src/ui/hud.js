@@ -413,7 +413,7 @@ export function initHud(ui, game) {
         toast(who(e.name) + ' 接受了你的邀请，' + (e.town && e.town === game.state.town ? '搬进了' + where + '，成了你的邻居' : where ? '搬进了' + where : '搬来扎啤小镇了'), 'good', 5200);
         aloneAt = 0; drawInvite();
       } else if (e.type === 'invite_welcome') {
-        toast('你和 ' + who(e.name) + ' 成了好友，' + (e.sameTown ? '你们住在同一个镇上' : '对方住在别的镇，坐电车能去串门'), 'good', 5200);
+        toast('你和 ' + who(e.name) + ' 成了好友，' + (e.sameTown ? '你们住在同一个镇上' : '对方住在别的镇，坐电车或者沿大路走过去都能串门'), 'good', 5200);
       }
     }
   });

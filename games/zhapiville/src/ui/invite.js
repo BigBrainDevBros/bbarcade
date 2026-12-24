@@ -141,7 +141,7 @@ export default function register(ui, game) {
     body.appendChild(h('div', { class: 'tn-v-cta tn-v-invcta' }, copyB, shareB));
     const full = st.others !== null && st.others + 1 >= TOWN_SLOTS;
     body.appendChild(h('p', { class: 'tn-hint-line tn-v-invhint' }, uiIcon('home'),
-      full ? townName(game.state.town) + '住满了，新朋友会住到别的镇，你们照样是好友，坐电车就能串门。'
+      full ? townName(game.state.town) + '住满了，新朋友会住到别的镇，你们照样是好友，坐电车、走着去都能串门。'
         : '新朋友从这条链接登录，就搬进' + townName(game.state.town) + '，和你成为好友。'));
 
     // ---------------- 请来的朋友
