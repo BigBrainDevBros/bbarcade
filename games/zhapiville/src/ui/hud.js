@@ -260,7 +260,7 @@ export function initHud(ui, game) {
     }
     if (m === 'away') return ids;
     const now = game.now();
-    const seeds = Object.keys(s.inv || {}).filter((id) => id.startsWith('seed_') && s.inv[id] > 0 && R.plantable(id, now));
+    const seeds = Object.keys(s.inv || {}).filter((id) => id.startsWith('seed_') && s.inv[id] > 0 && R.plantable(id, now, s));
     // 按种子铺的顺序（CROPS 的顺序）排，位置稳定
     const order = Object.keys(game.content.CROPS || {});
     seeds.sort((a, b) => order.indexOf(a.slice(5)) - order.indexOf(b.slice(5)));
@@ -397,7 +397,6 @@ export function initHud(ui, game) {
     for (const e of evs || []) {
       if (e.type === 'helped' && e.n) toast((e.by || '有人') + '帮你浇了 ' + e.n + ' 格地', 'good');
       else if (e.type === 'help_given') toast('帮了一把！', 'good');
-      else if (e.type === 'project_done') toast((e.name || '工程') + '盖好了！全镇都有好处', 'good');
       // 邀请：我请的人搬进来了 / 我是被人请来的（两边都已经自动加好友）。名字是别的玩家起的，只当文字用
       else if (e.type === 'invite_joined') {
         const where = townOf(e.town);

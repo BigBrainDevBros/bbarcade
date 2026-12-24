@@ -4,6 +4,7 @@
 import { TILE } from '../engine/gfx.js';
 import { roadLen, ROAD_X } from './atlas.js';
 import { townName } from '../data/content.js';
+import { SITES, SITE_AT } from '../data/village.js';
 
 /* 地形编号就是从下到上的叠放顺序 */
 export const T = { water: 0, sand: 1, dirt: 2, grass: 3, forest: 4, snow: 5, paving: 6 };
@@ -494,6 +495,8 @@ function openTown(m) {
   clearBox(m, x, 0, x + 3, 15); clearBox(m, x, 52, x + 3, m.h);
   m.rect(x + 1, 0, x + 2, 14, T.dirt); m.rect(x + 1, 52, x + 2, m.h - 1, T.dirt);
   verge(m, r, x + 0.2, 0.5, x + 0.9, 14.6, 16); verge(m, r, x + 3.05, 0.5, x + 3.3, 14.6, 5);
+  /* 第四项往后的工地（data/village.js）：地方都是空草地，把长在上面的树和花清走就行。随机的次序不动 */
+  for (const [k, [tx, ty]] of Object.entries(SITE_AT)) { const s = SITES.find((q) => q.key === k); clearBox(m, s.x, s.y, s.x + s.w, s.y + s.h); m.projectSites[k] = { x: px(tx), y: px(ty) }; }
   return m;
 }
 function openPlaza(m, towns) {

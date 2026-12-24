@@ -9,6 +9,7 @@ import { NODES, NODES2, NODES3, WILD_LEVELS, FISH, RARITY, FISHING, SPOTS, MASTE
 import { season, dayIndex, msToNextDay } from './time.js';
 import { next, nextInt, pick, token } from './rng.js';
 import { deny, give, addXp, addXpDaily, stat, has, masters, craftStars, extraMut, hasGear, perkMul, bumpContest } from './core.js';
+import { gatherPlus, fishPlus } from './village.js';
 import { craftSkill } from '../data/content.js';
 import { rollSize, fishGrade } from './fishsize.js';
 
@@ -72,6 +73,7 @@ export function gather(st, a, now, ev) {
   let n = nextInt(st, p.def.min, p.def.max + bonus);
   // 采矿升过级：再有机会多一块
   if (p.def.craft === 'mine' || p.kind === 'rock') n += extraMut(st, 1, craftStars(st, 'mine') * CRAFT_UP.mine, p.def.item);
+  n += gatherPlus(st, p, now);   // 萤火虫夜、矿光日
   give(st, p.def.item, n, ev);
   st.nodes = st.nodes || {};
   st.nodes[a.node] = now;
@@ -111,7 +113,7 @@ export function fishTable(spot, now, quality = 0.5, state) {
     if (pro === false && !MASTERY.freeFish.includes(f.rarity)) continue;
     const r = RARITY[f.rarity];
     const boost = pro && f.rarity !== 'common' && f.rarity !== 'junk' ? MASTERY.fishRare + craftStars(state, 'fish') * CRAFT_UP.fishRare : 1;
-    out.push({ id, w: f.w * boost * Math.max(0.05, r.base + r.k * quality) });
+    out.push({ id, w: f.w * boost * fishPlus(state, f.rarity, now) * Math.max(0.05, r.base + r.k * quality) });
   }
   return out;
 }

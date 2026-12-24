@@ -32,6 +32,8 @@ import { ticketOn, abroad, ticketMut, gatherIn, huntIn } from './ticket.js';
 import { luxSells, luxPrice, luxTier, FARE } from '../data/shop.js';
 import { goodStory, storyView, storyRead } from './story.js';
 
+import { goodVillage, bread, swap, wish, villageLevel, levelFor, villageView, eventView, eventNow, eventMobs, forecast, mobTier, tierDef, heartsOf, isNight } from './village.js';
+
 export { CONTENT };
 export { time, MSG };
 export { dayIndex, season, seasonDay, msToNextDay, msToNextSeason, year } from './time.js';
@@ -50,6 +52,8 @@ export { fishKind, fishMarks, fishGrade, xmasOf, xmasPhase };
 export { playedDay, petView, todayView, partyView, storyView };
 // 收购站今天的价（越卖越便宜）、无人小店、去别的镇野外的门票
 export { stationQuote, luxSells, luxPrice, luxTier, FARE, ticketOn, abroad };
+// 村庄等级、小活动
+export { villageLevel, levelFor, villageView, eventView, eventNow, eventMobs, forecast, mobTier, tierDef, heartsOf, isNight };
 
 export const STATE_VERSION = 1;
 
@@ -71,6 +75,8 @@ const ACTIONS = {
   egg_pat: eggPat, egg_hatch: eggHatch, egg_buy: eggBuy, pet_out: petOut, pet_gift: petGift,
   party_end: partyEnd, story_read: storyRead,
   lux_buy: luxBuy,
+  // 面包房、集市棚、流星夜许愿
+  bread, swap, wish,
 };
 
 /** trial_end：结束体验日。换日以后界面发一个（apply 开头已经结束了，这里只是让状态落地）；体验日里发 = 不体验了。 */
@@ -217,6 +223,7 @@ export function normalize(st) {
   out.today = goodToday(out.today);
   out.party = goodParty(out.party);
   out.story = goodStory(out.story);
+  const vil = goodVillage(out.village); if (vil) out.village = vil; else delete out.village;
   if (!(out.xpBit > 0 && out.xpBit < 1)) delete out.xpBit;
   // 吃饱了（饱到什么时候）、今天各样重复的事做了几次：以前的存档没有。
   // 体力那几个旧字段（stamina、staminaDay、fed）不用了，也不删：没刷新的旧网页还在读

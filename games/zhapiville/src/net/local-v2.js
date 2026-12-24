@@ -161,15 +161,38 @@ export function createLocalV2(ctx) {
       const r = rules.setPerks(st, L.done);
       if (r.ok) ctx.setState(r.state, r.events);
     }
-    const before = soc.project.seen;
-    if (!Array.isArray(before) || before.join() !== L.done.join()) {
-      if (Array.isArray(before)) for (const k of L.done) if (!before.includes(k)) { const d = PROJECTS.find((x) => x.key === k); ctx.emit('events', [{ type: 'project_done', key: k, name: d ? d.name : k }]); }
-      soc.project.seen = L.done.slice(); save();
+    /* vseen：这一版记的“看到过盖好的”。没刷新的旧网页只认识前三项，会把 seen 改短；另记一份，来回换着开也不会把老工程再庆祝一遍 */
+    const before = Array.isArray(soc.project.vseen) ? soc.project.vseen : soc.project.seen;
+    if (!Array.isArray(before) || !Array.isArray(soc.project.vseen) || before.join() !== L.done.join()) {
+      if (Array.isArray(before)) for (const k of L.done) if (!before.includes(k)) { const d = PROJECTS.find((x) => x.key === k); ctx.emit('events', [{ type: 'project_done', key: k, name: d ? d.name : k, level: rules.levelFor(L.done.length) }]); }
+      soc.project.seen = L.done.slice(); soc.project.vseen = L.done.slice(); save();
     }
   }
   async function projectNow() { const L = ledger(await giftRows()); syncProject(L); return L; }
 
+  /** 正在修的这一项到几成了（0..1）：每样东西各算各的，再平均。铜板数大，不能让它一个人说了算 */
+  const pctOf = (L) => { const k = L.def ? Object.keys(L.def.need) : []; return k.length ? k.reduce((a, x) => a + (L.have[x] || 0) / L.def.need[x], 0) / k.length : 0; };
+  const nextOf = (L) => { const i = L.def ? PROJECTS.indexOf(L.def) : -1, n = i >= 0 ? PROJECTS[i + 1] : null; return n ? { key: n.key, name: n.name, perk: n.perk } : null; };
+  /* 别的镇修到哪儿了：一分钟问一次。问不到就用上回的 */
+  const others = new Map();
+  /** 打的是别的镇野外的怪：把那个镇的等级盖上去（规则按它认档次）。只信自己查到的，不信动作里带来的 */
+  function stampLevel(a) {
+    if (!a || a.type !== 'hunt') return a;
+    const { lv, ...b } = a;
+    if (typeof b.town !== 'string' || b.town === state().town) { delete b.town; return b; }
+    const o = others.get(b.town); return { ...b, lv: o ? o.level : 1 };
+  }
+
   const town2 = {
+    /** 某个镇的样子：{ level, done, key, pct }。世界画房子、放怪用 */
+    async village(town) {
+      const o = others.get(town);
+      if (o && clock() - o.at < 60000) return o;
+      let rows = null; try { rows = await P.gifts(town); } catch (x) { rows = null; }
+      if (!Array.isArray(rows)) return o || null;
+      const L = ledger(rows), v = { level: rules.levelFor(L.done.length), done: L.done.slice(), key: L.def ? L.def.key : null, pct: pctOf(L), at: clock() };
+      others.set(town, v); return v;
+    },
     async list() {
       const st = state(), now = clock();
       let rows = [];
@@ -190,7 +213,8 @@ export function createLocalV2(ctx) {
       let L;
       try { L = await projectNow(); } catch (x) { L = ledger([]); L.done = (st.perks || []).slice(); L.def = rules.currentProject(L.done); L.have = {}; }
       const def = L.def;
-      if (!def) return { key: null, name: null, need: {}, have: {}, done: L.done.slice(), top: [] };
+      const grow = { level: rules.levelFor(L.done.length), pct: pctOf(L), next: nextOf(L) };
+      if (!def) return { key: null, name: null, need: {}, have: {}, done: L.done.slice(), top: [], ...grow };
       const by = new Map();
       for (const r of L.rows) if (r.key === def.key && r.n > 0 && Object.prototype.hasOwnProperty.call(def.need, r.item)) { const t = by.get(r.uid) || { name: r.name, n: 0, me: r.uid === st.uid }; t.n += r.n; by.set(r.uid, t); }
       const top = [...by.values()].sort((a, b) => b.n - a.n);
@@ -200,7 +224,7 @@ export function createLocalV2(ctx) {
       if (me && !shown.includes(me)) shown.push(me);
       const have = {};
       for (const k of Object.keys(def.need)) have[k] = L.have[k] || 0;
-      return { key: def.key, name: def.name, perk: def.perk, need: { ...def.need }, have, done: L.done.slice(), top: shown.map((t) => (t.me ? { name: st.name, n: t.n, me: true } : { name: t.name, n: t.n })) };
+      return { key: def.key, name: def.name, perk: def.perk, need: { ...def.need }, have, done: L.done.slice(), top: shown.map((t) => (t.me ? { name: st.name, n: t.n, me: true } : { name: t.name, n: t.n })), ...grow };
     },
     async donate(item, n) {
       let L;
@@ -476,5 +500,5 @@ export function createLocalV2(ctx) {
     } finally { ticking = false; }
   }
 
-  return { wild, stalls, fares, town2, home, help, rank, friends, notes, invite, claimNode, stallActive, applyOp, tick, welcome, soc: () => soc, resetSoc() { soc = { stall: null, project: { gifts: {}, legacyDone: [], seen: null }, friends: [], notes: [], lastNoteAt: 0, signed: {}, invited: [], seq: 0 }; } };
+  return { wild, stalls, fares, town2, home, help, rank, friends, notes, invite, claimNode, stampLevel, stallActive, applyOp, tick, welcome, soc: () => soc, resetSoc() { soc = { stall: null, project: { gifts: {}, legacyDone: [], seen: null }, friends: [], notes: [], lastNoteAt: 0, signed: {}, invited: [], seq: 0 }; } };
 }

@@ -8,6 +8,8 @@
    - 作物按“一天上线三次、每次十几分钟”的玩法看，每格每天的净收益大致在一个量级里：
      快的萝卜要一直守着，单次赚得少；慢的南瓜一天只能收一两次，但一次赚得多、省事。 */
 
+import { MORE_PROJECTS, MORE_PERKS } from './village.js';
+
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 
@@ -502,11 +504,13 @@ export const PROJECTS = [
   { key: 'clock_tower', name: '钟楼', need: { wood: 200, stone: 150, coins: 5000 }, perk: '经验 +10%' },
   { key: 'fountain',    name: '喷泉', need: { stone: 300, amber: 10, coins: 8000 }, perk: '浇一次水多湿 1 小时' },
   { key: 'boat',        name: '渔船', need: { hardwood: 40, wood: 150, fiber: 100, coins: 6000 }, perk: '咬钩快两成' },
+  ...MORE_PROJECTS,   // 第四项往后（村庄升级）：data/village.js
 ];
 export const PERKS = {
   clock_tower: { xp: 0.1 },
   fountain: { wetMs: HOUR },
   boat: { bite: 0.8 },
+  ...MORE_PERKS,
 };
 // 每季一场比赛：score = 这一季做某件事的次数
 export const CONTESTS = {

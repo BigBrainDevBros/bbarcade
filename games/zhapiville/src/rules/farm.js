@@ -4,7 +4,7 @@
    浇水、种下这些会改变速度的时刻先“结算”一次（把 grown 推到 now，at = now），
    所以 [at, now] 这段里 wetUntil 一定是同一个值，积分只有“先湿后干”一种形状，好算也好重放。 */
 import { CROPS, ITEMS, PLOT, WATER, MASTERY, CRAFT_UP, SMALL_XP, GEAR } from '../data/content.js';
-import { season } from './time.js';
+import { inSeason, headStart } from './village.js';
 import { next } from './rng.js';
 import { deny, needCell, give, take, count, addXp, addXpDaily, xpDayMut, stat, has, masters, craftStars, hasGear, perkSum, bumpContest } from './core.js';
 
@@ -56,11 +56,11 @@ export function cellView(state, x, y, now) {
   return { tilled: !!cell.tilled, wet: (cell.wetUntil || 0) > now, crop: cropInfo(cell, now) };
 }
 
-/** 这一季能不能种这个种子 */
-export function plantable(seedId, now) {
+/** 这一季能不能种这个种子（传了 st，镇上有温室的冬天也能种夏天的） */
+export function plantable(seedId, now, st) {
   if (typeof seedId !== 'string' || !seedId.startsWith('seed_')) return false;
   const id = seedId.slice(5);
-  return has(CROPS, id) && CROPS[id].seasons.includes(season(now));
+  return has(CROPS, id) && inSeason(CROPS[id], now, st);
 }
 
 function cellOf(st, a) {
@@ -98,11 +98,11 @@ export function plant(st, a, now, ev) {
   if (ITEMS[seed].cat !== 'seed') deny('not_seed');
   if (!cell || !cell.tilled) deny('not_tilled');
   if (cell.crop) deny('occupied');
-  if (!plantable(seed, now)) deny('not_in_season');
+  if (!plantable(seed, now, st)) deny('not_in_season');
   if (!canPlant(st, ITEMS[seed].crop)) deny('need_craft', '要精通种地才能种这个');
   if (count(st, seed) < 1) deny('not_enough', '没有这种种子了');
   take(st, seed, 1, ev);
-  cell.crop = { id: ITEMS[seed].crop, plantedAt: now, at: now, grown: 0, harvests: 0 };
+  cell.crop = { id: ITEMS[seed].crop, plantedAt: now, at: now, grown: headStart(st, CROPS[ITEMS[seed].crop].growMs, now), harvests: 0 };
   addXpDaily(st, 'plant', SMALL_XP.plant, now, ev);
   ev.push({ type: 'plant', x: a.x, y: a.y, id: cell.crop.id });
 }
@@ -163,7 +163,7 @@ export function harvest(st, a, now, ev) {
   bumpContest(st, 'harvest', n, now);
   addXp(st, def.xp, ev);
   const t = xpDayMut(st, now); if (t.plant > 0) t.plant--;     // 好好种到收的不算在“来回种”里头
-  if (def.regrow && def.seasons.includes(season(now))) {
+  if (def.regrow && inSeason(def, now, st)) {
     // 番茄：回到阶段 3 开头再长一茬，水分保留
     cell.crop.grown = Math.floor(def.growMs * def.regrow);
     cell.crop.at = now;

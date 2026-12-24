@@ -105,10 +105,10 @@ export default function register(ui, game) {
         if (r.ok) ui.toast(F ? F.said() : '好吃！', 'good');
       } }));
     } else if (it.cat === 'seed') {
-      const ok = game.rules.plantable(id, now) && (!game.rules.canPlant || game.rules.canPlant(s, it.crop));
+      const ok = game.rules.plantable(id, now, s) && (!game.rules.canPlant || game.rules.canPlant(s, it.crop));
       const holding = game.tool === id;
       const seasons = (C.CROPS[it.crop] || { seasons: [] }).seasons.map((x) => SEASON_ZH[x]).join('、');
-      const why = !game.rules.plantable(id, now) ? seasons + '天才能种' : '要精通种地';
+      const why = !game.rules.plantable(id, now, s) ? seasons + '天才能种' : '要精通种地';
       card.appendChild(button({ label: holding ? '已经拿在手里' : ok ? '拿在手里' : why, disabled: holding || !ok, onClick: () => { game.setTool(id); ui.close(); ui.toast('拿着' + itemName(id) + '，去空地上播种', 'info'); } }));
     } else if (it.cat === 'cloth') {
       card.appendChild(button({ label: '穿上', icon: it.slot === 'hat' ? 'hat' : it.slot === 'pants' ? 'pants' : 'shirt', sound: 'buy', onClick: async () => {
@@ -141,6 +141,6 @@ export default function register(ui, game) {
 
   function primary(id) {
     const it = game.content.ITEMS[id];
-    if (it && it.cat === 'seed' && game.rules.plantable(id, game.now()) && (!game.rules.canPlant || game.rules.canPlant(game.state, it.crop))) { game.setTool(id); ui.close(); }
+    if (it && it.cat === 'seed' && game.rules.plantable(id, game.now(), game.state) && (!game.rules.canPlant || game.rules.canPlant(game.state, it.crop))) { game.setTool(id); ui.close(); }
   }
 }

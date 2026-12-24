@@ -132,7 +132,7 @@ export default function register(ui, game) {
   function show(k) {
     if (!box) build();
     clearInterval(timer); clearTimeout(bye); clearTimeout(out); key = k; t0 = performance.now();
-    name.textContent = ''; if (k === 'town:' + (game.state && game.state.town)) name.append(uiIcon('home')); name.append(h('b', null, nameOf(k)));
+    name.textContent = ''; if (k === 'town:' + (game.state && game.state.town)) name.append(uiIcon('home')); name.append(h('b', null, nameOf(k))); if (kindOf(k) === 'town' && ui.villageBadge) name.append(ui.villageBadge(k.slice(5)));
     box.classList.remove('out', 'in'); box.hidden = false; void box.offsetWidth; box.classList.add('in');
     paint(); if (!still) timer = setInterval(paint, 125);
     bye = setTimeout(hide, SHOW);

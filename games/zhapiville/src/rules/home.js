@@ -75,7 +75,7 @@ export function shopBuy(st, a, now, ev) {
   const it = ITEMS[id];
   // 种子铺只卖种子，而且只卖当季的
   if (it.cat !== 'seed' || !it.buy) deny('not_sold_here');
-  if (!plantable(id, now)) deny('not_in_season', '这季不卖这个种子');
+  if (!plantable(id, now, st)) deny('not_in_season', '这季不卖这个种子');
   if ((st.coins || 0) < it.buy * n) deny('no_coins');
   give(st, id, n, ev);
   coinsMut(st, -it.buy * n, ev);

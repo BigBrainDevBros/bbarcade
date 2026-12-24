@@ -59,7 +59,7 @@ export function goals(st, now, env = {}) {
     else { field.growing++; if (!v.wet) field.dry.push([x, y, v.crop.id]); }
   }
   const cellsAt = (cells, tool, icon) => ({ scene: 'town', cells: cells.map((c) => [c[0], c[1]]), tool, icon });
-  const canGrow = (crop) => own(CROPS, crop) && rules.canPlant(st, crop) && rules.plantable('seed_' + crop, now) !== false && inSeason(crop, now);
+  const canGrow = (crop) => own(CROPS, crop) && rules.canPlant(st, crop) && rules.plantable('seed_' + crop, now, st) !== false;
   const seeds = Object.keys(CROPS).filter((c) => count('seed_' + c) > 0 && canGrow(c));
   /** 种一格 crop（不给就随便种一样）：有种子就种、没锄就先锄、没种子就去买 */
   function sowStep(crop) {
@@ -364,7 +364,6 @@ export function goals(st, now, env = {}) {
   }
 }
 
-const inSeason = (crop, now) => CROPS[crop].seasons.includes(rules.season(now));
 /** 体验日的标题到第一个逗号为止：「种一颗萝卜，浇浇水」→「种一颗萝卜」 */
 const shortTitle = (s) => String(s).split('，')[0];
 function tally(cells) {

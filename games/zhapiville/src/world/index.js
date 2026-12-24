@@ -30,6 +30,7 @@ import { season } from '../rules/time.js';
 import { createGuide } from './guide.js';
 import { createLevelUp } from './levelup.js';
 import { createToll, winterArt } from './toll.js';
+import { createVillage } from './village.js';
 
 const REACH = 30;                       /* 离目标多近才够得着 */
 const DIRV = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
@@ -54,7 +55,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   const gfx = createGfx(canvas);
   const input = createInput(canvas);
   const base = new URL('../../assets/', import.meta.url).href;
-  const [terrain, props, crops, items, fx, chars, combatArt, xmasArt, charsXmas, heldArt, shoeArt, petArt, partyArt, storyArt, ...moreArt] = await Promise.all(['terrain', 'props', 'crops', 'items', 'fx', 'chars', 'combat', 'xmas', 'chars_xmas', 'held', 'shoes', 'pets', 'party', 'story', 'tools', 'post'].map((n) => loadAtlas(base, n)));
+  const [terrain, props, crops, items, fx, chars, combatArt, xmasArt, charsXmas, heldArt, shoeArt, petArt, partyArt, storyArt, ...moreArt] = await Promise.all(['terrain', 'props', 'crops', 'items', 'fx', 'chars', 'combat', 'xmas', 'chars_xmas', 'held', 'shoes', 'pets', 'party', 'story', 'tools', 'post', 'village'].map((n) => loadAtlas(base, n)));
   /* combat：矿、怪、剑光（打怪用）。没加载出来时是空的，矿用石头顶着、野外不放怪 */
   const art = createArt([terrain, props, crops, items, fx, combatArt, xmasArt, heldArt, shoeArt, petArt, partyArt, storyArt, ...moreArt]);
   /* 牌子和节日装饰：运行时画的图集要在搭场景之前准备好 */
@@ -112,7 +113,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   let stalls = [], furn = [];
   const xm = createXmasWorld({ game, art, gfx, effects });   /* 圣诞树、圣诞帽、水晶球、小火车 */
   /* 打怪：怪、挥剑、心。出错只关掉它自己 */
-  const combat = createCombat({ game, art, player, effects, scene: () => cur, away: toll, move: (dx, dy) => tryMove(dx, dy), faint: faintBack });
+  const combat = createCombat({ game, art, player, effects, scene: () => cur, away: toll, move: (dx, dy) => tryMove(dx, dy), faint: faintBack, levelOf: (town) => village.level(town) });
   const held = createHeld(art);         /* 野外拿在手上的剑：自己的、别的玩家的 */
   const myUid = () => game.state && game.state.uid;
   const atHomeTown = () => !view.visiting;
@@ -121,6 +122,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   const pets = createPets(ctx);         /* 门口的蛋、跟在身后的小动物（自己的、别的玩家的） */
   const letters = createLetters(ctx);   /* 有信没看：自家信箱竖小红旗 */
   const party = createParty(ctx);       /* 敲钟以后全镇一起玩的那一局 */
+  const village = createVillage({ ...ctx, burg, ask });   /* 村庄成长：第四项往后的房子、等级牌、小活动、修好那一刻的烟花 */
   let lastUsed = null, fishAt = null, ripe = [], ripeT = 0, tintT = 0, syncT = 0, watchT = 0, countT = 0, gateAt = null, time = 0, running = false, farmDirty = true, farmTick = 0, presenceT = 0, membersT = 0, pollT = 0, switching = false, refreshT = null, waveT = -99, emoteN = 0, emoteAt = 0;
 
   const inv = (id) => (game.state && game.state.inv && game.state.inv[id]) || 0;
@@ -130,7 +132,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   const peerName = (p) => (p && p.actor && p.actor.name) || '邻居';
 
   const world = {
-    pets, party,
+    pets, party, village, combat,
     gfx, art, input, scenes, player, peers, view, outdoor: out,
     get scene() { return cur ? cur.map.id : null; },
     get place() { return cur ? placeKey() : null; },
@@ -200,6 +202,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       if (k === 'xmas_tree') return { text: xm.hint(), can: true };
       if (k === 'nest') return pets.hint(t.spot, mine, owner);
       if (k === 'bell') return party.bellHint();
+      if (k === 'village') return village.hint(t.spot, home);
       if (k === 'stall') { const st = stalls.find((x) => x.slot === t.spot.slot); return st && st.uid ? { text: (st.mine ? '我' : st.name) + '的摊位', can: true } : { text: '空摊位 · 可以租', can: true }; }
       /* 没人住的房子、地、信箱：在自己城里而且能发邀请时，点一下就是“请朋友来住” */
       const invitable = !mine && !owner && home && canInvite(), more = invitable ? ' · 请朋友来安家' : '';
@@ -258,7 +261,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     if (fishAt) { fishAt.x += x; fishAt.y += y; }
     for (const p of peers.values()) { p.tx += x; p.ty += y; if (p.actor) { p.actor.x += x; p.actor.y += y; } }
     for (const e of effects) { e.x += x; e.y += y; if (e.z !== undefined && e.z < Z.fx - 1) e.z += y * 0.001; }
-    for (const m of [combat, pets, letters, party, xm, deco, lvup, held, guide]) if (m.shift) m.shift(x, y);
+    for (const m of [combat, pets, letters, party, xm, deco, lvup, held, guide, village]) if (m.shift) m.shift(x, y);
     combat.cross(cur); camera(); out.update(gfx.view); sight(); combat.sync(around());
     say('walk');
     game.emit('scene', cur.map.id);
@@ -353,13 +356,13 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   async function fill(r) {
     const live = () => out.get(r.key) === r;
     if (r.kind === 'town') {
-      const t = burg(r.town), project = t.mine ? await ask(() => B().town.project(), null) : null;
+      const t = burg(r.town), project = await (t.mine ? ask(() => B().town.project(), null) : village.fetch(r.town));
       if (!live()) return; t.project = project;
-      const done = new Set((project && project.done) || []), sites = r.map.projectSites, extra = [];
-      if (done.has('clock_tower')) extra.push({ frame: 'clock_tower', x: sites.clock_tower.x, y: sites.clock_tower.y });
+      const done = new Set((project && project.done) || []), sites = r.map.projectSites, extra = village.extras(sites, project), redo = village.redo(project);   /* redo：正在翻修、翻修好了的，原来那座不画 */
+      if (redo.has('clock_tower')) { /* 大钟楼 */ } else if (done.has('clock_tower')) extra.push({ frame: 'clock_tower', x: sites.clock_tower.x, y: sites.clock_tower.y });
       else if (project && project.key === 'clock_tower' && art.has('clock_tower_site')) extra.push({ frame: 'clock_tower_site', x: sites.clock_tower.x, y: sites.clock_tower.y });
-      if (done.has('fountain')) extra.push({ frame: art.has('fountain_0') ? 'fountain_0' : 'fountain', anim: 'fountain', x: sites.fountain.x, y: sites.fountain.y, kind: 'well' });
-      if (done.has('boat')) extra.push({ frame: 'boat', x: sites.boat.x, y: sites.boat.y, flat: true });
+      if (done.has('fountain') && !redo.has('fountain')) extra.push({ frame: art.has('fountain_0') ? 'fountain_0' : 'fountain', anim: 'fountain', x: sites.fountain.x, y: sites.fountain.y, kind: 'well' });
+      if (done.has('boat') && !redo.has('boat')) extra.push({ frame: 'boat', x: sites.boat.x, y: sites.boat.y, flat: true });
       r.setHidden((p) => p.kind === 'well' && done.has('fountain'));
       setExtra(r, extra.concat(toll.extras(r)));
     } else if (r.kind === 'plaza') {
@@ -492,7 +495,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     let best = null, bd = 1e9;
     for (const r of around()) {
       const x = wx - r.dx, y = wy - r.dy; if (x < -40 || y < -40 || x > r.pxW + 40 || y > r.pxH + 40) continue;
-      for (const sp of r.map.spots) { const d = Math.hypot(sp.x - x, sp.y - y); if (d < sp.r + slack && d < bd) { bd = d; best = mark({ type: 'spot', spot: sp }, r, sp.x, sp.y); } }
+      for (const list of [r.map.spots, village.spots(r)]) for (const sp of list) { const d = Math.hypot(sp.x - x, sp.y - y); if (d < sp.r + slack && d < bd) { bd = d; best = mark({ type: 'spot', spot: sp }, r, sp.x, sp.y); } }
       for (const n of r.map.nodes) { const d = Math.hypot(n.x - x, n.y - 6 - y); if (d < 13 + slack && d < bd) { bd = d; best = mark({ type: 'node', node: n }, r, n.x, n.y - 2); } }
     }
     /* 别的真人玩家：能打招呼 */
@@ -608,6 +611,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       if (k === 'xmas_tree') return ui.open('xmas');
       if (k === 'nest') return pets.use(t.spot, mine, owner);
       if (k === 'bell') return party.ring();
+      if (k === 'village') return village.use(t.spot, home);
       if (k === 'workbench') return ui.open('craft', { by: 'wood' });
       if (k === 'loom') return ui.open('craft', { by: 'tailor' });
       if (k === 'stall') return ui.open('stall', { slot: t.spot.slot });
@@ -827,7 +831,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     xm.draw(dyn, cur, furn, around());
     pets.draw(dyn, soft); party.draw(dyn, soft); letters.draw(dyn);
     guide.draw(dyn, soft);
-    lvup.draw(dyn, soft, player);
+    lvup.draw(dyn, soft, player); village.draw(dyn);
     mobLayer.begin(); chop.draw(mobLayer); combat.draw(dyn, mobLayer); mobLayer.end();
     /* 光标：对着的那一格 / 那个东西 */
     /* 按住左键的时候：够得着、等着种（浇）的那几格都框出来，淡一点 */
@@ -915,7 +919,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     pets.tick(dt); party.tick(dt, game.paused || switching);
     guide.hush(party.playing());         /* 敲钟玩一局的时候：地上的光带、牌子先收着 */
     guide.tick(dt);
-    lvup.tick(dt, game.paused || switching); toll.tick(dt);
+    lvup.tick(dt, game.paused || switching); toll.tick(dt); village.tick(dt);
     for (const e of effects) e.t += dt;
     /* 自己地里熟了的，隔一会儿闪一下，提醒该收了 */
     ripeT += dt; if (ripeT > 0.7) { ripeT = 0; const home = nearTowns.find((t) => t.mine && t.region); if (ripe.length && home && art.anim('sparkle')) { const r = ripe[(Math.random() * ripe.length) | 0]; effects.push({ anim: 'sparkle', x: r[0] + home.region.dx + ((Math.random() * 7) | 0) - 3, y: r[1] + home.region.dy + ((Math.random() * 6) | 0), t: 0 }); } }

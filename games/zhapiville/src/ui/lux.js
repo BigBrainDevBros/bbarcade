@@ -100,7 +100,7 @@ export default function register(ui, game) {
       /* 花大钱之前该知道的：这粒种子自己现在种不种得了 */
       const lock = it.cat === 'seed' ? lockText(game, pick, true) : '';
       if (lock) note.append(uiIcon('lock'), lock);
-      else if (it.cat === 'seed' && !R.plantable(pick, now)) note.append(uiIcon(R.time.season(now)), '这一季种不了');
+      else if (it.cat === 'seed' && !R.plantable(pick, now, s)) note.append(uiIcon(R.time.season(now)), '这一季种不了');
       drawStage(); drawBuy();
     }
     function drawStage(k) {                                    // k：买到以后那圈光转到哪儿了（0–1），平时没有

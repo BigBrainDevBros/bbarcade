@@ -22,7 +22,7 @@ function registerSeedShop(ui, game) {
     const C = game.content, s = game.state, now = game.now();
     const season = game.rules.time.season(now);
     const all = Object.keys(C.CROPS);
-    const inSeason = all.filter((id) => game.rules.plantable('seed_' + id, now));
+    const inSeason = all.filter((id) => game.rules.plantable('seed_' + id, now, game.state));
     const canPlant = (id) => !game.rules.canPlant || game.rules.canPlant(s, id);
     const on = inSeason.filter(canPlant);
     const locked = inSeason.filter((id) => !canPlant(id));

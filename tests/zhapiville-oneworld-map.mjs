@@ -22,6 +22,10 @@ const frames = {}; for (const f of fs.readdirSync(path.join(G, 'assets')).filter
 const art = { has: (n) => n in frames, frame: (n) => frames[n], anim: () => null }, make = (map) => solid(new Ground(art, map));
 const { T } = maps, KIND = { town: 'buildTown', wild: 'buildWild', wild2: 'buildWild2', wild3: 'buildWild3', plaza: 'buildPlaza', home: 'buildHome' };
 
+/* 第四项往后的工地（data/village.js 的 SITES）是后来加的：老的三个不许动，新工地上原来的树和花可以清掉 */
+const { SITES = [] } = await import(url('src/data/village.js')).catch(() => ({}));
+const onSite = (kind, x, y) => kind === 'town' && SITES.some((s) => x > s.x - 1.2 && x < s.x + s.w + 1.2 && y > s.y && y < s.y + s.h + 3);
+
 console.log('老地图一格不挪');
 let old = null;
 try { old = await data(execFileSync('git', ['-C', ROOT, 'show', '7b065f7:games/zhapiville/src/world/maps.js'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).replace(cut, 'const TILE = 16;')); } catch (e) { console.log('  - 没有 git 里的老地图，跳过'); }
@@ -29,7 +33,7 @@ if (old) for (const [kind, fn] of Object.entries(KIND)) {
   const a = old[fn](), b = maps[fn](), J = JSON.stringify, D = atlas.exists(atlas.keyOf(kind, 'T1'), 5) ? atlas.doors(atlas.keyOf(kind, 'T1'), 5) : [];
   /* 广场后来添的无人小店（Luffy 12-24 要的）不算：摆在哪儿由 zhapiville-eve-shop.mjs 看着 */
   b.props = b.props.filter((p) => !/^lux_/.test(p.frame)); b.spots = b.spots.filter((p) => p.kind !== 'lux');
-  const same = ['id', 'w', 'h', 'plots', 'spots', 'exits', 'mobs', 'stalls', 'projectSites', 'spawn', 'tramAt', 'decals', 'indoor'].filter((k) => J(a[k]) !== J(b[k]));
+  const same = ['id', 'w', 'h', 'plots', 'spots', 'exits', 'mobs', 'stalls', 'spawn', 'tramAt', 'decals', 'indoor'].filter((k) => J(a[k]) !== J(b[k])).concat(Object.keys(a.projectSites || {}).filter((k) => J(a.projectSites[k]) !== J((b.projectSites || {})[k])));
   const nodes = J(a.nodes) === J(b.nodes) && Buffer.compare(Buffer.from(a.walkOver), Buffer.from(b.walkOver)) === 0;
   const fz = !a.fishZone || [...Array(a.h).keys()].every((y) => a.fishZone(y) === b.fishZone(y));
   /* 离哪个口子几格（口子往里伸 15 格的那条路也算口子） */
@@ -38,7 +42,7 @@ if (old) for (const [kind, fn] of Object.entries(KIND)) {
   /* 栏杆一排头尾的那一格收在柱子上（fence_h_l / fence_h_r），位置没动，只是短了一截：当同一样东西比；有没有多挡住人，下面 shut 照样查 */
   const key = (p) => { const rail = /^fence_h(_[lr])?$/.test(p.frame); return J([rail ? 'fence_h' : p.frame, p.x, p.y, p.kind, p.node, p.slot, p.fence, rail ? null : p.foot]); }, now = b.props.map(key), gone = []; let i = 0;
   for (const p of a.props) if (now[i] === key(p)) i++; else gone.push(p);
-  const badGone = gone.filter((p) => p.node || p.slot != null || p.fence || !/^(tree_|bush$|rock_|deco_|fern$|log_|mushroom_big$|ruin_|gate_wild)/.test(p.frame) || (near(p.x / 16, p.y / 16) > 3.2 && !(kind === 'plaza' && p.y > 35 * 16)));
+  const badGone = gone.filter((p) => p.node || p.slot != null || p.fence || !/^(tree_|bush$|rock_|deco_|fern$|log_|mushroom_big$|ruin_|gate_wild)/.test(p.frame) || (near(p.x / 16, p.y / 16) > 3.2 && !onSite(kind, p.x / 16, p.y / 16) && !(kind === 'plaza' && p.y > 35 * 16)));
   let ter = 0; for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) { const u = a.at(x, y), v = b.at(x, y); if (u !== v && !((v === T.dirt || v === T.paving) && near(x + 0.5, y + 0.5) < 1) && !(v === T.forest && (u === T.grass || u === T.snow))) ter++; }
   /* 最边上那一圈补了灌木，不算；里头一格都不许多挡 */
   const sa = make(a), sb = make(b); let shut = 0; for (let y = 1; y < a.h - 1; y++) for (let x = 1; x < a.w - 1; x++) if (sa.walkable(x, y) && !sb.walkable(x, y) && near(x, y) > 6) shut++;
