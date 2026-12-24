@@ -152,6 +152,7 @@ const TOOL_SAY = { hoe: '拿起锄头', can: '拿起水壶', rod: '拿起鱼竿'
 const CELL_DO = { hoe: ['hoe', '锄一格地'], can: ['pour', '浇点水'] };
 const SPOT_DO = { station: ['sell', '打开收购站'], seedshop: ['sell', '打开种子铺'], stove: ['cook', '打开灶台'], workbench: ['smith', '打开锻造台'], loom: ['spin', '打开裁缝台'], xmas_tree: ['gift', '拆礼物'], nest: ['pat', '摸摸它'], bell: ['bell', '敲一下'] };
 const NODE_DO = { copper: ['mine', '挖这块铜矿'], rock: ['mine', '敲石头'], tree: ['chop', '砍这棵树'], grass: ['reap', '割一把草'], bush: ['reap', '摘莓果'] };
+const TURN = { up: 'W', left: 'A', down: 'S', right: 'D' };
 const WILD_NAME = { wild: '野外', wild2: '深林', wild3: '雪山' };
 
 /** 在世界里（没开面板、没在钓鱼）该说哪一句。
@@ -177,6 +178,7 @@ export function moment(c) {
   }
   const what = s.cells ? (s.tool ? (s.tool.startsWith('seed_') ? ['sow', '种下去'] : CELL_DO[s.tool] || ['hoe', '动手']) : ['reap', (c.hits || {}).crop ? '接着摘' : '摘下来'])
     : s.water ? ['fish', '对着水甩竿'] : s.mobs ? ['hunt', '对着小怪挥剑'] : s.nodes ? NODE_DO[s.nodes[0]] || ['reap', '采下来'] : SPOT_DO[s.spot] || ['walk', '按一下'];
+  if (!i.facing && s.cells && TURN[i.turn]) return { key: 'turn:' + i.turn, pic: what[0], keys: [TURN[i.turn]], text: '转过去，对着它' };
   if (!i.facing) return { key: 'near', pic: what[0], keys: [], text: s.mobs ? '走到小怪跟前' : s.water ? '走到水边，脸朝着水' : s.cells ? '走到框住的那格旁边' : '再走近一点' };
   return { key: 'do:' + (s.tool || s.spot || (s.mobs ? 'mob' : s.nodes ? 'node' : 'cell')), pic: what[0], keys: ['E'], text: what[1], act: true };
 }

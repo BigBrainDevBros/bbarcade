@@ -144,6 +144,12 @@ const re = pupil(vet, T0, { all: true, xmas: false, walked: true }).run();
 ok(!re.bad.length && ['sell', 'egg', 'farm'].every((id) => re.learned.includes(id)) && !re.left, '自己点“一步一步教我”可以从头再来：' + re.list.join(' ') + ' ' + re.bad.slice(0, 2));
 ok(L.choices(vet, T0, { scene: 'town' }).every((l) => l.id !== 'gift' && l.id !== 'sword') && L.choices(vet, T0, { scene: 'town' }).length >= 6, '只能做一次的，做过就不摆出来');
 
+{
+  const c = { id: 'harvest', goal: { step: { scene: 'town', cells: [[0, 0]] } }, scene: 'town', slot: () => 0, place: '', hits: {}, walked: true };
+  const say = (info) => L.moment({ ...c, info: { arrived: true, facing: false, ...info } });
+  ok(['up:W', 'left:A', 'down:S', 'right:D'].every((x) => { const [t, k] = x.split(':'), m = say({ turn: t }); return m.keys.join() === k && /转过去/.test(m.text); }) && say({ turn: null }).key === 'near', '已经站在菜旁边：说按哪个键转过去，不再叫他走到旁边');
+}
+
 console.log('各种时候');
 const bad = [];
 for (let d = 0; d < 28; d += 7) for (const xmas of [true, false]) { const q = pupil(fresh(T0 + d * DAY), T0 + d * DAY, { xmas }).run(); for (const l of L.choices(q.st, q.now, { scene: 'town', xmas })) { const k = learn(q.st, q.now, l.id, { xmas }); if (k.bad.length) bad.push(d + l.id + ':' + k.bad[0]); } if (q.bad.length || q.learned.length < 4) bad.push(d + ':' + q.bad[0] + q.learned.length); }
