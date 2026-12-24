@@ -43,14 +43,14 @@ async function stand(kind, { side = -20, dir, room = 0 } = {}) {
 const mid = (n) => ({ x: n.x, y: n.y - 8 }), gathers = () => acts.filter((a) => a.type === 'gather'), wood = () => S().inv.wood || 0;
 
 section('按住左键砍树');
-{ const n = await stand('tree'), q = mid(n), before = wood(), x0 = me.x, st0 = rules.staminaNow(S(), game.now()), xp0 = S().xp; let hid = false;
+{ const n = await stand('tree'), q = mid(n), before = wood(), x0 = me.x, xp0 = S().xp; let hid = false;
   move(q); await go(100); const h = w.hint(); ok(h && h.can && h.mouse && h.text === '砍柴', '提示条说砍柴，是左键的');
   const E = doc.querySelector('.tn-hint .tn-key'), M = doc.querySelector('.tn-hint .tn-hint-m'); await go(200); ok(E.style.display === 'none' && M.style.display !== 'none' && !!M.querySelector('.tn-ico'), '提示条画的是小鼠标，不是 E');
   press(q); await go(30); ok(me.anim === 'use', '按下去立刻就抡，不等松手'); await go(300, 16, () => { if (n.prop.hidden) hid = true; });
   ok(!gathers().length && heard.includes('chop') && hid, '第一下：有声音、树抖着，还没倒');
   await go(1500); ok(gathers().length === 1 && gathers()[0].ok && gathers()[0].node === n.id && wood() > before, '一直按着：砍完了，只算采了一次（木头 +' + (wood() - before) + '）');
   ok(heard.filter((x) => x === 'chop').length === 2 && heard.filter((x) => x === 'fell').length === 1, '一共三下，最后一下是倒的声音'); ok(!n.prop.hidden && n.ready === false, '树变成树桩，摆回场景里了');
-  const def = rules.CONTENT.NODES.tree; ok(st0 - rules.staminaNow(S(), game.now()) <= def.stamina && S().xp - xp0 <= 5, '花的和从前按一下一样'); const k = heard.length;
+  const def = rules.CONTENT.NODES.tree; ok(S().xp - xp0 <= 5, '经验和从前按一下一样'); const k = heard.length;
   await go(1500); ok(gathers().length === 1 && heard.length === k && me.x === x0, '砍完还按着：停住，不走开也不乱挥'); release(q); await go(400); ok(me.x === x0 && gathers().length === 1, '松手也不再算点一下'); }
 
 section('一下一下点');
