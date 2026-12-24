@@ -2,7 +2,8 @@
    两半：
    - makeRoute：把寻路给的格子点变成一条顺滑的线（能走直线就走直线，拐弯磨圆，每 1 像素一个点）。纯计算，不碰画面
    - createTrail：把线一个像素一个像素地画在地面上（人、树、房子都会盖住它），像素是方的，不模糊
-   带子的花样从目的地那头量起，人往前走的时候花样不会跟着人跳。 */
+   带子的花样从目的地那头量起，人往前走的时候花样不会跟着人跳。换了一条线（路又往前接了一段）时，
+   route.ph 记着花样要挪多少，接在一起看不出来。从一个地方走进隔壁、坐标整个平移的时候，叫一声 shift。 */
 import { THREE, TILE, Z } from '../engine/gfx.js';
 import { T } from './maps.js';
 
@@ -10,20 +11,37 @@ const HALF = 5, FEET = 5;      // 量直线走不走得过去时，人脚占的�
 const ROUND = 44;              // 拐弯最多磨多圆（磨过头会撞到东西的，就小一点）
 
 /* 走这一格多费劲：大路（土路、石板）中间最顺，路边差一点（线就不蹭着草边走），草地上要绕挺远才划算 */
-const road = (m, x, y) => { const t = m.terrain[y * m.w + x]; return t === T.dirt || t === T.paving; };
-const costAt = (m, x, y) => (!road(m, x, y) ? 1.8 : road(m, x - 1, y) && road(m, x + 1, y) && road(m, x, y - 1) && road(m, x, y + 1) ? 1 : 1.12);
+function costOf(scene) {
+  const m = scene.map, seen = new Map(), at = scene.terrainAt ? (x, y) => scene.terrainAt(x, y) : (x, y) => m.terrain[y * m.w + x];   /* 有 terrainAt 的，越过边就看隔壁地方的地 */
+  const road = (x, y) => { const k = (y + 4096) * 16384 + x + 4096; let v = seen.get(k); if (v === undefined) { const t = at(x, y); v = t === T.dirt || t === T.paving; seen.set(k, v); } return v; };
+  return (x, y) => (!road(x, y) ? 1.8 : road(x - 1, y) && road(x + 1, y) && road(x, y - 1) && road(x, y + 1) ? 1 : 1.12);
+}
 
-/** scene：场景（要 findPath、blocked、map）；from、to：世界像素。返回 { x, y, n }（每 1 像素一个点），走不过去是 null */
-export function makeRoute(scene, from, to) {
-  const W = scene.map.w, cost = (x, y) => costAt(scene.map, x, y), raw = scene.findPath(from.x, from.y, to.x, to.y, 4000, (k) => cost(k % W, (k / W) | 0));
-  if (!raw || !raw.length) return null;
-  const pts = [{ x: from.x, y: from.y }, ...raw];
+/** scene：我在的地方（要 findPath、blocked、map）；from、to：世界像素，可以在隔壁地方里（负数、超出边都行）。
+    via：路上要经过的几道门，一段一段找，远路也不用一口气铺开一大片。
+    返回 { x, y, n }（每 1 像素一个点），走不过去是 null */
+export function makeRoute(scene, from, to, via = []) {
+  const W = scene.map.w, cost = costOf(scene), pts = [{ x: from.x, y: from.y }];
+  /* findPath 问某一格费不费劲：从前给一个格子序号，现在给 (tx, ty)，两种都认 */
+  const ask = function (x, y) { return arguments.length > 1 ? cost(x, y) : cost(x % W, (x / W) | 0); };
+  for (const q of [...via, to]) {
+    const a = pts[pts.length - 1], leg = scene.findPath(a.x, a.y, q.x, q.y, 4000, ask);
+    if (!leg || !leg.length) return null;
+    pts.push(...leg);
+  }
+  /* 脚下这一小块挡不挡路。同一格会问上几百遍：整格都空着的记下来，不用每次去翻物件；格里有东西的才细看 */
+  const open = new Map(), clear = (cx, cy) => { const k = (cy + 4096) * 16384 + cx + 4096; let v = open.get(k); if (v === undefined) { v = !scene.blocked(cx * TILE, cy * TILE, cx * TILE + TILE - 0.01, cy * TILE + TILE - 0.01); open.set(k, v); } return v; };
+  const hit = (x, y) => {
+    const x0 = Math.floor((x - HALF) / TILE), x1 = Math.floor((x + HALF) / TILE), y0 = Math.floor((y - FEET) / TILE), y1 = Math.floor(y / TILE);
+    if (clear(x0, y0) && (x1 === x0 || clear(x1, y0)) && (y1 === y0 || (clear(x0, y1) && (x1 === x0 || clear(x1, y1))))) return false;
+    return scene.blocked(x - HALF, y - FEET, x + HALF, y);
+  };
   /* 一段直线：走不走得过去、一共多费劲 */
   const line = (a, b) => {
     const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(d / 2)); let sum = 0;
     for (let i = 0; i <= n; i++) {
       const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n;
-      if (i && i < n && scene.blocked(x - HALF, y - FEET, x + HALF, y)) return Infinity;
+      if (i && i < n && hit(x, y)) return Infinity;
       if (i) sum += cost(Math.floor(x / TILE), Math.floor((y - 3) / TILE)) * d / n;
     }
     return sum;
@@ -42,7 +60,7 @@ export function makeRoute(scene, from, to) {
     for (let r = most; ; r *= 0.6) {
       const p = { x: b.x + (a.x - b.x) / u * r, y: b.y + (a.y - b.y) / u * r }, q = { x: b.x + (c.x - b.x) / v * r, y: b.y + (c.y - b.y) / v * r }, arc = [];
       for (let k = 0; k <= 10; k++) { const t = k / 10, s = 1 - t; arc.push({ x: s * s * p.x + 2 * s * t * b.x + t * t * q.x, y: s * s * p.y + 2 * s * t * b.y + t * t * q.y }); }
-      if (r > 5 && arc.some((o) => scene.blocked(o.x - HALF, o.y - FEET, o.x + HALF, o.y))) continue;
+      if (r > 5 && arc.some((o) => hit(o.x, o.y))) continue;
       out.push(...arc); break;
     }
   }
@@ -102,13 +120,15 @@ export function createTrail(gfx, parent) {
   }
   return {
     hide() { if (mesh) { mesh.visible = false; painted = -1; } },
+    /** 坐标整个平移了：已经画好的这一张跟着挪，不用重画 */
+    shift(dx, dy) { if (mesh) { mesh.position.x += dx; mesh.position.y += dy; } },
     /** route：makeRoute 的线；i0：人走到第几个点了；p：人；ring：目的地要不要画个站位的圈；alpha：整条淡入 */
     draw(route, i0, p, time, alpha, ring) {
       ensure(); mesh.visible = true;
       const beat = Math.floor(time * 20); if (beat === painted) return; painted = beat;
       const ox = gfx.view.x - M, oy = gfx.view.y - M; mesh.position.set(ox, oy, Z.shadow + 0.2);
       for (const k of touched) { dist[k] = 99; data[k * 4 + 3] = 0; } touched.length = 0;
-      const left = route.n - 1 - i0, L = Math.min(34, left), dx = p.x - route.x[i0], dy = p.y - route.y[i0], end = left - (ring ? TAIL : 5);
+      const left = route.n - 1 - i0, ph0 = route.ph || 0, L = Math.min(34, left), dx = p.x - route.x[i0], dy = p.y - route.y[i0], end = left - (ring ? TAIL : 5);
       for (let i = HEAD; i <= end; i++) {
         /* 人不正好踩在线上：靠近脚的这一截弯过来接住脚 */
         const k = i < L ? 1 - i / L : 0, e = k * k * (3 - 2 * k);
@@ -124,7 +144,7 @@ export function createTrail(gfx, parent) {
       for (const q of touched) {
         const d = dist[q], i = at[q], c = RINGS.find((r) => d <= r.r) || RINGS[3]; let tone = 0, fade = 1;
         if (i >= 0) {
-          const ph = ((((i - left + d * 1.1 - time * SPEED) % PULSE) + PULSE) % PULSE) / PULSE;   /* 亮光的头是尖的，尾巴长 */
+          const ph = ((((i - left + ph0 + d * 1.1 - time * SPEED) % PULSE) + PULSE) % PULSE) / PULSE;   /* 亮光的头是尖的，尾巴长 */
           tone = ph > 0.84 ? 2 : ph > 0.5 ? 1 : 0; fade = Math.min(1, (i - HEAD + 2) / 12);
         } else { tone = 1; fade = wave[-1 - i]; }
         const o = q * 4, k = c.tone[tone]; data[o] = k[0]; data[o + 1] = k[1]; data[o + 2] = k[2]; data[o + 3] = Math.round(255 * k[3] * fade * alpha);
