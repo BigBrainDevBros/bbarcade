@@ -108,6 +108,8 @@ export function createSfx() {
     steps() { for (const d of [0, 0.24]) { noise(1500, 0.7, 0.07, 0.12, d); noise(700, 0.8, 0.09, 0.14, d + 0.03, 'lowpass'); } },
     paper() { noise(3600, 0.7, 0.13, 0.13); noise(2400, 0.8, 0.1, 0.1, 0.1); noise(4200, 0.7, 0.16, 0.08, 0.17); },
     pencil() { noise(4600, 2, 0.05, 0.05); noise(4200, 2, 0.06, 0.04, 0.08); noise(4800, 2, 0.05, 0.04, 0.17); },
+    /* 自行车铃：两下叮铃，每下是小锤连敲三次 */
+    bikebell() { for (const d of [0, 0.17]) for (const k of [0, 0.032, 0.064]) { tone('sine', 2349, 2345, k > 0.05 ? 0.34 : 0.05, 0.1, d + k); tone('sine', 3520, 3512, k > 0.05 ? 0.2 : 0.04, 0.045, d + k); } },
     farbell() { [[165, 0.17, 2], [330, 0.07, 1.5], [396, 0.045, 1.1]].forEach(([f, v, l]) => tone('sine', f, f * 0.995, l, v)); noise(260, 0.8, 0.12, 0.1, 0, 'lowpass'); },
     plank() { tone('triangle', 190, 120, 0.09, 0.26); noise(420, 1, 0.07, 0.22, 0, 'lowpass'); tone('triangle', 230, 150, 0.06, 0.13, 0.17); tone('triangle', 230, 150, 0.05, 0.07, 0.3); },
     nail() { for (const d of [0, 0.2, 0.4]) { tone('square', 1500, 1100, 0.03, 0.06, d); tone('triangle', 260, 150, 0.07, 0.24, d); noise(2600, 2, 0.03, 0.12, d); } },

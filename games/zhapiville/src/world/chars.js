@@ -26,6 +26,19 @@ export function createCharFactory(atlas, extra = []) {
   const hatOf = (look) => { const h = look && look.hat; return Number.isInteger(h) && h >= 0 && (h < (raw.hats || 0) || own.has(h)) ? h : -1; };
   function lookKey(look) { look = look || {}; return [look.skin | 0, look.hair | 0, look.hairStyle | 0, look.shirt | 0, look.pants | 0, hatOf(look), look.shoe | 0].join('.'); }
 
+  /* 这个人的标记色各换成什么（24 位整数 → [r, g, b]）。骑车的那套图也用它（world/bike-art.js） */
+  function swapOf(look) {
+    const map = new Map(); if (!raw.swap || !raw.palettes) return map;
+    for (const part of ['skin', 'hair', 'shirt', 'pants']) {
+      const from = raw.swap[part], sets = raw.palettes[part]; if (!from || !sets || !sets.length) continue;
+      const to = sets[clampIdx(look && look[part], sets.length)];
+      from.forEach((c, i) => { const a = hex(c), b = hex(to[i] || c); map.set((a[0] << 16) | (a[1] << 8) | a[2], b); });
+    }
+    const shoe = SHOE_TO[look && look.shoe | 0];
+    if (shoe) SHOE_FROM.forEach((c, i) => { const a = hex(c); map.set((a[0] << 16) | (a[1] << 8) | a[2], hex(shoe[i])); });
+    return map;
+  }
+
   function build(look) {
     const key = lookKey(look);
     if (cache.has(key)) return cache.get(key);
@@ -37,14 +50,7 @@ export function createCharFactory(atlas, extra = []) {
     g.drawImage(src.image, 0, 0);
     /* 换色 */
     if (raw.swap && raw.palettes) {
-      const map = new Map();
-      for (const part of ['skin', 'hair', 'shirt', 'pants']) {
-        const from = raw.swap[part], sets = raw.palettes[part]; if (!from || !sets || !sets.length) continue;
-        const to = sets[clampIdx(look && look[part], sets.length)];
-        from.forEach((c, i) => { const a = hex(c), b = hex(to[i] || c); map.set((a[0] << 16) | (a[1] << 8) | a[2], b); });
-      }
-      const shoe = SHOE_TO[look && look.shoe | 0];
-      if (shoe) SHOE_FROM.forEach((c, i) => { const a = hex(c); map.set((a[0] << 16) | (a[1] << 8) | a[2], hex(shoe[i])); });
+      const map = swapOf(look);
       const im = g.getImageData(0, 0, W, H), d = im.data;
       for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) continue; const b = map.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]); if (b) { d[i] = b[0]; d[i + 1] = b[1]; d[i + 2] = b[2]; } }
       g.putImageData(im, 0, 0);
@@ -59,7 +65,7 @@ export function createCharFactory(atlas, extra = []) {
     cache.set(key, mine);
     return mine;
   }
-  return { build, lookKey, ready: !!meta, canvasFor(look) { const a = build(look); return a ? a.image : null; }, meta };
+  return { build, lookKey, swapOf, ready: !!meta, canvasFor(look) { const a = build(look); return a ? a.image : null; }, meta };
 }
 
 const SIDE = { left: 'side', right: 'side', up: 'up', down: 'down' };

@@ -47,6 +47,7 @@ export const MSG = {
   cant_sell: '这个不收',
   bad_look: '外观选项不对',
   bad_name: '名字不行',
+  bad_bike: '车停不到那儿',
   // 完整版
   need_craft: '要精通这门手艺才行',
   craft_max: '这门手艺已经升满了',

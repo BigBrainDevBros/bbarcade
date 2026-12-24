@@ -19,6 +19,7 @@
    别人每 4 秒读一次 —— 慢一点，但还是看得见。 */
 import { CROPS, FURNITURE, ITEMS, LOOK, PLOT, ECON, PETS } from '../data/content.js';
 import { cleanText } from '../rules/text.js';
+import { bikeTag } from '../data/bike.js';
 import { liveXmas } from './xmas.js';
 import { liveChat } from './chat.js';
 import { funWire } from './fun.js';
@@ -387,9 +388,10 @@ export function createLive(opts) {
   const quiet = (p) => { try { return Promise.resolve(p).then(() => {}, () => {}); } catch (e) { return Promise.resolve(); } };
   const unref = (t) => { if (t && typeof t.unref === 'function') t.unref(); return t; };
   const small = (v, hi) => (Number.isInteger(v) && v > 0 && v <= hi ? v : 0);
-  const cleanPos = (p) => ({ x: Math.round(num(p && p.x)), y: Math.round(num(p && p.y)), dir: ['up', 'down', 'left', 'right'].includes(p && p.dir) ? p.dir : 'down', anim: p && p.anim === 'use' ? 'use' : 'idle', emote: p && typeof p.emote === 'string' && /^emote_[a-z]{1,12}$/.test(p.emote) ? p.emote : '', emoteAt: num(p && p.emoteAt), w: small(p && p.w, 5), s: small(p && p.s, 999), shoe: small(p && p.shoe, 4), run: small(p && p.run, 1), pet: petTag(p && p.pet) });
+  const cleanPos = (p) => ({ x: Math.round(num(p && p.x)), y: Math.round(num(p && p.y)), dir: ['up', 'down', 'left', 'right'].includes(p && p.dir) ? p.dir : 'down', anim: p && p.anim === 'use' ? 'use' : 'idle', emote: p && typeof p.emote === 'string' && /^emote_[a-z]{1,12}$/.test(p.emote) ? p.emote : '', emoteAt: num(p && p.emoteAt), w: small(p && p.w, 5), s: small(p && p.s, 999), shoe: small(p && p.shoe, 4), run: small(p && p.run, 1), pet: petTag(p && p.pet), b: bikeTag(p && p.b) });
   /* w = 在野外手上拿着哪一档（0 没拿，1 木棍 … 5 金剑），s = 挥到第几下了：只认不大的整数，别的当 0。
-     shoe = 跑鞋是第几档（0 没穿），run = 是不是在跑。老页面不认这几样，会自己丢掉 */
+     shoe = 跑鞋是第几档（0 没穿），run = 是不是在跑。老页面不认这几样，会自己丢掉。
+     b = 自行车：骑着、停在哪儿（写法见 data/bike.js） */
 
   /* ---- 开频道、退频道 ---- */
   function shut(key, ch) {
@@ -740,7 +742,7 @@ export function createLive(opts) {
       /* 晚一丁点再发：过边界时是“先 update 新坐标、紧接着 move”，马上发就会把新地方的坐标发到旧地方去，别人看见我闪到老远 */
       else if (!posSoon) { posSoon = true; Promise.resolve().then(() => { posSoon = false; sendPos(false); }); }
     },
-    /** fn(Map uid → { name, look, x, y, dir, anim, emote, emoteAt, w, s, shoe, run, pet, at })：at = 他在哪个地方，x、y 是那个地方自己的坐标 */
+    /** fn(Map uid → { name, look, x, y, dir, anim, emote, emoteAt, w, s, shoe, run, pet, b, at })：at = 他在哪个地方，x、y 是那个地方自己的坐标 */
     onPeers(fn) { peerSubs.add(fn); try { fn(new Map()); } catch (e) { /* 不管 */ } return () => peerSubs.delete(fn); },
     leave() {
       for (const t of [posTimer, helloTimer, outTimer, peekTimer, settleTimer, sweepTimer]) if (t) clearTimeout(t);
