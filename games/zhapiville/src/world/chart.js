@@ -13,7 +13,9 @@
 import { T } from './maps.js';
 import { SIZE, exists, place, regionAt, regionsIn, townY } from './atlas.js';
 import { buildMap } from './outdoor.js';
+import { LOOKS } from '../data/looks.js';
 import { createOutskirts } from './outskirts.js';
+import { flavour, toned } from './looks.js';
 
 export const CH = 16;
 const hash = (x, y, s) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -30,11 +32,11 @@ LAND[T.snow] = ['#F4FAFD', '#E1EEF6', '#FFFFFF', '#C4DCEB'];
 LAND[T.paving] = ['#DCD6CC', '#CEC6BA', '#E6E1D8', '#B3A797'];
 for (const k in LAND) LAND[k] = LAND[k].map(rgb);
 const LINE = new Set([T.water, T.sand, T.dirt, T.paving]);          /* 这几种挨着别的地面时描一条边、削圆角 */
-const FURROW = rgb('#C39A68'), INK = [0x4A, 0x30, 0x30], LEAF = rgb('#386F57'), SHADE = 0.8;
+const dyed = new Map(), FURROW = rgb('#C39A68'), INK = [0x4A, 0x30, 0x30], LEAF = rgb('#386F57'), SHADE = 0.8;
 
 /* 太碎的东西不上地图：地图是用来认路的 */
-const SKIP = /^(deco_|grass_tuft|lilypad|reed|cattail|fence_post|home_sign|sign_)/;
-const BIG = /^(tree_|house_|gate_|market_|station|seed_shop|well|bell|tram_stop|plaza_statue|stall_|rock_big|xmas_tree|fence_|footbridge|barricade|loom|workbench)/;
+const SKIP = /^(deco_|litter_|lotus_|rice|petals|steam|duck|egret|cones|bank_|bed_|basket|shoots|boards_|chimes|pennants|sails|mooring|ring|wash|grass_tuft|lilypad|reed|cattail|fence_post|home_sign|sign_)/;
+const BIG = /^(tree_|house_|gate_|market_|station|seed_shop|well|bell|tram_stop|plaza_statue|stall_|rock_big|xmas_tree|fence_|ledge_|hedge|balus|canefence|steps|bridge_|arch|giant|fall|crag_|pagoda|pavilion|kiosk|spires|nesttree|hut|teahouse|grotto|wheel|mill|sailboat|footbridge|barricade|loom|workbench)/;
 const HOUSE = /^(house_|market_hall|station|seed_shop)/;
 
 /** 把一帧缩小 D 倍：一格里挑最多的那个颜色（不是搅匀），所以缩小了还是干净的像素画。脚底那一点对齐到整像素 */
@@ -84,7 +86,7 @@ export function createChart({ towns, pixels, trees = null }) {
     let m = maps.get(key); if (m) return m;
     const p = place(key), src = buildMap(key, n), at = new Map(), put = (o) => { const k = Math.floor(o.x / 16 / CH) + ',' + Math.floor(o.y / 16 / CH); let l = at.get(k); if (!l) at.set(k, (l = [])); l.push(o); };
     const X = p.x * 16, Y = p.y * 16;
-    for (const q of src.props) if (!SKIP.test(q.frame)) put({ frame: q.frame, alt: q.alt, flat: !!q.flat, x: q.x + X, y: q.y + Y });
+    for (const q of src.props) if (!SKIP.test(q.frame)) put({ frame: q.frame, alt: q.alt, tag: q.tag || src.tag, flat: !!q.flat, x: q.x + X, y: q.y + Y });
     for (const q of src.stalls || []) put({ frame: 'stall_empty', x: q.x + X, y: q.y + Y });
     for (const q of (trees && trees[p.kind]) || []) put({ frame: q.frame, x: q.tx * 16 + X, y: q.ty * 16 + Y });
     m = { key, p, terrain: src.terrain, props: at, decals: src.decals.map((d) => ({ frame: d.frame, tx: d.tx + p.x, ty: d.ty + p.y })), farms: src.plots.map((q) => q.farm), src };
@@ -99,8 +101,9 @@ export function createChart({ towns, pixels, trees = null }) {
   const terrain = (x, y) => { const t = inland(x, y); return t >= 0 ? t : outskirts.terrainAt(x, y); };
 
   function sprite(q, S) {
-    const k = q.frame + '@' + S; let s = small.get(k); if (s !== undefined) return s;
-    const src = pixels(q.frame) || (q.alt ? pixels(q.alt) : null), D = 16 / S;
+    const k = q.frame + (q.tag || '') + '@' + S; let s = small.get(k); if (s !== undefined) return s;
+    /* 先找这个镇自己的画；会动的（瀑布、水车）画第一帧 */
+    const src = (q.tag && pixels(q.frame + q.tag)) || pixels(q.frame) || (/~/.test(q.frame) && pixels(q.frame.replace('~', '_0~'))) || (q.alt ? pixels(q.alt) : null), D = 16 / S;
     s = null;
     if (src && src.w && src.h && (S > 2 || BIG.test(q.frame))) { const far = S <= 2 && /^tree_/.test(q.frame); s = shrink(src, D, !far, far ? LEAF : INK, !far || q.frame === 'tree_snow'); if (S > 2 && HOUSE.test(q.frame)) s = outline(s); }
     if (s) { s.foot = s.h; for (let e = 1; e && s.foot > 1;) { e = 1; for (let x = 0; x < s.w; x++) if (s.data[((s.foot - 1) * s.w + x) * 4 + 3]) e = 0; if (e) s.foot--; } }
@@ -114,9 +117,11 @@ export function createChart({ towns, pixels, trees = null }) {
     for (let j = 0; j < R; j++) for (let i = 0; i < R; i++) t[j * R + i] = terrain(x0 + i - 1, y0 + j - 1);
     const near = regionsIn(x0 - 4, y0 - 4, x0 + CH + 4, y0 + CH + 7, n).map((p) => map(p.key));
     const farm = (x, y) => { for (const m of near) if (m.farms.length) for (const f of m.farms) if (x >= m.p.x + f.x && y >= m.p.y + f.y && x < m.p.x + f.x + f.w && y < m.p.y + f.y + f.h) return true; return false; };
+    /* 每个镇的草和水颜色不一样：一格一格地问（world/looks.js）；同样浓淡的颜色只调一次 */
+    const land = (x, y, v) => { const f = flavour(x, y, n); if (!(f[1] > 0)) return LAND[v]; const w = Math.ceil(f[1] * 16) / 16, k = f[0] % LOOKS.length * 1000 + v * 100 + w * 16; let c = dyed.get(k); if (!c) dyed.set(k, (c = LAND[v].map((q) => toned(q, [f[0], w], v)))); return c; };
     const set = (x, y, c) => { const o = (y * N + x) * 4; data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255; };
     for (let j = 0; j < CH; j++) for (let i = 0; i < CH; i++) {
-      const k = (j + 1) * R + i + 1, v = t[k], L = LAND[v], up = t[k - R], dn = t[k + R], le = t[k - 1], ri = t[k + 1], X = i * S, Y = j * S, tx = x0 + i, ty = y0 + j;
+      const k = (j + 1) * R + i + 1, v = t[k], L = land(x0 + i + 0.5, y0 + j + 0.5, v), up = t[k - R], dn = t[k + R], le = t[k - 1], ri = t[k + 1], X = i * S, Y = j * S, tx = x0 + i, ty = y0 + j;
       for (let b = 0; b < S; b++) for (let a = 0; a < S; a++) set(X + a, Y + b, L[0]);
       const h = hash(tx, ty, 21), g = hash(tx, ty, 22);
       if (v === T.paving) { if (S > 2) { const c = L[1]; for (let a = 0; a < S; a++) set(X + a, Y + S - 1, c); set(X + (ty & 1 ? 0 : 2), Y, c); set(X + (ty & 1 ? 0 : 2), Y + 1, c); } else if ((tx + ty) & 1) set(X, Y + 1, L[1]); }
@@ -128,8 +133,8 @@ export function createChart({ towns, pixels, trees = null }) {
         if (up !== v) for (let a = 0; a < S; a++) { set(X + a, Y, c); if (v === T.water) set(X + a, Y + 1, L[2]); }
         if (v !== T.water) { if (dn !== v && dn !== T.water) for (let a = 0; a < S; a++) set(X + a, Y + S - 1, c); if (le !== v && le !== T.water) for (let b = 0; b < S; b++) set(X, Y + b, c); if (ri !== v && ri !== T.water) for (let b = 0; b < S; b++) set(X + S - 1, Y + b, c); }
         /* 拐角削掉一个像素 */
-        if (up !== v && up === le) set(X, Y, LAND[up][0]); if (up !== v && up === ri) set(X + S - 1, Y, LAND[up][0]);
-        if (dn !== v && dn === le) set(X, Y + S - 1, LAND[dn][0]); if (dn !== v && dn === ri) set(X + S - 1, Y + S - 1, LAND[dn][0]);
+        if (up !== v && up === le) set(X, Y, land(tx, ty, up)[0]); if (up !== v && up === ri) set(X + S - 1, Y, land(tx, ty, up)[0]);
+        if (dn !== v && dn === le) set(X, Y + S - 1, land(tx, ty, dn)[0]); if (dn !== v && dn === ri) set(X + S - 1, Y + S - 1, land(tx, ty, dn)[0]);
       } else if (v === T.water && up !== v) for (let a = 0; a < S; a++) set(X + a, Y, L[3]);
       else if (v === T.snow && dn !== v && S > 2) for (let a = 0; a < S; a++) set(X + a, Y + S - 1, L[3]);
     }
