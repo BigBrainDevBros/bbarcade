@@ -206,9 +206,10 @@ export function createPets({ game, art, effects, player, peers, cur, plot, say }
     const near = Math.hypot(player.x - nx, player.y - ny) < 30 || time - pips < 3;
     if (near && !waiter) {
       const per = e.need > 6 ? Math.ceil(e.need / 2) : e.need, lines = Math.ceil(e.need / per), flash = time - pips < 1 && Math.floor(time * 8) % 2 === 0;
+      const px = me && Math.abs(me.x - nx - 16) < 12 && Math.abs(me.y - ny) < 12 ? 26 : 15;      /* 自己的小动物正蹲在窝右边：爱心再让开一点，别盖住它的脸 */
       for (let i = 0; i < e.need; i++) {
         const row = Math.floor(i / per), on = i < e.warm && !(flash && i >= e.warm - pipN);
-        const x = nx + 15 + (i % per) * 8, y = ny - 1 - (lines - row) * 7 + (e.ready ? Math.round(Math.sin(time * 6 + i * 0.8)) : 0);       /* 排在窝右边，别压到地里最下面那行菜 */
+        const x = nx + px + (i % per) * 8, y = ny - 1 - (lines - row) * 7 + (e.ready ? Math.round(Math.sin(time * 6 + i * 0.8)) : 0);       /* 排在窝右边，别压到地里最下面那行菜 */
         dyn.add(art.frame(on ? 'warm_on' : 'warm_off'), x, y, Z.fx + i * 0.0001, NOANCHOR);
       }
     } else if (v.canPat && !waiter) dyn.add(art.frame('warm_on'), nx, ny - 21 + Math.round(Math.sin(time * 3) * 2), Z.fx);
@@ -258,6 +259,8 @@ export function createPets({ game, art, effects, player, peers, cur, plot, say }
   return {
     enter: guard(enter), tick: guard(tick), draw: guard(draw), tag: guard(tag, ''), hint: guard(hint, null),
     use: (...a) => (broken ? undefined : use(...a).catch((e) => { broken = true; console.warn('[pets] 出错，先关掉：' + (e && e.message)); })),
+    /** 自己窝边正有一只头顶着泡泡等着（路牌就不用再往上叠一块了） */
+    offering: guard(() => { const v = waiter && look(); return !!(v && v.gift); }, false),
     /** 测试用 */
     debug: () => ({ me, others, yard, waiter, view: look(), broken }),
   };

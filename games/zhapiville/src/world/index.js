@@ -122,7 +122,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     hats() { return (chars.raw && chars.raw.hatNames) || []; },
   };
   /* 指路：脚下的光带和目的地上头的小牌子（去哪儿由界面交过来） */
-  const guide = world.guide = createGuide({ gfx, art, game, base, w: {
+  const guide = world.guide = createGuide({ gfx, art, game, base, w: { offering: () => pets.offering(),
     cur: () => cur, player, view, plot: myPlot, target: () => target, hint, fishing: () => !!fishAt, project: () => project, mobs: combat.list,
     gone: () => new Set([...taken[2], ...taken[3]]),
     help() {   /* 同镇邻居家锄过又干着的地（世界像素） */

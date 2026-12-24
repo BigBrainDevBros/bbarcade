@@ -72,7 +72,7 @@ function paint() {
   return atlas;
 }
 
-/** w = { cur(), scenes, player, view, plot(), help(), gone(), project(), target(), hint(), mobs(), fishing(), base } */
+/** w = { cur(), scenes, player, view, plot(), help(), gone(), project(), target(), hint(), mobs(), fishing(), offering(), base } */
 export function createGuide({ gfx, art, game, w, base }) {
   const own = paint();
   let quiet = false;
@@ -219,11 +219,13 @@ export function createGuide({ gfx, art, game, w, base }) {
     const topY = Math.max(T.top, t + 30);                                   /* 高的东西（树、房子）顶出了画面：牌子往下挪一点 */
     if (seen(hx, T.y) && !hidden(hx, topY - 14)) {
       if (T.kind === 'spot' && T.spot.kind === 'xmas_tree' && step.spot === 'xmas_tree') return;   /* 圣诞树头顶本来就有一个晃着的礼物盒 */
+      const nest = T.kind === 'spot' && T.spot.kind === 'nest';
+      if (nest && !(near() && facing()) && w.offering && w.offering()) return;                      /* 窝边叼着东西的小动物头顶已经有一个泡泡，不再叠一块牌子 */
       const y = topY - 3 + bob - rise, cy = y - 14;
       const at = arrived(), tool = at && step.tool && game.tool !== step.tool ? step.tool : null;
       if (T.py !== undefined && near() && Math.floor(time * 2.4) % 2) soft.add(own.frames.g_cell, T.px, T.py, Z.shadow + 0.3);
       /* 怪到了跟前、走到窝边：牌子会挡住自己的脸、地里最下面那行菜，只留一枚 E */
-      if (near() && (String(T.id).startsWith('mob:') || (T.kind === 'spot' && T.spot.kind === 'nest' && facing()))) { const h = w.hint(); if (h && h.can) put(dyn, 'g_keyE' + (Math.floor(time * 2.4) % 2 ? '_d' : ''), hx - 6, y + 1, z + 0.02); return; }
+      if (near() && (String(T.id).startsWith('mob:') || (nest && facing()))) { const h = w.hint(); if (h && h.can) put(dyn, 'g_keyE' + (Math.floor(time * 2.4) % 2 ? '_d' : ''), hx - 6, y + 1, z + 0.02); return; }
       put(dyn, 'g_pin', hx, y, z);
       if (tool) {
         putIcon(dyn, 'item:' + tool, hx, cy, z + 0.01);
@@ -236,7 +238,7 @@ export function createGuide({ gfx, art, game, w, base }) {
       return;
     }
     /* 不在画面里：沿着路走，停在快出画面的地方 */
-    const box = { x0: l + 30, x1: r - 30, y0: t + 42, y1: b - 54 };
+    const box = { x0: l + 30, x1: r - 30, y0: t + 42, y1: b - 64 };                /* 底下让出快捷栏和它上头那句提示 */
     const cx = p.x, cy = p.y - 12, inside = (x, y) => x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1 && !hidden(x, y);
     let ex = null, ey = null, ax = T.x - cx, ay = T.y - cy;
     if (path) {

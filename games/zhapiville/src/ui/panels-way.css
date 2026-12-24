@@ -59,7 +59,7 @@
 @keyframes tn-w-draw { from { transform: translate(calc(-5 * var(--u)), calc(5 * var(--u))); opacity: 0; } to { transform: none; } }
 .tn-w-sword.hot .tn-w-smark { animation: tn-w-press 460ms steps(1) infinite; }
 @keyframes tn-w-press { 50% { transform: translateY(var(--u)); } }
-.tn-w-say { position: absolute; right: calc(-3 * var(--u)); bottom: calc(100% + 5 * var(--u)); display: inline-flex; align-items: center; gap: calc(2 * var(--u)); white-space: nowrap; font-size: 15px; font-weight: 800; color: var(--text);
+.tn-w-say { position: absolute; width: max-content; left: calc(-3 * var(--u)); bottom: calc(100% + 5 * var(--u)); display: inline-flex; align-items: center; gap: calc(2 * var(--u)); white-space: nowrap; font-size: 15px; font-weight: 800; color: var(--text);
   border-style: solid; border-color: transparent; border-width: calc(2 * var(--u)) calc(4 * var(--u)); padding: 0 calc(1 * var(--u)); min-height: calc(16 * var(--u)); border-image: url(../../assets/ui/tooltip.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; animation: tn-w-pop 180ms steps(4) both; }
 .tn-w-say .tn-ico { --s: calc(var(--px) - 1); }
 
