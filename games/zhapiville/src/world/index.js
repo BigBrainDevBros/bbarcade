@@ -26,6 +26,7 @@ import { createHeld, tierNo, tierOf, SWING_SHOW } from './held.js';
 import { createXmasWorld } from './xmas.js';
 import { createPets } from './pets.js';
 import { createLetters } from './letters.js';
+import { createDeed } from './deed.js';
 import { createParty } from './party.js';
 import { createMusic } from '../engine/music.js';
 import { season } from '../rules/time.js';
@@ -128,6 +129,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   /* pets.js 和 party.js 用的：都是现取现用的函数，别存下来 */
   const ctx = { game, art, gfx, effects, player, peers, view, cur: () => cur, time: () => time, myUid, atHomeTown, plot: myPlot, bySlot: () => here().bySlot, atlas, towns: () => nearTowns, regions: around, region: (key) => out.get(key), townCount: () => out.count, blocked: (x0, y0, x1, y1) => cur.blocked(x0, y0, x1, y1), say: (e, s) => player.say(e, s) };
   const pets = createPets(ctx);         /* 门口的蛋、跟在身后的小动物（自己的、别的玩家的） */
+  const deed = createDeed(ctx);         /* 还没拿到钥匙：自己那间的门上挂一把锁 */
   const letters = createLetters(ctx);   /* 有信没看：自家信箱竖小红旗 */
   const party = createParty(ctx);       /* 敲钟以后全镇一起玩的那一局 */
   const village = createVillage({ ...ctx, burg, ask });   /* 村庄成长：第四项往后的房子、等级牌、小活动、修好那一刻的烟花 */
@@ -138,6 +140,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   const itemName = (id) => { const it = (game.content.ITEMS || {})[id]; return (it && it.name) || id; };
   /* 能不能请朋友来住（联网了才有邀请链接，界面也得装好了） */
   const canInvite = () => { try { const inv = B().invite; return !!(inv && inv.on && game.ui && game.ui.open); } catch (e) { return false; } };
+  const guest = () => !!(rules.lodging && rules.lodging(game.state));   /* 新手教学还没做完，房子还锁着（rules/deed.js） */
   const peerName = (p) => (p && p.actor && p.actor.name) || '邻居';
 
   const world = {
@@ -217,6 +220,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       /* 没人住的房子、地、信箱：在自己城里而且能发邀请时，点一下就是“请朋友来住” */
       const invitable = !mine && !owner && home && canInvite(), more = invitable ? ' · 请朋友来安家' : '';
       if (k === 'stove') return mine ? { text: '做饭', can: true } : { text: owner ? owner.name + '家的灶台' : '空房子的灶台', can: false };
+      if (k === 'door' && guest()) return { text: mine ? '门锁着 · 还没拿到钥匙' : owner ? owner.name + '的家' : '空房子', can: false };
       if (k === 'door') return mine ? { text: '回家', can: true } : owner ? { text: '去' + owner.name + '家看看', can: true } : { text: '空房子' + more, can: invitable };
       if (k === 'sign') return mine ? { text: '我的地', can: false } : owner ? { text: owner.name + '的地', can: false } : { text: '空地' + more, can: invitable };
       if (k === 'mailbox') return mine ? { text: letters.unread() || letters.notes() ? '拆信' : '看看信箱', can: true } : owner ? { text: game.ui && game.ui.post ? game.ui.post.hint(owner) : owner.name + '家的信箱', can: !!(game.ui && game.ui.post) } : { text: '空房子的信箱' + more, can: invitable };
@@ -333,7 +337,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     const got = await ask(() => (t.mine ? api.town.members() : api.town.members(town)), null);
     /* 没问到（断网）：先用着上一份，别让邻居的房子忽然变成空房子 */
     if (Array.isArray(got)) { t.members = got.filter((m) => m && m.uid != null && Number.isInteger(m.slot)); t.bySlot = new Map(t.members.map((m) => [m.slot, m])); }
-    if (t.region) deco.setHomes(t.region, t.bySlot, game.state && game.state.slot, t.mine);
+    if (t.region) deco.setHomes(t.region, t.bySlot, game.state && game.state.slot, t.mine && !guest());
     farmDirty = true;
   }
   /* 一共有几个镇：路修到哪儿看这个 */
@@ -350,7 +354,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     if (r.kind === 'town') {
       const t = burg(r.town); t.region = r;
       if (!t.farm) t.farm = new Layer(r.group, 600, 'cut');
-      deco.setHomes(r, t.bySlot, game.state && game.state.slot, t.mine); farmDirty = true;
+      deco.setHomes(r, t.bySlot, game.state && game.state.slot, t.mine && !guest()); farmDirty = true;
       if (!t.got || performance.now() - t.got > 40000) refreshTown(r.town);
     }
     toll.dress(r); r.nodeSig = ''; syncNodes(r, true); fill(r);
@@ -635,6 +639,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       /* 没人住的：在自己城里而且能发邀请，就打开“请朋友来住”；不然只说一句还空着 */
       const vacant = (msg) => (home && canInvite() ? ui.open('invite') : ui.toast(msg, 'info'));
       if (k === 'stove') return mine ? ui.open('cook') : ui.toast(owner ? owner.name + '家的灶台' : '空房子的灶台，还没人用', 'info');
+      if (k === 'door' && guest()) return ui.toast(mine ? '门锁着，先把四步做完' : '先领到房子再来', 'info');
       if (k === 'door') { if (mine) return travel({ to: 'home' }); if (owner) return travel({ to: 'home', uid: owner.uid }); return vacant('这间还空着，等新邻居'); }
       if (k === 'sign') return mine ? ui.toast('这是你的地', 'info') : owner ? ui.toast(owner.name + '的地', 'info') : vacant('这块地还空着');
       if (k === 'mailbox') return mine ? (ui.mail ? ui.mail() : ui.letter ? ui.letter() : ui.open('letter')) : owner ? (ui.post ? ui.post.write(owner, b.town) : ui.toast('这是' + owner.name + '家的信箱', 'info')) : vacant('这个信箱还空着');
@@ -847,7 +852,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     for (const p of peers.values()) if (p.actor) drawActor(p.actor, WILD_LEVEL[NAME_OF(p.at)] ? p.tier : null, p.swing);
     if (!combat.hidePlayer()) drawActor(player, chop.tool() || combat.weapon(), chop.swinging() || combat.swinging());   /* 挨打以后闪一秒 */
     xm.draw(dyn, cur, furn, around());
-    pets.draw(dyn, soft); party.draw(dyn, soft); letters.draw(dyn); bike.draw(dyn, soft);
+    pets.draw(dyn, soft); party.draw(dyn, soft); letters.draw(dyn); deed.draw(dyn); bike.draw(dyn, soft);
     guide.draw(dyn, soft); air.draw(soft);
     lvup.draw(dyn, soft, player); village.draw(dyn);
     mobLayer.begin(); chop.draw(mobLayer); combat.draw(dyn, mobLayer); mobLayer.end();

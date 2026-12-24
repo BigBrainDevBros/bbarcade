@@ -75,6 +75,7 @@ export default function register(ui, game) {
   /* ---------- 开和关 ---------- */
   function show(v, to) {
     if (v === open) { if (v) input.focus(); return; }
+    if (v && game.backend && game.backend.lodge && game.backend.lodge.view()) { toast('先领到房子再来', 'info'); return; }   // 新手教学做完才有门牌
     open = v;
     box.hidden = !v; btn.hidden = v; hidePeek();
     if (v) {

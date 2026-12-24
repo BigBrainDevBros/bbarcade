@@ -32,6 +32,7 @@ import { ticketOn, abroad, ticketMut, gatherIn, huntIn } from './ticket.js';
 import { luxSells, luxPrice, luxTier, FARE } from '../data/shop.js';
 import { goodBike, bikeView, bikePark, bikeRide } from './bike.js';
 import { goodStory, storyView, storyRead } from './story.js';
+import { goodLodge, trackLodgeMut, isNewcomer, newLodge, lodging, keyView } from './deed.js';
 
 import { goodVillage, bread, swap, wish, villageLevel, levelFor, villageView, eventView, eventNow, eventMobs, forecast, mobTier, tierDef, heartsOf, isNight } from './village.js';
 
@@ -56,6 +57,8 @@ export { stationQuote, luxSells, luxPrice, luxTier, FARE, ticketOn, abroad };
 // 村庄等级、小活动
 export { villageLevel, levelFor, villageView, eventView, eventNow, eventMobs, forecast, mobTier, tierDef, heartsOf, isNight };
 export { bikeView };
+// 做完新手教学才分到房子
+export { isNewcomer, newLodge, lodging, keyView };
 
 export const STATE_VERSION = 1;
 
@@ -237,6 +240,9 @@ export function normalize(st) {
   // 圣诞礼物：领过哪样（没领过就没有这个字段）
   const xm = goodXmas(out.xmas);
   if (xm) out.xmas = xm; else delete out.xmas;
+  // 还没分到房子的新人才有这一格
+  const lodge = goodLodge(out.lodge);
+  if (lodge) out.lodge = lodge; else delete out.lodge;
   return out;
 }
 
@@ -255,6 +261,7 @@ export function apply(state, action, now) {
     ACTIONS[action.type](st, action, now, events);
     trackTrialMut(st, events);             // 这一步碰到了哪些体验步骤
     trackTodayMut(st, now, events);        // 今天的小事往前推
+    trackLodgeMut(st, events, now);        // 离拿到钥匙还差几步（deed.js）
   } catch (e) {
     if (e instanceof RuleError) return { ok: false, error: { code: e.code, msg: e.msg } };
     // 规则自己的 bug：别把堆栈给玩家看，但要让开发者看得到

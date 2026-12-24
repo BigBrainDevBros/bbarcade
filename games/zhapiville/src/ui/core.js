@@ -524,7 +524,11 @@ export function closePanel(quiet) {
 }
 
 /** 按名字打开（index.js 的 ui.open 就是它）。没注册的面板显示“还在装修” */
+/** 这个面板现在能不能开：fn(name) 返回 true = 先不开（它自己说一句为什么）。新人还没领到房子时用（ui/keys.js） */
+let doorman = null;
+export function setDoorman(fn) { doorman = fn; }
 export function openByName(name, params) {
+  if (doorman && doorman(name)) return null;
   const fn = registry.get(name);
   if (!fn) return openPanel({ name, title: PLACEHOLDER_TITLE[name] || '这里', icon: 'lock', width: 220, render(b) { b.appendChild(emptyState('还在装修，过几天再来', 'lock')); } });
   try { return fn(params || {}); } catch (e) {

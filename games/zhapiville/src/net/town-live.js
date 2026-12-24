@@ -127,8 +127,7 @@ export function createLive(opts) {
   }
 
   /* ---------- 进城：认领门牌 ---------- */
-  async function findInviter() {
-    const inv = opts.invite;
+  async function findInviter(inv) {
     if (!inv) return null;
     let rows = [];
     if (typeof inv.u === 'string' && UUID.test(inv.u) && inv.u !== uid) rows = (await q(T('cz_players').select('uid,name,town').eq('uid', inv.u).limit(1))) || [];
@@ -136,17 +135,26 @@ export function createLive(opts) {
     const r = rows[0];
     return r && String(r.uid) !== uid && TOWN_RE.test(r.town) ? { uid: String(r.uid), name: cleanName(r.name), town: r.town } : null;
   }
+  /** 借住的时候给他看哪一间空房子：按 uid 挑，两个新人同时来不会总挤在同一间 */
+  const pickFree = (free) => free[[...uid].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % free.length];
   /** 正常开出来的城：号码是一座挨一座开的（最多隔一个）。凭空冒出来的大号码（有人改了自己那一行）不算，新人不往那儿分 */
   function realTowns(towns) {
     let last = 0; const out = [];
     for (const t of [...towns].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)))) { const n = Number(t.id.slice(1)); if (n - last > 2) break; last = n; out.push(t); }
     return out;
   }
-  async function hello(state) {
+  /**
+   * claim：true = 教学做完了，来领门牌。
+   * 新人（state.lodge，见 rules/deed.js）没做完教学时不往库里写，只挑一间空着的房子先借住：
+   * 返回 { town, slot, guest: true, inviter }。me 一直是空的，所以公开资料、在线时间也都不会往库里写。
+   */
+  async function hello(state, claim) {
     lastState = state;
     let row = await q(T('cz_players').select('uid,town,slot,invited_by').eq('uid', uid).maybeSingle());
     let fresh = false, inviter = null;
-    if (opts.invite) inviter = await findInviter();   // 查不到人是 null；断网就抛出去，hello 整个重来，邀请不作废
+    const lodge = state.lodge || null;
+    const inv = opts.invite || (lodge && lodge.by ? { u: lodge.by } : null);   // 隔天、换台设备再来做完教学：谁请来的记在存档里
+    if (inv) inviter = await findInviter(inv);   // 查不到人是 null；断网就抛出去，hello 整个重来，邀请不作废
     if (!row) {
       const c = cardOf(state);
       const towns = realTowns(((await q(db.rpc('cz_towns', { p_week: c.week }))) || []).map((t) => ({ id: String(t.town), pop: t.pop | 0 })).filter((t) => TOWN_RE.test(t.id)));
@@ -154,11 +162,18 @@ export function createLive(opts) {
       // 先去请我来的人那座城；再挑还有空房、人最多的城（真人凑在一起才热闹）；都满了就开一座新城
       const order = [];
       if (inviter) order.push(inviter.town);
+      const kept = lodge && lodge.at > 0 && (towns.some((t) => t.id === state.town) || state.town === 'T' + (maxN + 1)) ? state.town : null;   // 借住过的那一间还空着就还是它
+      if (kept && !order.includes(kept)) order.push(kept);
       for (const t of towns.filter((t) => t.pop < SLOTS).sort((a, b) => b.pop - a.pop || a.id.localeCompare(b.id, undefined, { numeric: true }))) if (!order.includes(t.id)) order.push(t.id);
       order.push('T' + (maxN + 1), 'T' + (maxN + 2));
       for (const town of order) {
         const used = new Set(((await q(T('cz_players').select('slot').eq('town', town).limit(40))) || []).map((r) => r.slot));
         const free = Array.from({ length: SLOTS }, (_, i) => i).filter((i) => !used.has(i));
+        if (town === kept && free.includes(state.slot)) free.sort((a, b) => (b === state.slot) - (a === state.slot) || a - b);
+        if (lodge && !claim) {
+          if (!free.length) continue;
+          return { town, slot: town === kept && free[0] === state.slot ? state.slot : pickFree(free), guest: true, inviter: inviter ? { uid: inviter.uid, name: inviter.name, sameTown: inviter.town === town } : null };
+        }
         for (const slot of free) {
           const ins = await T('cz_players').insert({ uid, town, slot, invited_by: inviter ? inviter.uid : null, ...c }).select('uid,town,slot,invited_by');
           if (!ins.error) { row = (ins.data || [])[0] || { uid, town, slot }; fresh = true; break; }
