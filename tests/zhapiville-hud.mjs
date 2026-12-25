@@ -143,6 +143,28 @@ ok(n0 >= 19 && $$('.tn-hp-chip').length === n0 && $('.tn-hp-chip.on').textConten
 await shut(); ui.open('help', { page: 'hunt' }); await go(400); ok($('.tn-hp-chip.on').textContent === '打怪', '别处直接翻到某一张：还管用');
 await shut();
 
+section('提示条让开面板的标题和页签');
+{
+  /* jsdom 不排版：给它几个假尺寸，只查「放得下就在面板上面、放不下就贴底」这条规矩 */
+  const HP = win.HTMLElement.prototype, keys = ['offsetTop', 'offsetHeight', 'clientTop'], own = keys.map((k) => Object.getOwnPropertyDescriptor(HP, k));
+  let top = 105, rail = 30;
+  const def = (k, get) => Object.defineProperty(HP, k, { configurable: true, get });
+  def('offsetTop', function () { return this.classList.contains('tn-bk-rail') ? rail : this.classList.contains('tn-panel') ? top : 0; });
+  def('offsetHeight', function () { return this.classList.contains('tn-toasts') ? this.children.length * 34 : 0; }); def('clientTop', () => 0);
+  const box = () => $('.tn-toasts').style, all = ['menu', 'bag', 'crafts', 'neighbors', 'notice', 'mail', 'market', 'help', 'account'], wrong = [];
+  const clear = () => { for (const t of $$('.tn-toast')) t.remove(); }, say = (n) => { clear(); for (let i = 0; i < n; i++) core.toast('提示 ' + i, 'good', 60000); };
+  for (const p of all) { ui.open(p); await go(300); say(1); if (!(parseFloat(box().top) + 34 <= top)) wrong.push(p + ' ' + box().top); await shut(); }
+  ok(!wrong.length, all.length + ' 张面板：提示条整条都在面板上面' + (wrong.length ? '：' + wrong.join('、') : ''));
+  top = 120; ui.open('menu'); await go(300); say(3); ok($$('.tn-toast').length === 3 && parseFloat(box().top) + 102 <= top, '一连三条也放得下');
+  rail = -40; win.dispatchEvent(new win.Event('resize')); ok($$('.tn-toast').length === 2 && parseFloat(box().top) + 68 <= top - 40, '窄窗口，页签立在面板头顶：连页签一起让开，放不下的旧条先收走');
+  top = 12; rail = 30; win.dispatchEvent(new win.Event('resize')); ok(box().top === 'auto' && box().bottom === '2px' && $$('.tn-toast').length === 1, '矮窗口，上面放不下：贴着屏幕底边，只留最新一条');
+  await shut(); ok(!box().top && !box().bottom, '关上面板：回到老地方');
+  clear();
+  keys.forEach((k, i) => { if (own[i]) Object.defineProperty(HP, k, own[i]); else Reflect.deleteProperty(HP, k); });
+  const sheet = fs.readFileSync(path.join(GAME, 'src', 'ui', 'panels-book.css'), 'utf8'), rule = (sheet.match(/[^{}]*\.tn-lv-ban[^{}]*\{[^}]*\}/) || [''])[0];
+  ok(['.tn-lv-ban', '.tn-g-ban', '.tn-l-paid'].every((c) => rule.includes('.tn-has-panel ' + c)) && /top: calc\(50%/.test(rule), '升级、修好工程、学会了这三条横幅，开着面板时也不压标题');
+}
+
 section('收尾');
 ok(win.localStorage.getItem('town.hud.moved.v1') === '1', '搬家那句话说过就记住，不再说');
 ok(!problems.length, '控制台没有报错' + (problems.length ? '：' + problems.slice(0, 3).join(' | ') : ''));

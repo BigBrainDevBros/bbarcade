@@ -66,3 +66,6 @@
   .tn-v-vols { grid-template-columns: 1fr; }
   .tn-m-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* 开着面板时，顶上落下来的横幅挪到正文中间，不压标题和页签（提示条的位置在 core.js 的 seatToasts） */
+#ui.tn-has-panel .tn-lv-ban, #ui.tn-has-panel .tn-g-ban, #ui.tn-has-panel .tn-l-paid { top: calc(50% - 50 * var(--u)); bottom: auto; }
