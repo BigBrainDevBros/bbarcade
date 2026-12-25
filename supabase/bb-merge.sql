@@ -338,10 +338,25 @@ exception when sqlstate 'BB001' then return jsonb_build_object('ok', false, 'cod
 end; $$;
 
 -- ---------------------------------------------------------------- 房子：在一个肯定没人住的地方腾挪
-create or replace function public.bb_free_spot(p_town text, p_slot int) returns table (town text, slot int) language sql stable security definer set search_path = '' as $$
-  select g.t, s from (select p_town as t, 0 as o union all select 'T' || n, n from generate_series(1, 9999) n) g, generate_series(0, 9) s
-  where p_town is not null and not exists (select 1 from public.cz_players p where p.town = g.t and p.slot = s)
-  order by g.o, (s = p_slot) desc, s limit 1; $$;
+-- 有了大镇（zhapiville-bigtown.sql）以后：T1 的门牌往街上长，已经并进 T1 的镇不再派人回去。bb-merge.sql 和 zhapiville-bigtown.sql 里各有一份，一个字不差，先跑哪份都行。
+create or replace function public.bb_free_spot(p_town text, p_slot int) returns table (town text, slot int) language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column
+declare big boolean := to_regprocedure('public.cz_max_slot()') is not null; t0 text := p_town; s0 int := p_slot; k int := 12;
+begin
+  if p_town is null then return; end if;
+  if big then      -- 分开写：没有大镇的时候这几张表都不在，不能写进同一句里
+    if exists (select 1 from public.cz_merges m where m.source = p_town and m.undone is null) then t0 := 'T1'; s0 := null; end if;
+  end if;
+  if big and t0 = 'T1' and s0 > 9 and to_regclass('public.cz_town_plan') is not null then       -- 他原来住的那条街是什么排法，那个号还有没有房子
+    select case w.plan #>> array['streets', (1 + (s0 - 10) / 20)::text, 'layout'] when 'one' then 15 when 'duo' then 18 else 12 end into k from public.cz_town_plan w where w.town = 'T1';
+  end if;
+  return query select g.t, s.n from (select t0 as t, 0 as o union all select 'T' || i, i from generate_series(1, 9999) i) g
+    cross join lateral (select i as n from generate_series(0, 9) i
+      union select 10 + 20 * a + b from generate_series(0, 19) a, generate_series(0, 11) b where big and g.t = 'T1'          -- 前 12 个号哪种排法都有房子
+      union select s0 where big and g.t = 'T1' and s0 between 10 and 409 and (s0 - 10) % 20 < coalesce(k, 12)) s
+    where not exists (select 1 from public.cz_players p where p.town = g.t and p.slot = s.n)
+    order by g.o, (s.n = s0) desc nulls last, s.n limit 1;
+end; $$;
 
 create or replace function public.bb_board(p uuid) returns void language plpgsql volatile security definer set search_path = '' as $$
 declare s jsonb; d jsonb; nm text;

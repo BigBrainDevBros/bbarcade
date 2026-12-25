@@ -16,6 +16,7 @@ drop function if exists public.cz_merge_towns(text, text);
 drop function if exists public.cz_unmerge_towns(text, text);
 drop function if exists public.cz_merge_hush(boolean);
 drop function if exists public.cz_max_slot();
+do $$ begin if to_regprocedure('public.bb_merge_back(bigint, boolean)') is null then drop function if exists public.bb_free_spot(text, int); end if; end $$;     -- 合并账号还在用的话留着：没有街的时候它就只看 0..9 号
 drop table if exists public.cz_merge_notes, public.cz_merge_gifts, public.cz_merge_players, public.cz_merges;
 alter table public.cz_players drop constraint if exists cz_players_slot, add constraint cz_players_slot check (slot between 0 and 9);
 -- 买票：换回 zhapiville-eve-shop.sql 里那一份
