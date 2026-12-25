@@ -381,7 +381,14 @@ export function createLive(opts) {
   /* ---------- 小城工程 ---------- */
   async function gifts(town) {
     if (!TOWN_RE.test(town)) return [];
-    const rows = (await q(T('cz_gifts').select('key,item,uid,name,n').eq('town', town).limit(1000))) || [];
+    /* 一次最多回一千行。大镇捐的人多，少读一页等级就会往下掉，所以满一千就接着读：最后那个人可能只读到一半，从他重新读起 */
+    let rows = [];
+    for (let from = null, i = 0; i < 20; i++) {
+      let sel = T('cz_gifts').select('key,item,uid,name,n').eq('town', town); if (from) sel = sel.gte('uid', from);
+      const got = (await q(sel.order('uid').limit(1000))) || [], last = got.length ? got[got.length - 1].uid : null;
+      if (got.length < 1000 || last === from) { rows = rows.concat(got); break; }
+      rows = rows.concat(got.filter((r) => r.uid !== last)); from = last;
+    }
     return rows.map((r) => ({ key: String(r.key), item: String(r.item), uid: String(r.uid), name: cleanName(r.name), n: Math.max(0, r.n | 0) }));
   }
   const give = ({ key, item, n, need }, op) => did('cz_give2', { p_op: op, p_key: key, p_item: item, p_add: n, p_need: need });

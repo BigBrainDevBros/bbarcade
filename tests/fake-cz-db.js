@@ -501,7 +501,7 @@
           return once('ticket', () => {
             const p = mine(), town = args.p_town;
             if (!p) return no('no_auth');
-            if (!TOWN.test(town || '') || town === p.town || !S.tables.cz_players.some((r) => r.town === town)) return no('bad_ticket');
+            if (!TOWN.test(town || '') || town === p.town || !(S.tables.cz_players.some((r) => r.town === town) || (town === 'T2' && S.maxSlot > 9 && S.tables.cz_players.some((r) => r.town === 'T1' && r.slot > 9)))) return no('bad_ticket');     /* 大镇有了街，T2 空着也卖票（zhapiville-bigtown.sql） */
             const have = S.tables.cz_tickets.some((r) => r.uid === me && r.town === town && r.day === c.day);
             if (!have) put('cz_tickets', { uid: me, town, day: c.day });
             return Object.assign({ ok: true, town, day: c.day }, have ? { have: true } : {});

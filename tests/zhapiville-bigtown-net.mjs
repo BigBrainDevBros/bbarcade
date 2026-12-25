@@ -197,6 +197,23 @@ section('并镇的时候人正在玩');
   const r = p.row(), before = JSON.stringify([p.st.plot, p.st.coins, p.st.inv, p.st.home]); r.town = 'T1'; r.slot = 10; await run(60000);
   ok(p.st.town === 'T1' && p.st.slot === 10 && p.log.modes.includes('moved'), '库里门牌一换，下一次报“我还在”就知道了：页面自己重来，开门就在新家'); ok(JSON.stringify([p.st.plot, p.st.coins, p.st.inv, p.st.home]) === before, '地里种的、钱、背包、家具一样没动');
 }
+{
+  /* 并镇的时候他没在玩：存档里还写着 T2，进来时以库里为准 */
+  fresh({ maxSlot: 409 }); fill('T1', seq(0, 9)); const [u] = fill('T1', [13]), p = await enter({ uid: u, name: '睡着被搬的', patch: { ...RICH, coins: 9000, town: 'T2', slot: 7 } });
+  ok(p.st.town === 'T1' && p.st.slot === 13 && p.st.coins === 9000 && p.log.modes.length === 0, '没在玩的人：下次进来直接在新家，不用再刷一遍');
+  /* 他要去的 T2 已经没人了：那边是要票的野地 */
+  await p.b.fares.check(); const t2 = await p.b.fares.buy('T2'), t3 = await p.b.fares.buy('T3'); ok(code(t2) === 'ok' && p.st.coins < 9000 && p.b.fares.has('T2') && code(t3) !== 'ok', 'T2 没人住了，野外的票照卖；没有过的镇还是没有票（' + code(t3) + '）');
+  /* 全镇的信箱都能塞信，不管哪条街 */
+  const q = await enter({ uid: fill('T1', [34])[0], name: '第二条街的', patch: RICH }); await run(3000); const r = await q.b.post.put(u, 'T1', '隔壁街的你好'), h = await q.b.post.put(S.tables.cz_players.find((x) => x.slot === 0).uid, 'T1', '中心的你好');
+  ok(code(r) === 'ok' && code(h) === 'ok', '第二条街的人给第一条街、镇中心的人塞信：' + code(r) + '、' + code(h)); await run(180000); ok(p.b.post.rows().some((x) => x.text === '隔壁街的你好'), '收得到');
+}
+{
+  /* 捐的人多，一次最多回一千行：少读一页，等级就会往下掉 */
+  fresh({ maxSlot: 409 }); const us = fill('T1', seq(0, 9)), more = fill('T1', seq(100, 389).filter((x) => H.isHome(null, x))), P = (await mod('data/content.js')).PROJECTS[0], items = Object.keys(P.need);
+  const each = [...us, ...more].flatMap((uid) => [0, 1, 2, 3, 4, 5, 6].map((k) => ({ town: 'T1', key: k ? 'old' + k : P.key, item: items[0], uid, name: 'x', n: 1 }))); for (const g of each) FakeCz.plant(S, 'cz_gifts', g);
+  const p = await enter({ uid: us[3], name: '看账的', patch: RICH }), v = await p.b.town.project(), n = us.length + more.length;
+  ok(each.length > 1000 && v.key === P.key && v.have[items[0]] === n, `账有 ${each.length} 行，${n} 个人各捐一份：数得到 ${v.have[items[0]]} 份，一行没漏、一行没重`);
+}
 section('老存档');
 {
   const s = mkSave('老邻居', RICH), n = rules.normalize(JSON.parse(JSON.stringify(s))); ok(JSON.stringify(n) === JSON.stringify(rules.normalize(n)) && n.slot === 0 && n.town === 'T1' && rules.STATE_VERSION === 1, '老存档读进来不变，版本号没动');
