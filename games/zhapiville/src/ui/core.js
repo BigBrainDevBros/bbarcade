@@ -405,10 +405,23 @@ export function toast(text, kind = 'info', ms) {
   const el = h('div', { class: 'tn-toast tn-toast-' + kind, dataset: { text } }, icon ? uiIcon(icon) : null, h('span', null, text));
   toastBox.appendChild(el);
   while (toastBox.children.length > 3) toastBox.firstElementChild.remove();
+  seatToasts();
   el._t = setTimeout(() => dismiss(el), stay);
   if (kind === 'bad') sfx('bad');
 }
 function dismiss(el) { el.classList.add('out'); setTimeout(() => el.remove(), 200); }
+/** 开着面板时提示条让开标题和页签：面板上面放得下就贴在它上面，放不下（矮窗口）就贴着屏幕底边。没开面板时听 ui.css 的 */
+function seatToasts() {
+  if (!toastBox || !toastBox.children.length) return;
+  const st = toastBox.style;
+  if (!current) { st.top = st.bottom = ''; return; }
+  const el = current.el, rail = el.querySelector('.tn-bk-rail');
+  const top = el.offsetTop + Math.min(0, rail ? el.clientTop + rail.offsetTop : 0);      // 窄窗口的页签立在面板头顶上
+  const fits = () => toastBox.offsetHeight + 2 <= top;
+  while (!fits() && toastBox.children.length > 1) toastBox.firstElementChild.remove();
+  st.top = fits() ? top - toastBox.offsetHeight - 2 + 'px' : 'auto'; st.bottom = fits() ? 'auto' : '2px';
+}
+if (typeof window !== 'undefined') window.addEventListener('resize', () => seatToasts());
 
 // ---------------------------------------------------------------------------
 // 飘字：格子坐标 → 屏幕，往上飘，最多同时 4 条（多的把最早的挤掉）；'xp' 是一颗小星加数字
@@ -444,7 +457,7 @@ export function currentPanel() { return current; }
 export function isOpen() { return !!current || busy > 0; }
 /** 打开 / 关闭时通知（index.js 用它同步 game.paused、HUD 用它高亮按钮） */
 export function onPanelChange(fn) { openSubs.add(fn); return () => openSubs.delete(fn); }
-function notify() { const r = typeof document !== 'undefined' ? document.getElementById(ROOT_ID) : null; if (r) r.classList.toggle('tn-has-panel', !!current); for (const fn of openSubs) { try { fn(current ? current.name : null); } catch (e) { console.error(e); } } }
+function notify() { const r = typeof document !== 'undefined' ? document.getElementById(ROOT_ID) : null; if (r) r.classList.toggle('tn-has-panel', !!current); seatToasts(); for (const fn of openSubs) { try { fn(current ? current.name : null); } catch (e) { console.error(e); } } }
 
 // 不是面板但也要挡住世界输入的东西（钓鱼浮层）：hold() 计数，release() 还回去
 let busy = 0;
@@ -488,7 +501,7 @@ export function openPanel(o) {
       try { o.render(body, panel); } catch (e) { console.error('[ui] 面板画错了', o.name, e); body.appendChild(errorState('这个面板出了点问题')); }
       body.scrollTop = y;
       if (focusKey) { const f = body.querySelector('[data-key="' + CSS.escape(focusKey) + '"]'); if (f) f.focus({ preventScroll: true }); }
-      drawCoins();
+      drawCoins(); seatToasts();
     },
     close: () => { if (current === panel) closePanel(); },
     onClose: o.onClose,
@@ -501,6 +514,7 @@ export function openPanel(o) {
   if (G && G.on) {
     panel.unsub.push(G.on('state', () => { if (o.live) panel.rerender(); else drawCoins(); }));
   }
+  if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => seatToasts()); ro.observe(el); panel.unsub.push(() => ro.disconnect()); }      // 图晚一点到，面板会长高
   sfx('open');
   // 焦点放进面板：键盘用户能直接 Tab；但别把焦点放在会被空格误触的按钮上
   el.tabIndex = -1;
