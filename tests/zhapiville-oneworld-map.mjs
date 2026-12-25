@@ -34,6 +34,8 @@ if (old) for (const [kind, fn] of Object.entries(KIND)) {
   const a = old[fn](), b = maps[fn](), J = JSON.stringify, D = atlas.exists(atlas.keyOf(kind, 'T1'), 5) ? atlas.doors(atlas.keyOf(kind, 'T1'), 5) : [];
   /* 广场后来添的无人小店（Luffy 12-24 要的）不算：摆在哪儿由 zhapiville-eve-shop.mjs 看着 */
   b.props = b.props.filter((p) => !/^lux_/.test(p.frame)); b.spots = b.spots.filter((p) => p.kind !== 'lux');
+  /* 12-25 每家院子围了一整圈（fenceYard）：栅栏本身由 zhapiville-bigtown-map.mjs 看着，这里不比；院子外头照旧一格不许多挡 */
+  if (kind === 'town') { a.props = a.props.filter((p) => !p.fence); b.props = b.props.filter((p) => !p.fence); }
   const same = ['id', 'w', 'h', 'plots', 'spots', 'exits', 'mobs', 'stalls', 'spawn', 'tramAt', 'decals', 'indoor'].filter((k) => J(a[k]) !== J(b[k])).concat(Object.keys(a.projectSites || {}).filter((k) => J(a.projectSites[k]) !== J((b.projectSites || {})[k])));
   const nodes = J(a.nodes) === J(b.nodes) && Buffer.compare(Buffer.from(a.walkOver), Buffer.from(b.walkOver)) === 0;
   const fz = !a.fishZone || [...Array(a.h).keys()].every((y) => a.fishZone(y) === b.fishZone(y));

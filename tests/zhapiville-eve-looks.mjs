@@ -61,7 +61,8 @@ say('变装以后，家门、大路、野外口、车站、钟、公告牌、码
 const siteCells = SITES.map(([x, y, w, h]) => { const l = []; for (let j = y - 1; j <= y + h; j++) for (let i = x - 1; i <= x + w; i++) l.push(j * W + i); return l; });
 say('九个工地都走得到跟前', ({ seen }) => { const b = siteCells.findIndex((l) => l.some((i) => wasReach[i]) && !l.some((i) => seen[i])); return b < 0 ? '' : '第 ' + (b + 1) + ' 个'; });
 say('原来走得到的不能动的格子和路，现在都还走得到', ({ seen }) => { const b = HELD.concat(roads).find((i) => wasReach[i] && !seen[i]); return b === undefined ? '' : xy(b); });
-say('水和树围起来走不到的零碎空地，一个镇不超过 40 格', ({ g, seen }) => { let n = 0, at = 0; for (let i = 0; i < W * H; i++) if (!g.nav[i] && !seen[i] && wasReach[i]) { n++; at = i; } return n > 40 ? n + ' 格，比如 ' + xy(at) : ''; });
+/* 12-25 每家院子围了一整圈：两家中间、塘边那条窄草地从前能从人家后院钻进去，现在进不去了，所以比从前多放一点 */
+say('水、树、院子围起来走不到的零碎空地，一个镇不超过 60 格', ({ g, seen }) => { let n = 0, at = 0; for (let i = 0; i < W * H; i++) if (!g.nav[i] && !seen[i] && wasReach[i]) { n++; at = i; } return n > 60 ? n + ' 格，比如 ' + xy(at) : ''; });
 
 /* ---------- 水：看得见就钓得到、走不进去 ---------- */
 say('每一格水要么架了桥能走，要么走不进去、能钓', ({ m, g }) => { for (let i = 0; i < W * H; i++) if (m.terrain[i] === T.water) { const x = i % W, y = (i / W) | 0; if (m.walkOver[i] ? g.isWater(x, y) : g.nav[i] !== 1 || !g.isWater(x, y)) return xy(i); } return ''; });

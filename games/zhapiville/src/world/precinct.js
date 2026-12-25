@@ -64,7 +64,7 @@ function hand(m, busy = []) {
     },
     wallCol(x, y0, y1) {
       const i = Math.floor(x); let a = y0;
-      while (a <= y1) { if (!land(i, a)) { a++; continue; } let b = a; while (b < y1 && land(i, b + 1)) b++; D.clear(x - 0.9, a - 0.2, x + 0.9, b + 1.8); for (let y = a; y <= b; y++) { put('wall_v', x, y + 1); no[y * W + i] = 1; } put('wall_post', x, a + 0.7); put('wall_post', x, b + 1 + 1 / 16); a = b + 1; }
+      while (a <= y1) { if (!land(i, a)) { a++; continue; } let b = a; while (b < y1 && land(i, b + 1)) b++; D.clear(x - 0.9, a - 0.2, x + 0.9, b + 1.8); for (let y = a; y <= b; y++) { put('wall_v', x, y + 1); no[y * W + i] = 1; } put('wall_post', x, a + 0.7); put('wall_post', x, b + 1); a = b + 1; }
     },
     /** 公园的白木栏杆 */
     railRow(y, x0, x1) { const j = Math.floor(y - 0.01); for (let x = x0; x <= x1; x++) if (free(x, j)) { D.clear(x - 0.1, y - 0.8, x + 1.1, y + 0.4); put('prail_h', x + 0.5, y); no[j * W + x] = 1; } },
@@ -82,9 +82,10 @@ function hand(m, busy = []) {
 export function townPrecinct(m, plan, sites, streets) {
   const D = hand(m, sites);
   /* 原来的边树换成矮墙。东边挨着河，那边是河滨，树留着 */
+  /* 墙贴着地图的边：墙外不留一条谁也进不去的缝 */
   D.clear(-2, -2, 53, 2.4, /^(tree_|bush|rock_)/); D.clear(-2, 51.9, 53, 56, /^(tree_|bush|rock_)/); D.clear(-2, -2, 1.8, 56, /^(tree_|bush|rock_)/);
-  D.wallRow(1.2, streets ? 0 : 1, 53, [!streets, 1]); D.wallRow(53.4, streets ? 0 : 1, 53, [!streets, 1]);
-  D.wallCol(0.5, 2, 52);
+  D.wallRow(0.65, streets ? 0 : 1, 53, [!streets, 1]); D.wallRow(53.95, streets ? 0 : 1, 53, [!streets, 1]);
+  D.wallCol(0.5, 1, 52);
   /* 商业区：集市 */
   D.clear(15.6, 16.9, 40.6, 33.8, /^(tree_|bush|rock_)/);
   D.planters(18.5, 18, 24); D.planters(18.5, 31, 37); D.planters(32.8, 18, 24); D.planters(32.8, 31, 37);
@@ -125,7 +126,7 @@ export function plazaPrecinct(m) {
 /** hall：这条街的公园里有镇公所（第一条街） */
 export function streetPrecinct(m, plan, { open, park, hall }) {
   const D = hand(m), W = m.w, x0 = open ? 0 : 1;
-  D.wallRow(1.2, x0, W - 1, [!open, 0]); D.wallRow(53.4, x0, W - 1, [!open, 0]); D.wallCol(open ? 0.5 : 1.5, 2, 52);
+  D.wallRow(0.65, x0, W - 1, [!open, 0]); D.wallRow(53.95, x0, W - 1, [!open, 0]); D.wallCol(open ? 0.5 : 1.5, 1, 52);
   for (const [f, x, y] of park ? [['tree_r0', 26.4, 6], ['bed_f0', 26.4, 7.6], ['tree_r1', 41.6, 6], ['bed_f1', 41.6, 7.6], ['tree_r1', 26.4, 12.6], ['tree_r0', 41.6, 12.6], ['tree_r2', 65.6, 6], ['bed_f2', 65.6, 7.6], ['tree_r0', 65.6, 12.6], ['tree_r2', 3, 6], ['tree_r1', 3, 12.6],
     ['tree_r2', 24.9, 41], ['bed_f1', 24.6, 42.6], ['tree_r0', 43.2, 41], ['tree_r0', 28, 36.4], ['tree_r1', 39.4, 36.4], ['tree_r2', 65.6, 41], ['bed_f0', 65.6, 42.6], ['tree_r1', 65.6, 47], ['tree_r1', 3, 41], ['bed_f2', 3, 42.6], ['tree_r0', 3, 47], ['tree_r0', 3, 24], ['bed_f1', 3, 25.6], ['tree_r1', 65.6, 24], ['bed_f2', 65.6, 25.6], ['bed_f0', 10, 18.6], ['bed_f1', 58, 18.6]]
     : [13, 27, 41, 53].flatMap((x, i) => [6, 24, 41].map((y) => ['tree_r' + ((i + y) % 3), x, y]))) D.fit(f, x, y);
