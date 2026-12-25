@@ -32,7 +32,7 @@ const FOOT = { tree_hard: [12, 6], tree_pine: [8, 6], tree_snow: [8, 6] };
  * 返回 { terrainAt(tx, ty), props(x0, y0, x1, y1), decals(x0, y0, x1, y1) }，x1、y1 不含。
  */
 export function createOutskirts({ towns, regionTerrain }) {
-  let n = -1; const blocks = new Map();   /* 'bx,by' → { t: 地形, d: 离最近的地方几格（0 = 在地方里）, props } */
+  let n = -1, was = -1; const blocks = new Map();   /* 'bx,by' → { t: 地形, d: 离最近的地方几格（0 = 在地方里）, props } */
 
   /* 大河在这一行的中线；这一行外头没有河是 NaN。镇和路的那几列都被地方占着，所以只管两处：广场那一段、两头最远的路再往外 */
   function riverAt(ty) {
@@ -86,7 +86,7 @@ export function createOutskirts({ towns, regionTerrain }) {
     return { t, d, props: null, x0, y0, near };
   }
   function block(bx, by) {
-    const now = towns() | 0; if (now !== n) { n = now; blocks.clear(); }   /* 来了新的镇：路长了，林子重新算 */
+    const now = (towns() | 0) * 100 + streetCount(); if (now !== was) { was = now; n = towns() | 0; blocks.clear(); }   /* 来了新的镇、长了新的街：林子重新算 */
     const key = bx + ',' + by; let b = blocks.get(key);
     if (!b) { if (blocks.size > 600) blocks.clear(); b = build(bx, by); blocks.set(key, b); }
     return b;

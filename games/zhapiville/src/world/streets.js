@@ -3,8 +3,8 @@
    连排：两户背靠背，房子连成一栋、中间共用一条栅栏，左右对称：两家的炉子靠里、信箱在两头。门牌、门口、地还是各家各的。
    图上的房子还叫 house_a…（挡路、花环、彩灯都照旧），只是换上 house_a_l~k / house_a_r~k 这张皮（tools/zv-looks-art 的 duos）。 */
 import { T, PLOT_W, PLOT_H, blank, rng, px, blob, rail, clearBox, verge } from './maps.js';
-import { streetCount } from './atlas.js';
-import { CENTER_HOMES, STREET_HOMES, streetLook } from '../data/homes.js';
+import { streetCount, townPlan } from './atlas.js';
+import { firstSlot, streetLookOf } from '../data/homes.js';
 
 const W = 68, H = 54;
 /* 三种排法：one = 独门独院，duo = 两户连排（占 19 格宽）；up = 竖路 [列, 从第几行, 到第几行] */
@@ -33,7 +33,7 @@ export function putPlot(m, slot, ox, oy, form, skin, tag) {
 }
 
 export function buildStreet(s, plan = 'mix') {
-  const m = blank('street', W, H, T.grass), P = PLANS[plan], k = streetLook(s), tag = '~' + k, r = rng(0x5EED + s * 7919), open = streetCount() > s;
+  const m = blank('street', W, H, T.grass), P = PLANS[plan], k = streetLookOf(townPlan(), s), tag = '~' + k, r = rng(0x5EED + s * 7919), open = streetCount() > s;
   m.s = s; m.tag = tag; m.look = k;
   const own = (f, x, y, foot, o) => m.prop(f + tag, x, y, Object.assign({ look: 1, foot }, o));
   const road = (x0, y0, x1, y1, t = T.dirt) => { m.rect(x0, y0, x1, y1, t); m.reserve(x0, y0, x1, y1); };
@@ -42,7 +42,7 @@ export function buildStreet(s, plan = 'mix') {
   for (const [x, a, b] of P.up) road(x, a, x + 1, b);
   /* 一排一排地排号：左上起，往右，再下一排 */
   const all = P.one.map(([x, y]) => [x, y, '']).concat(P.duo.flatMap(([x, y]) => [[x, y, 'l'], [x + 9, y, 'r']])).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
-  let c = s; all.forEach(([x, y, f], i) => { if (f !== 'r') c++; putPlot(m, CENTER_HOMES + (s - 1) * STREET_HOMES + i, x, y, f, 'abcde'[(c * 3 + (y > 30 ? 1 : 0)) % 5], tag); });
+  let c = s; all.forEach(([x, y, f], i) => { if (f !== 'r') c++; putPlot(m, firstSlot(s) + i, x, y, f, 'abcde'[(c * 3 + (y > 30 ? 1 : 0)) % 5], tag); });
 
   if (P.green) green(m, r, own, road, tag); else brook(m, 48);
   /* 边上一圈树，空地上撒点树和花 */

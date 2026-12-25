@@ -11,8 +11,8 @@
    这个文件是纯计算，Node 里也能跑（tests/zhapiville-eve-looks.mjs 逐镇逐格查）。 */
 import { T } from './maps.js';
 import { LOOKS, lookNo } from '../data/looks.js';
-import { SIZE, townNo, townY, streetCount } from './atlas.js';
-import { streetLook } from '../data/homes.js';
+import { SIZE, townNo, townY, streetCount, townPlan } from './atlas.js';
+import { streetLookOf } from '../data/homes.js';
 
 const TILE = 16;
 const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -40,8 +40,8 @@ export function flavour(x, y, towns) {
 /* 往西的街：每条街一种样子。换样子的那条线在街这一边（中心镇里头还是老样子），两边各淡几格 */
 function streetFlavour(x, y, n, w) {
   const Wd = SIZE.street[0], s = Math.min(streetCount(), Math.max(1, Math.ceil(-x / Wd))), into = -x - (s - 1) * Wd, Y = townY(1), out = Math.max(0, -x - streetCount() * Wd), d = Math.max(Y - y, y - Y - SIZE.town[1], out, 0), v = ease(1 - d / 13);
-  if (into < 4) { const e = 0.35 + 0.65 * ease(1 - into / 4); return s === 1 ? [n, w * e] : [streetLook(s - 1) + 1, v * e]; }
-  return [streetLook(s) + 1, v * (0.35 + 0.65 * ease((into - 4) / 5))];
+  if (into < 4) { const e = 0.35 + 0.65 * ease(1 - into / 4); return s === 1 ? [n, w * e] : [streetLookOf(townPlan(), s - 1) + 1, v * e]; }
+  return [streetLookOf(townPlan(), s) + 1, v * (0.35 + 0.65 * ease((into - 4) / 5))];
 }
 /** 这一点上某种地面乘多少（写进 out[at..at+2]） */
 export function toneInto(out, at, f, terrain) {

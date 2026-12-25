@@ -11,6 +11,8 @@ import * as atlas from './atlas.js';
 import { Ground } from './ground.js';
 import { createOutskirts } from './outskirts.js';
 import { buildStreet, openWest } from './streets.js';
+import { layoutOf, streetLookOf } from '../data/homes.js';
+import { SPOTS, decorAt } from '../data/townplan.js';
 import { dress, flavour, toneInto } from './looks.js';
 
 const { T, TERRAIN_NAMES } = maps;
@@ -36,14 +38,20 @@ export function buildMap(key, towns) {
   const p = atlas.place(key), kind = p.kind; let m;
   if (kind === 'plaza') m = maps.buildPlaza(towns);
   else if (kind === 'road') m = maps.buildRoad(p.n, towns);
-  else if (kind === 'street') m = buildStreet(p.s, globalThis.ZV_PLAN);
+  else if (kind === 'street') m = buildStreet(p.s, layoutOf(atlas.townPlan(), p.s));
   else { if (!master.has(kind)) master.set(kind, BUILD[kind]()); m = clone(master.get(kind), new Map()); }
   m.key = key; m.town = p.town; dress(m, p, towns);
   if (key === 'town:T1' && atlas.streetCount()) openWest(m);
   return m;   /* 底图一样，每个镇再各自变装 */
 }
-/* 镇多了一个，这个地方的样子变不变（路修通了、尽头往前挪了） */
-const shape = (key, towns) => { const p = atlas.place(key); return p.kind === 'plaza' || p.kind === 'road' ? atlas.doors(key, towns).map((d) => d.side).join('') : ''; };
+/* 这个地方现在该长什么样，写成一句话：变了才重搭（路修通了、街往西长了、村长换了公共地上的东西） */
+const shape = (key, towns) => {
+  const p = atlas.place(key), plan = atlas.townPlan(), spots = (map) => SPOTS.filter((s) => s.map === map).map((s) => decorAt(plan, s.id)).join();
+  if (p.kind === 'plaza' || p.kind === 'road') return atlas.doors(key, towns).map((d) => d.side).join('');
+  if (key === 'town:T1') return (atlas.streetCount() ? 'w' : '') + spots('town');
+  if (p.kind === 'street') return [atlas.streetCount() > p.s, layoutOf(plan, p.s), streetLookOf(plan, p.s), spots('street')].join('|');
+  return '';
+};
 
 /* ============================== 一个地方 ============================== */
 export class Region extends Ground {
@@ -151,14 +159,23 @@ export function createOutdoor({ gfx, art, deco, towns = 1, gear = () => true, on
     for (const c of chunks.values()) c.place();
     return old && old !== r ? atlas.offset(old.key, key) : { x: 0, y: 0 };
   }
-  /** 一共有几个镇（路修到哪儿）。变了就把变了样的路换掉、地皮重铺；没变返回 false */
-  function setTowns(n) {
-    n = Math.max(1, n | 0); if (n === W.count) return false;
-    const old = W.count; W.count = n; lp = null;
-    for (const key of [...raw.keys()]) if (shape(key, old) !== shape(key, n)) raw.delete(key);
-    for (const r of loaded.values()) if (!raw.has(r.key)) { deco.forget(r.key); const m = mapOf(r.key); deco.decorate(m); r.setMap(m); onLoad(r); } else r.findDoors();
+  /** 一共有几个镇（路修到哪儿）、往西修了几条街、镇规划是哪一份：没写的不变。样子变了的地方重搭、地皮重铺；什么都没变返回 false。
+      重搭一个镇、一条街：先 onDrop 再 onLoad，外面跟着收东西、放东西 */
+  function layOut({ towns = W.count, streets = atlas.streetCount(), plan = atlas.townPlan() } = {}) {
+    towns = Math.max(1, towns | 0);
+    const was = new Map([...raw.keys()].map((k) => [k, shape(k, W.count)])), n = atlas.streetCount(), looks = (p) => JSON.stringify(p.streets), old = looks(atlas.townPlan());
+    const grew = towns !== W.count || streets !== n || looks(plan) !== old; W.count = towns; atlas.setStreets(streets); atlas.setPlan(plan); lp = null;
+    let moved = grew; for (const [key, s] of was) if (!atlas.exists(key, towns) || shape(key, towns) !== s) { raw.delete(key); moved = true; }
+    if (!moved) return false;
+    for (const r of [...loaded.values()]) {
+      if (!atlas.exists(r.key, towns)) { if (r !== W.cur) drop(r); continue; }
+      if (raw.has(r.key)) { r.findDoors(); continue; }
+      const homes = r.kind === 'town' || r.kind === 'street'; if (homes) onDrop(r);
+      deco.forget(r.key); const m = mapOf(r.key); deco.decorate(m); r.setMap(m); onLoad(r);
+    }
     for (const c of chunks.values()) c.free(); chunks.clear(); W.stale = true; win = null; return true;
   }
+  const setTowns = (n) => layOut({ towns: n });
 
   /* ---------- 地皮 ---------- */
   const S = C + 3, sample = new Int8Array(S * S);
@@ -252,7 +269,7 @@ export function createOutdoor({ gfx, art, deco, towns = 1, gear = () => true, on
   function setActive(on) { W.on = on; root.visible = on; for (const r of loaded.values()) r.group.visible = on; if (on) gfx.setClear(0x8CCBEE); }
 
   return Object.assign(W, {
-    load, go, setTowns, update, animateWater, setActive, mapOf, outskirts, log,
+    load, go, setTowns, layOut, update, animateWater, setActive, mapOf, outskirts, log,
     /** 画面附近的地方（含我站着的） */
     near: () => (W.on ? near : []),
     get: (key) => loaded.get(key) || null,

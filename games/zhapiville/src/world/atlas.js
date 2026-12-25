@@ -7,8 +7,10 @@
      每个地方里头的坐标也和从前一模一样（左上角是 0,0）。所以没刷新的老页面和新页面还是互相看得见，老存档里的房子、地一格都不挪。
    - 大地图坐标以格为单位，x 向右 y 向下，广场左上角是 (PLAZA_X, 0)。
    - 住的人多了，中心镇（T1）往西一条街一条街地长：'street:T1-1' 紧挨着镇的西边，'street:T1-2' 再往西。每条街和镇一样大，三条横路直接接上，
-     中间没有空当。修了几条街（setStreets）看住户最多住到第几户（data/homes.js）。中心镇自己的坐标、房子一格不动。
+     中间没有空当。修了几条街、每条街什么样，看住户和镇规划（data/homes.js、data/townplan.js）。中心镇自己的坐标、房子一格不动。
    - 有几个镇（towns）决定路修到哪儿：第 n 个镇还没有，它那段路就修到一半，尽头拦着。来了新的镇，路自己往外长。 */
+
+import { defaultPlan } from '../data/townplan.js';
 
 export const SIZE = { plaza: [50, 38], town: [68, 54], street: [68, 54], wild: [60, 46], wild2: [56, 42], wild3: [48, 40] };
 export const LEVEL = { wild: 1, wild2: 2, wild3: 3 };
@@ -20,10 +22,12 @@ const SIDE = { wild: [68, -7], wild2: [128, 0], wild3: [154, -40] };   /* 野外
 
 export const townNo = (town) => { const m = /^T([1-9]\d{0,3})$/.exec(String(town || '')); return m ? Number(m[1]) : 0; };
 export const roadLen = (n) => (n <= 2 ? NEAR : FAR);
-/* 现在修了几条街（只有 T1 往西长街）。变了要叫 outdoor.js 的 setStreets，别直接改 */
-let streets = 0;
+/* 现在修了几条街（只有 T1 往西长街），镇规划是哪一份。变了要叫 outdoor.js 的 layOut，别直接改 */
+let streets = 0, plan = defaultPlan();
 export const setStreets = (n) => { streets = Math.max(0, n | 0); };
 export const streetCount = () => streets;
+export const setPlan = (p) => { plan = p || defaultPlan(); };
+export const townPlan = () => plan;
 export const STREET_ROADS = [[15, 17], [33, 35], [50, 52]];   /* 镇和街、街和街之间通的三条横路（第几行，不含尾） */
 const rank = (n) => (n - 1) >> 1;              /* 这一头的第几个（从 0 数） */
 export const townY = (n) => (n & 1 ? -(NEAR + SIZE.town[1]) - PITCH * rank(n) : SIZE.plaza[1] + NEAR + PITCH * rank(n));

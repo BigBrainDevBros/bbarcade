@@ -17,7 +17,7 @@ const { T, TERRAIN_NAMES } = maps;
 
 const args = process.argv.slice(2), out = args.shift(), flags = new Set(), nums = []; let box = null, towns = 2, scale = 1, streets = 0;
 for (const a of args) { const m = /^(towns|scale|streets)=(\d+)$/.exec(a), p = /^([a-z0-9]+(?::T?\d+(?:-\d+)?)?)(?:\+(\d+))?$/i.exec(a); if (m) { if (m[1] === 'streets') atlas.setStreets(streets = +m[2]); else if (m[1] === 'towns') towns = +m[2]; else scale = +m[2]; } else if (/^-?\d+$/.test(a)) nums.push(+a); else if (['snow', 'grid', 'walk'].includes(a)) flags.add(a); else if (p && atlas.place(p[1])) { const q = atlas.place(p[1]), k = +(p[2] || 0); box = [q.x - k, q.y - k, q.x + q.w + k, q.y + q.h + k]; } }
-globalThis.ZV_PLAN = process.env.ZV_PLAN;
+{ const { cleanPlan } = await at('../data/townplan.js'), v = process.env.ZV_PLAN || ''; if (v) atlas.setPlan(cleanPlan(v[0] === '{' ? JSON.parse(v) : { streets: Object.fromEntries([...Array(20)].map((_, i) => [i + 1, { layout: v }])) })); }
 if (nums.length >= 4) box = nums.slice(0, 4);
 if (!out || !box) { console.error('用法见文件开头'); process.exit(2); }
 const [X0, Y0, X1, Y1] = box, snow = flags.has('snow');
@@ -29,7 +29,7 @@ const frames = {}, sheets = {};
 async function sheet(name) { const im = await loadImage(path.join(G, 'assets', name + '.png')), c = createCanvas(im.width, im.height), g = c.getContext('2d'); g.drawImage(im, 0, 0); return (sheets[name] = { c, g, data: g.getImageData(0, 0, c.width, c.height), frames: JSON.parse(fs.readFileSync(path.join(G, 'assets', name + '.json'), 'utf8')).frames }); }
 for (const n of ['props', 'terrain', 'combat', 'party']) await sheet(n);
 /* 每个镇自己的画（assets/looks）：画面里碰得到的那几个镇的才读 */
-for (const p of atlas.regionsIn(X0 - 40, Y0 - 40, X1 + 40, Y1 + 40, towns)) { const k = p.kind === 'street' ? 'looks/' + homes.streetLook(p.s) : p.n ? 'looks/' + looks.lookOf('T' + p.n) : ''; if (k && !sheets[k]) { const s = await sheet(k); if (snow) { art.snowCaps(s.data, s.frames, (n) => s.frames[n].cap, (n) => s.frames[n].cap); s.g.putImageData(s.data, 0, 0); } } }
+for (const p of atlas.regionsIn(X0 - 40, Y0 - 40, X1 + 40, Y1 + 40, towns)) { const k = p.kind === 'street' ? 'looks/' + homes.streetLookOf(atlas.townPlan(), p.s) : p.n ? 'looks/' + looks.lookOf('T' + p.n) : ''; if (k && !sheets[k]) { const s = await sheet(k); if (snow) { art.snowCaps(s.data, s.frames, (n) => s.frames[n].cap, (n) => s.frames[n].cap); s.g.putImageData(s.data, 0, 0); } } }
 const deco = art.buildDecoAtlas({ props: { img: sheets.props.data, frames: sheets.props.frames }, xmas: snow, measure });
 if (snow) { art.snowCaps(sheets.props.data, sheets.props.frames); art.snowTerrain(sheets.terrain.data, sheets.terrain.frames); art.snowCaps(deco.img, deco.frames); for (const n of ['props', 'terrain']) sheets[n].g.putImageData(sheets[n].data, 0, 0); }
 { const c = createCanvas(deco.img.width, deco.img.height), g = c.getContext('2d'), d = g.createImageData(c.width, c.height); d.data.set(deco.img.data); g.putImageData(d, 0, 0); sheets.deco = { c, frames: deco.frames }; }
