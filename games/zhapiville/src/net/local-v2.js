@@ -6,6 +6,7 @@ import * as rules from '../rules/index.js';
 import { ECON, PROJECTS, PRIZES, SOCIAL, CONTESTS, townName } from '../data/content.js';
 import { dayIndex, dayStart, season, msToNextSeason, DAY_MS } from '../rules/time.js';
 import { err, NET_MSG } from './util.js';
+import { goodFolk, folkAdd, folkOf } from './folk.js';
 
 export const SOCIAL_KEY = 'town.social.v1';
 const CLAIM_MS = 3000;
@@ -38,6 +39,7 @@ export function createLocalV2(ctx) {
   soc.signed = soc.signed && typeof soc.signed === 'object' ? soc.signed : {};   // 我哪天在谁家签过：uid → day
   soc.invited = Array.isArray(soc.invited) ? soc.invited : [];                   // 已经知道的、我请来的人
   soc.seq = soc.seq || 0;
+  soc.folk = goodFolk(soc.folk);                              // 我和每个人之间发生过的事（folk.js）
   delete soc.helped; delete soc.signs; delete soc.npcHelpAt;  // 以前给假邻居记的账
   const save = () => store.set(SOCIAL_KEY, soc);
   const state = () => ctx.getState();
@@ -294,7 +296,12 @@ export function createLocalV2(ctx) {
       uid = uid || st.uid;
       let rows = [];
       try { rows = (await P.signs(uid)) || []; } catch (x) { rows = []; }
-      return rows.map((x) => ({ name: x.name, text: x.text, at: x.at, mine: x.from === st.uid })).sort((a, b) => b.at - a.at).slice(0, 30);
+      /* 写的人现在叫什么、长什么样、住哪个镇：问得到就用新的，问不到就用当时写下的名字 */
+      const ids = [...new Set(rows.map((x) => x.from).filter((id) => id && id !== st.uid))];
+      let who = new Map();
+      if (ids.length) { try { who = new Map(((await P.people(ids)) || []).map((p) => [p.uid, p])); } catch (x) { /* 没脸也能看字 */ } }
+      const of = (x) => who.get(x.from) || {};
+      return rows.map((x) => ({ uid: x.from, name: of(x).name || x.name, look: of(x).look || null, town: of(x).town || null, text: x.text, at: x.at, mine: x.from === st.uid })).sort((a, b) => b.at - a.at).slice(0, 30);
     },
     async sign(uid, text) {
       const st = state(), now = clock();
@@ -329,6 +336,7 @@ export function createLocalV2(ctx) {
       const r = rules.helpCost(state(), now);
       if (!r.ok) return r;
       m.helps = (m.helps || []).concat([{ x, y, by: st.name, at: now, mine: true }]);
+      folkAdd(soc.folk, uid, 'b', 1, now);
       return apply(r, [{ type: 'help_water', uid, name: m.name, x, y }]);
     },
   };
@@ -344,6 +352,8 @@ export function createLocalV2(ctx) {
       const r = rules.applyHelps(state(), fresh, now);
       if (!r.ok) return;
       soc.gotHelps = soc.gotHelps.concat(fresh.map((h) => h.id)).slice(-400);
+      /* 是谁帮的：规则只认名字，这里把账号号补上，界面才画得出那个人、才去得了 TA 家 */
+      for (const ev of r.events) if (ev.type === 'helped') { const f = fresh.find((h) => h.by === ev.by && h.from); if (f) { ev.uid = f.from; folkAdd(soc.folk, f.from, 'a', ev.n, now); } }
       apply(r);
     }
     // 云存档存成功了才从库里删：没存成就留着，换台设备进来还收得到
@@ -491,6 +501,9 @@ export function createLocalV2(ctx) {
     async list() { try { return (await P.invited()) || []; } catch (x) { return []; } },
   };
 
+  /** 我和某个人之间：{ a: TA 帮我浇过几格, b: 我帮 TA 浇过几格, at } */
+  const folk = { of: (uid) => folkOf(soc.folk, uid) };
+
   let ticking = false;
   async function tick(now) {
     if (ticking) return; ticking = true;
@@ -501,5 +514,5 @@ export function createLocalV2(ctx) {
     } finally { ticking = false; }
   }
 
-  return { wild, stalls, fares, town2, home, help, rank, friends, notes, invite, claimNode, stampLevel, stallActive, applyOp, tick, welcome, soc: () => soc, resetSoc() { soc = { stall: null, project: { gifts: {}, legacyDone: [], seen: null }, friends: [], notes: [], lastNoteAt: 0, signed: {}, invited: [], seq: 0 }; } };
+  return { wild, stalls, fares, town2, home, help, rank, friends, folk, notes, invite, claimNode, stampLevel, stallActive, applyOp, tick, welcome, soc: () => soc, resetSoc() { soc = { stall: null, project: { gifts: {}, legacyDone: [], seen: null }, friends: [], notes: [], lastNoteAt: 0, signed: {}, invited: [], seq: 0, folk: {} }; } };
 }

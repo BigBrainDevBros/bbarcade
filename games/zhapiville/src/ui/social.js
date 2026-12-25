@@ -5,6 +5,7 @@
 import { h, openPanel, uiIcon, button, iconButton, divider, tooltip, sfx, currentPanel, loadingState, errorState, emptyState, avatar, agoText, errText } from './core.js';
 import { cssV2 } from './info.js';
 import { inviteIcon, inviteButton, livePeople, canInvite } from './invite.js';
+import { folkMarks, visit } from './folk.js';
 
 export default function register(ui, game) {
   cssV2();
@@ -103,9 +104,9 @@ function registerFriends(ui, game) {
       h('div', { class: 'tn-inset tn-b-avabox' }, avatar(f.look, { class: 'tn-b-ava' })),
       h('div', { class: 'tn-col' },
         h('span', { class: 'tn-name' }, f.name),
-        h('span', { class: 'tn-muted tn-small tn-row' }, uiIcon(f.town === game.state.town ? 'home' : 'tram'), (C.townName ? C.townName(f.town) : f.town) + (f.town === game.state.town ? ' · 同镇' : ''))),
+        h('span', { class: 'tn-muted tn-small tn-row' }, uiIcon(f.town === game.state.town ? 'home' : 'tram'), (C.townName ? C.townName(f.town) : f.town) + (f.town === game.state.town ? ' · 同镇' : '')), folkMarks(game, f)),
       h('span', { class: ['tn-b-on', f.online && 'yes'] }, h('i'), f.online ? '在线' : '不在'),
-      iconButton({ icon: 'home', title: '去这家串门', class: 'tn-v-visit', onClick: () => { const w = game.world; if (!w || !w.travel) return; if (game.ui && game.ui.close) game.ui.close(); w.travel({ to: 'home', uid: f.uid, town: f.town }); } }),
+      iconButton({ icon: 'home', title: '去这家串门', class: 'tn-v-visit', onClick: () => visit(game, f) }),
       del);
   }
 
@@ -184,8 +185,10 @@ function registerGuestbook(ui, game) {
     if (!st.list.length) { body.appendChild(emptyState(mine ? '还没人来留言。朋友来串门时，可以写下第一句。' : '还没人留言，你来写第一句吧', 'pix:book')); return; }
     const list = h('div', { class: 'tn-v-notes' });
     for (const x of st.list) {
+      /* 我家的留言本：谁写的，点一下就去 TA 家坐坐，也给 TA 留一句 */
+      const back = mine && !x.mine && x.uid && x.look ? iconButton({ icon: 'home', title: '去' + x.name + '家回访', class: 'tn-v-visit', onClick: () => visit(game, x) }) : null;
       const note = h('div', { class: ['tn-v-note', x.mine && 'mine'] },
-        h('div', { class: 'tn-v-notehead' }, h('b', null, x.mine ? '我' : x.name), h('span', { class: 'tn-gap' }), h('span', { class: 'tn-muted tn-small' }, agoText(x.at, now))),
+        h('div', { class: 'tn-v-notehead' }, h('b', null, x.mine ? '我' : x.name), h('span', { class: 'tn-gap' }), h('span', { class: 'tn-muted tn-small' }, agoText(x.at, now)), back),
         h('p', { class: 'tn-v-notetext' }, x.text));
       // 后端给了 look（或者是我自己写的）就在左边画个小头像，和留言板一个样子
       const look = x.mine ? game.state.look : x.look;

@@ -698,3 +698,11 @@ svg.tn-pix { background: none; overflow: visible; }
 .tn-v-morepop .tn-v-volpop { right: calc(100% + 2 * var(--u)); top: 0; }
 /* 捏人：第一次来没有叉，做完按“进镇” */
 .tn-v-first .tn-pclose { display: none; }
+
+/* ================================================================ 两个人之间的事（folk.js） */
+.tn-f-ms { display: flex; gap: calc(4 * var(--u)); line-height: 1; }
+.tn-f-m { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); font-size: 13px; font-weight: 800; }
+.tn-f-m .tn-ico { --s: 1; }
+.tn-f-m.in { color: var(--good); }
+.tn-f-m.out { color: var(--muted); }
+.tn-b-person.tn-f-go { grid-template-columns: auto minmax(0, 1fr) auto auto; }

@@ -7,6 +7,7 @@ import { h, openPanel, itemIcon, uiIcon, badge, button, iconButton, tabs, toolti
 import { cssV2 } from './info.js';
 import { textField } from './social.js';
 import { aloneBox } from './invite.js';
+import { folkMarks, visit } from './folk.js';
 
 const NEXT = { spring: 'summer', summer: 'autumn', autumn: 'winter', winter: 'spring' };
 
@@ -144,13 +145,16 @@ export default function register(ui, game) {
     const look = isMe ? game.state.look : m.look;
     const name = isMe ? game.state.name : m.name;
     const crops = m.plot && m.plot.cells ? Object.values(m.plot.cells).filter((c) => c && c.crop).length : 0;
-    return h('div', { class: ['tn-card', 'tn-b-person', !m.online && !isMe && 'away'] },
+    const go = isMe ? null : iconButton({ icon: 'home', title: '去' + name + '家串门', class: 'tn-v-visit', onClick: () => visit(game, m) });
+    return h('div', { class: ['tn-card', 'tn-b-person', go && 'tn-f-go', !m.online && !isMe && 'away'] },
       h('div', { class: 'tn-inset tn-b-avabox' }, avatar(look, { class: 'tn-b-ava' })),
       h('div', { class: 'tn-col' },
         h('div', { class: 'tn-row' }, h('span', { class: 'tn-name' }, name), isMe ? badge('我') : null),
         h('span', { class: 'tn-muted tn-small tn-row' }, (m.slot + 1) + ' 号地', crops ? h('span', { class: 'tn-b-crops' }, itemIcon(mainCrop(m)), crops + ' 格') : null),
+        isMe ? null : folkMarks(game, m),
       ),
       h('span', { class: ['tn-b-on', (m.online || isMe) && 'yes'], title: m.online || isMe ? '在线' : '不在' }, h('i'), m.online || isMe ? '在线' : '不在'),
+      go,
     );
   }
   // 地里种得最多的那样（显示一个小图标）
