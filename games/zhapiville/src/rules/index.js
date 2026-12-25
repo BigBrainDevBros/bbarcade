@@ -34,7 +34,7 @@ import { goodBike, bikeView, bikePark, bikeRide } from './bike.js';
 import { goodStory, storyView, storyRead } from './story.js';
 import { goodLodge, trackLodgeMut, isNewcomer, newLodge, lodging, keyView } from './deed.js';
 
-import { goodVillage, bread, swap, wish, villageLevel, levelFor, villageView, eventView, eventNow, eventMobs, forecast, mobTier, tierDef, heartsOf, isNight } from './village.js';
+import { goodVillage, bread, swap, wish, villageLevel, levelFor, villageView, eventView, eventNow, eventMobs, forecast, eventOf, setFest, mobTier, tierDef, heartsOf, isNight } from './village.js';
 
 export { CONTENT };
 export { time, MSG };
@@ -55,7 +55,7 @@ export { playedDay, petView, todayView, partyView, storyView };
 // 收购站今天的价（越卖越便宜）、无人小店、去别的镇野外的门票
 export { stationQuote, luxSells, luxPrice, luxTier, FARE, ticketOn, abroad };
 // 村庄等级、小活动
-export { villageLevel, levelFor, villageView, eventView, eventNow, eventMobs, forecast, mobTier, tierDef, heartsOf, isNight };
+export { villageLevel, levelFor, villageView, eventView, eventNow, eventMobs, forecast, eventOf, setFest, mobTier, tierDef, heartsOf, isNight };
 export { bikeView };
 // 做完新手教学才分到房子
 export { isNewcomer, newLodge, lodging, keyView };

@@ -23,6 +23,7 @@ import { bikeTag } from '../data/bike.js';
 import { liveXmas } from './xmas.js';
 import { liveChat } from './chat.js';
 import { livePost } from './post.js';
+import { liveMayor } from './mayor.js';
 import { funWire } from './fun.js';
 import { askName, peerNames } from './names.js';
 
@@ -798,6 +799,7 @@ export function createLive(opts) {
     xmas: liveXmas(q, db),
     chat: liveChat(q, db, { cleanName, cleanLook }),
     post: livePost(q, db, { cleanName, cleanLook }),
+    mayor: liveMayor(q, db, { cleanName, cleanLook }),
     fun: funWire(db), skew: () => skew,
     reset() { card = ''; },
     destroy() {

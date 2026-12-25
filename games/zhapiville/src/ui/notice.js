@@ -55,6 +55,7 @@ export default function register(ui, game) {
     const next = NEXT[season];
     const nextNew = Object.keys(C.CROPS).filter((id) => C.CROPS[id].seasons.includes(next) && !C.CROPS[id].seasons.includes(season));
 
+    if (ui.mayorRow) body.appendChild(ui.mayorRow());        // 村长是谁、他贴的话
     if (ui.villageRow) body.appendChild(ui.villageRow());   // 村庄几级、今天有什么活动
     // ---------------- 公告
     const seeds = h('div', { class: 'tn-b-seeds' });

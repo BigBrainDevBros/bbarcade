@@ -1,0 +1,69 @@
+/* 村长面板（mayor.js）。画都按「美术像素 × --u」摆，和世界里一样大的点 */
+.tn-my-pic { --k: var(--px); display: block; width: calc(var(--w, 1) * var(--k) * 1px); height: calc(var(--h, 1) * var(--k) * 1px); image-rendering: pixelated; flex: none; }
+.tn-my-panel .tn-pbody { padding-top: 0; overflow-x: hidden; }
+.tn-my-scene { position: relative; width: calc(220 * var(--u)); height: calc(97 * var(--u)); margin: 0 auto; outline: var(--u) solid var(--ink); overflow: hidden; }
+.tn-my-scene > * { position: absolute; }
+.tn-my-scene .stage { left: 0; top: 0; }
+.tn-my-scene .board { left: calc(7 * var(--u)); top: calc(10 * var(--u)); }
+.tn-my-scene .podium { left: calc(134 * var(--u)); top: calc(55 * var(--u)); }
+.tn-my-scene .who { left: calc(161 * var(--u)); top: calc(27 * var(--u)); }
+.tn-my-scene .ribbon { left: calc(123 * var(--u)); top: calc(77 * var(--u)); }
+.tn-my-name { left: calc(131 * var(--u)); top: calc(78 * var(--u)); width: calc(68 * var(--u)); height: calc(15 * var(--u)); line-height: calc(15 * var(--u)); text-align: center; font-size: 20px; font-weight: 800; color: var(--cream); text-shadow: var(--tn-numedge); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tn-my-note, .tn-my-in, .tn-my-wrap { box-sizing: border-box; }
+.tn-my-scene > .tn-my-note, .tn-my-wrap { left: calc(14 * var(--u)); top: calc(17 * var(--u)); width: calc(98 * var(--u)); height: calc(53 * var(--u)); }
+.tn-my-note { display: grid; place-items: center; padding: calc(3 * var(--u)) calc(6 * var(--u)); border: 0; background: none; color: var(--text); font: inherit; font-size: 22px; font-weight: 800; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
+.tn-my-note.none { color: var(--muted); font-size: 18px; font-weight: 600; }
+.tn-my-note.can { cursor: text; }
+.tn-my-note.can:hover, .tn-my-note.can:focus-visible { background: rgba(255, 226, 168, .55); outline: none; }
+.tn-my-wrap > .tn-my-note { width: 100%; height: 100%; }
+.tn-my-tear { position: absolute; right: 0; bottom: 0; }
+.tn-my-in { display: block; width: 100%; height: calc(36 * var(--u)); padding: calc(3 * var(--u)) calc(6 * var(--u)) 0; border: 0; outline: none; resize: none; background: none; color: var(--text); font: inherit; font-size: 21px; font-weight: 800; line-height: 1.35; text-align: center; caret-color: var(--orange2); user-select: text; }
+#ui .tn-my-in:focus, #ui .tn-my-in:focus-visible { outline: none; }
+.tn-my-in::placeholder { color: var(--muted); font-weight: 600; opacity: .8; }
+.tn-my-foot { display: flex; align-items: center; justify-content: flex-end; gap: calc(1 * var(--u)); padding: 0 calc(2 * var(--u)); }
+.tn-my-say { flex: 1; padding-left: calc(2 * var(--u)); font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tn-my-say.bad { color: var(--bad); font-weight: 800; }
+.tn-my-tip { margin: 0; text-align: center; font-size: 16px; color: var(--muted); }
+.tn-my-tip.bar { margin-bottom: calc(2 * var(--u)); color: var(--orange2); font-weight: 800; text-align: left; }
+/* ---- 投票 ---- */
+.tn-my-vote { position: relative; display: grid; grid-template-columns: calc(52 * var(--u)) minmax(0, 1fr); gap: calc(4 * var(--u)); margin-top: calc(5 * var(--u)); align-items: start; }
+.tn-my-side { display: grid; justify-items: center; gap: calc(1 * var(--u)); font-size: 14px; text-align: center; }
+.tn-my-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(2 * var(--u)); max-height: calc(112 * var(--u)); overflow-y: auto; padding: calc(1 * var(--u)); }
+.tn-my-list > .tn-my-tip { grid-column: 1 / -1; padding: calc(12 * var(--u)) 0; }
+.tn-my-c { position: relative; display: grid; justify-items: center; gap: 0; padding: calc(1 * var(--u)) 0; background: none; color: var(--text); font: inherit; cursor: pointer; min-width: 0; }
+.tn-my-c b { max-width: 100%; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tn-my-c:hover:not(:disabled), .tn-my-c:focus-visible { transform: translateY(calc(-1 * var(--u))); outline: none; filter: brightness(1.04); }
+.tn-my-c:disabled { cursor: default; }
+.tn-my-c.me { opacity: .6; }
+.tn-my-face { position: relative; width: calc(32 * var(--u)); height: calc(30 * var(--u)); overflow: hidden; }
+.tn-my-face > * { position: absolute; left: 0; bottom: calc(-4 * var(--u)); }
+.tn-my-n { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); font-size: 15px; font-weight: 800; color: var(--orange2); }
+.tn-my-c .seal { position: absolute; right: calc(-2 * var(--u)); top: calc(-2 * var(--u)); transform: rotate(8deg); animation: tn-my-stamp 220ms steps(4) both; }
+@keyframes tn-my-stamp { from { transform: rotate(8deg) scale(2); opacity: 0; } }
+.tn-my-vote .fly { position: absolute; z-index: 3; pointer-events: none; }
+/* ---- 一周 ---- */
+.tn-my-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: calc(1 * var(--u)); margin-top: calc(4 * var(--u)); }
+.tn-my-day { display: grid; justify-items: center; align-content: center; gap: calc(1 * var(--u)); min-height: calc(30 * var(--u)); padding: 0; background: none; font: inherit; color: var(--text); }
+.tn-my-day small { font-size: 14px; color: var(--muted); }
+.tn-my-day > i { width: calc(4 * var(--u)); height: calc(1 * var(--u)); margin: calc(8 * var(--u)) 0 calc(7 * var(--u)); background: var(--paper2); }
+.tn-my-day.past { opacity: .5; }
+.tn-my-day.now small { color: var(--orange2); font-weight: 800; }
+.tn-my-day.can { cursor: pointer; }
+.tn-my-day.can > i { width: calc(7 * var(--u)); height: calc(7 * var(--u)); margin: calc(5 * var(--u)) 0 calc(4 * var(--u)); background: linear-gradient(var(--orange), var(--orange)) center / 100% calc(1 * var(--u)) no-repeat, linear-gradient(var(--orange), var(--orange)) center / calc(1 * var(--u)) 100% no-repeat; }
+.tn-my-day.can:hover, .tn-my-day.can:focus-visible, .tn-my-day.on { transform: translateY(calc(-1 * var(--u))); outline: none; }
+.tn-my-day.on small { color: var(--orange2); font-weight: 800; }
+.tn-my-w > .tn-my-tip { margin-top: calc(3 * var(--u)); }
+.tn-my-kinds { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(2 * var(--u)); margin-top: calc(3 * var(--u)); }
+.tn-my-kind { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); padding: calc(1 * var(--u)) calc(2 * var(--u)); background: none; color: var(--text); font: inherit; font-size: 16px; cursor: pointer; }
+.tn-my-kind:hover, .tn-my-kind:focus-visible { transform: translateY(calc(-1 * var(--u))); outline: none; }
+/* ---- 留言板那一行、横幅 ---- */
+.tn-my-row { display: flex; align-items: center; gap: calc(2 * var(--u)); width: 100%; margin-bottom: calc(2 * var(--u)); padding: calc(1 * var(--u)) calc(3 * var(--u)); background: none; color: var(--text); font: inherit; font-size: 17px; text-align: left; cursor: pointer; }
+.tn-my-row > b { white-space: nowrap; }
+.tn-my-row:hover, .tn-my-row:focus-visible { filter: brightness(1.05); outline: none; }
+.tn-my-rowt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 15px; }
+.tn-my-ban .tn-g-bant { max-width: min(calc(200 * var(--u)), 92vw); white-space: normal; overflow-wrap: anywhere; }
+.tn-my-ban .tn-g-bant .who { color: var(--orange2); font-size: 14px; font-weight: 800; }
+.tn-has-panel .tn-my-ban { visibility: hidden; }
+.tn-my-badge[hidden] { display: none; }
+@media (max-width: 719px) { .tn-my-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .tn-my-c .seal { animation: none; } }

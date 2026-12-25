@@ -16,5 +16,6 @@
    place：走进另一个地方时顶上正中的地名牌，自己走，不是面板。
    map：右上角的小地图（不是面板），按 M 打开的大地图（是面板）；画在 world/chart.js。
    village：村庄成长。左上角今天活动的小图标、活动的画（fest 面板）、集市棚换东西（swap 面板）、修好一项时的横幅、留言板上那一行。
+   mayor：村长。一个面板（公告、投票、这一周的小活动），留言板上一行，投票那两天左上角一只小票箱，换人和贴公告时一条横幅。
    不是面板的共用文件（info.js、fishcard.js、sheet2d.js、letter.js、opening.js）不登记，谁用谁 import。 */
-export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite', 'xmas', 'chat', 'pet', 'party', 'lux', 'toll', 'today', 'way', 'lessons', 'story', 'post', 'keys', 'place', 'map', 'village'];
+export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite', 'xmas', 'chat', 'pet', 'party', 'lux', 'toll', 'today', 'way', 'lessons', 'story', 'post', 'keys', 'place', 'map', 'village', 'mayor'];
