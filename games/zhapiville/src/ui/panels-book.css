@@ -32,6 +32,7 @@
 
 /* 菜单：一格一个大图标 */
 .tn-m-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(3 * var(--u)); }
+.tn-m-grid:has(> :nth-child(16)) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .tn-m-cell { position: relative; display: grid; justify-items: center; align-content: center; gap: calc(3 * var(--u)); height: calc(58 * var(--u)); color: var(--text); cursor: pointer; }
 .tn-m-ico { line-height: 0; transition: transform 90ms steps(2); }
 .tn-m-ico .tn-ico { --s: calc(var(--px) + 1); }

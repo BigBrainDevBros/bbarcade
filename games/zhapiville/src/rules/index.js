@@ -32,6 +32,8 @@ import { luxBuy } from './lux.js';
 import { ticketOn, abroad, ticketMut, gatherIn, huntIn } from './ticket.js';
 import { luxSells, luxPrice, luxTier, FARE } from '../data/shop.js';
 import { goodBike, bikeView, bikePark, bikeRide } from './bike.js';
+import { setYard } from './yard.js';
+import { cleanYard, defaultYard } from '../data/yards.js';
 import { goodStory, storyView, storyRead } from './story.js';
 import { goodLodge, trackLodgeMut, isNewcomer, newLodge, lodging, keyView } from './deed.js';
 
@@ -84,6 +86,7 @@ const ACTIONS = {
   // 面包房、集市棚、流星夜许愿
   bread, swap, wish,
   bike_park: bikePark, bike_ride: bikeRide,
+  yard: setYard,                    // 自己家的栅栏和院门
 };
 
 /** trial_end：结束体验日。换日以后界面发一个（apply 开头已经结束了，这里只是让状态落地）；体验日里发 = 不体验了。 */
@@ -121,7 +124,7 @@ export function newState({ uid, name, look, town, slot, now } = {}) {
     slot: Number.isInteger(slot) && slot >= 0 && slot <= MAX_SLOT ? slot : 0,
     coins: STARTER.coins,
     inv: kitPlus(STARTER.inv, TRIAL.kit),
-    plot: { cells: ripeCells(now) },
+    plot: { cells: ripeCells(now), yard: defaultYard() },
     nodes: {},
     fishing: null,
     stats: { harvested: 0, fished: 0, cooked: 0, sold: 0, gathered: 0 },
@@ -194,6 +197,7 @@ export function normalize(st) {
   for (const k of Object.keys(out.inv)) if (!has(ITEMS, k) || !Number.isSafeInteger(out.inv[k]) || out.inv[k] <= 0) delete out.inv[k];
   if (!out.plot || typeof out.plot !== 'object') out.plot = { cells: {} };
   if (!out.plot.cells || typeof out.plot.cells !== 'object') out.plot.cells = {};
+  out.plot.yard = cleanYard(out.plot.yard);    // 以前的存档没有 → 木栅栏、门开着
   if (!out.nodes || typeof out.nodes !== 'object') out.nodes = {};
   if (out.fishing !== null && (typeof out.fishing !== 'object' || !out.fishing)) out.fishing = null;
   out.stats = out.stats && typeof out.stats === 'object' ? out.stats : {};

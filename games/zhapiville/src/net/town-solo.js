@@ -31,6 +31,7 @@
 
 import { soloXmas } from './xmas.js';
 import { CENTER_HOMES } from '../data/homes.js';
+import { soloTownPlan } from './townplan.js';
 
 export const MARKET_KEY = 'town.market.v1';
 
@@ -85,6 +86,7 @@ export function createSolo({ store }) {
     async postNote() { return { ok: true }; },
     async removeNote() { return { ok: true }; },
     xmas: soloXmas(store),
+    townplan: soloTownPlan(store),
     async invited() { return []; },
     inviteLink() { return ''; },
     presence: {

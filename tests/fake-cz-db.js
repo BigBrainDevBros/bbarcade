@@ -537,6 +537,8 @@
         // 信箱里的字条（zhapiville-eve-mail.sql）。S.noPost：库里还没跑那份脚本
         if (/^cz_post_(put|list|sent|mark)$/.test(name) && !S.noPost) return ok(post(name, args, me, fnDenied));
         if (/^cz_mayor_(view|ballot|vote|note|fest)$/.test(name) && !S.noMayor) return ok(mayor(name.slice(9), args, me, fnDenied));
+        // 镇规划（zhapiville-townplan.sql）。S.noPlan：库里还没跑那份脚本
+        if (/^cz_town_(view|set)$/.test(name) && !S.noPlan) return ok(townPlan(name.slice(8), args, me, fnDenied));
         // 名字屏蔽词（zhapiville-names.sql）：cz_name_ok 没登录也能问（注册页），cz_text_ok 要登录
         if (name === 'cz_max_slot' && (S.maxSlot || S.saysWide)) return ok(S.saysWide || S.maxSlot);
         if ((name === 'cz_name_ok' || name === 'cz_text_ok') && !S.noNames) {
@@ -647,6 +649,41 @@
       if (!(a.p_day > day && a.p_day <= week * 7 + 6)) return no('bad_day');
       if (m.fest && Math.floor(m.fest.day / 7) === week) return no('picked');
       m.fest = { day: a.p_day, kind: a.p_kind }; return { ok: true, fest: clone(m.fest) };
+    }
+
+    function townPlan(op, a, me, fnDenied) {
+      if (!me) throw fnDenied();
+      const no = (code) => ({ ok: false, code }), box = S.plan || (S.plan = {}), P = S.tables.cz_players, town = a.p_town, r = box[town] || { plan: {}, rev: 0, last: null };
+      const out = (x) => { const l = x.last && { ...x.last, name: (P.find((p) => p.uid === x.last.uid) || x.last).name }; if (l) delete l.uid; return { ok: true, plan: clone(x.plan), rev: x.rev, last: l ? clone(l) : null }; };
+      if (op === 'view') return out(r);
+      const who = P.find((p) => p.uid === me), m = S.mayor || {};
+      if (S.noMayor) return no('not_ready');
+      if (!who || (m.acting || m.head) !== me || who.town !== town) return no('not_mayor');
+      if (who.must_rename) return no('rename');
+      if (a.p_rev !== r.rev) return no('stale');
+      const p = clone(r.plan), q = a.p_patch || {}, used = P.filter((x) => x.town === town).map((x) => x.slot), HOMES = { mix: 12, one: 15, duo: 18 }, str = (n) => (n < 10 ? 0 : 1 + Math.floor((n - 10) / 20));
+      p.streets = p.streets || {}; p.public = p.public || {};
+      const far = Math.max(0, ...used.map(str)), homes = (s) => (s ? HOMES[(p.streets[s] || {}).layout || 'mix'] : 10); let cur = Math.max(far, p.open | 0);
+      for (; cur < 20; cur++) { let free = 0; for (let s = 0; s <= cur; s++) for (let i = 0; i < homes(s); i++) if (!used.includes(s ? 10 + 20 * (s - 1) + i : i)) free++; if (free >= 2) break; }
+      for (const k of Object.keys(q)) if (!['open', 'streets', 'public'].includes(k)) return no('bad');
+      if (has(q, 'open')) { if (!(Number.isInteger(q.open) && q.open >= 0 && q.open <= 20)) return no('bad'); if (q.open > cur + 1 || (q.open > cur && far < cur)) return no('bad_open'); p.open = q.open; }
+      for (const [s, v] of Object.entries(q.streets || {})) {
+        if (!/^([1-9]|1[0-9]|20)$/.test(s)) return no('bad'); if (+s > cur + 1) return no('bad_street');
+        const o = { ...p.streets[s] };
+        for (const [k, x] of Object.entries(v)) {
+          if (k === 'layout' && (x || 'mix') !== (o.layout || 'mix') && used.some((n) => str(n) === +s)) return no('lived');
+          if (k === 'name' && x && (len(x) > 8 || !x.trim())) return no('bad_name');
+          if (k === 'name' && x && /badword/i.test(x)) return no('bad_words');
+          if (k === 'look' && x !== null && !(Number.isInteger(x) && x >= 1 && x <= 9)) return no('bad');
+          if (k === 'layout' && x !== null && !HOMES[x]) return no('bad');
+          if (!['name', 'look', 'layout'].includes(k)) return no('bad');
+          if (x === null || x === '') delete o[k]; else o[k] = x;
+        }
+        if (Object.keys(o).length) p.streets[s] = o; else delete p.streets[s];
+      }
+      for (const [k, x] of Object.entries(q.public || {})) if (x === null) delete p.public[k]; else p.public[k] = x;
+      box[town] = { plan: p, rev: r.rev + 1, last: { uid: me, name: who.name, patch: clone(q), at: nowOf(S) } };
+      return out(box[town]);
     }
 
     /* ---- Realtime：每个名字一个房间。presence 报谁在，broadcast 互相发消息（不发给自己） ---- */

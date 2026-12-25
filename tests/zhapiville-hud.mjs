@@ -110,7 +110,7 @@ await shut(); press(setB); await go(400); press($('[data-key="menu:map"]')); awa
 section('翻页不跳');
 await shut(); ui.open('bag'); await go(400); press($('[data-key="page:town"]')); await go(400);
 ok($('.tn-panel.tn-book.still'), '在同一本里翻页：框子不重新弹一次');
-ok($('.tn-bk-tab.on').textContent === '小镇' && $$('.tn-bk-subs .tn-tab').map((t) => t.textContent).join() === '留言板,工程,活动,比赛', '小镇那页四个标签');
+ok($('.tn-bk-tab.on').textContent === '小镇' && $$('.tn-bk-subs .tn-tab').map((t) => t.textContent).join() === '留言板,小镇管理,工程,活动,比赛', '小镇那页五个标签');
 
 section('老按键');
 await shut(); key('KeyB'); await go(400); ok(at() === 'bag', 'B 打开背包'); key('KeyB'); await go(400); ok(!ui.isOpen(), '再按 B 关上');
@@ -133,7 +133,7 @@ ui.registerPanel('zz', () => core.openPanel({ name: 'zz', title: '新的', icon:
 let on = false; ui.book.sub('town', { panel: 'zz', label: '新的', icon: 'pix:horn', order: 60, show: () => on });
 ok(ui.book.pages().find((p) => p.id === 'town').panels.join() === has0, '还没轮到它：不画空标签');
 on = true; ui.book.open('town'); await go(400);
-ok($$('.tn-bk-subs .tn-tab').map((t) => t.textContent).join() === '留言板,工程,活动,比赛,新的', '轮到了，标签自己就出来');
+ok($$('.tn-bk-subs .tn-tab').map((t) => t.textContent).join() === '留言板,小镇管理,工程,活动,比赛,新的', '轮到了，标签自己就出来');
 ui.open('menu'); await go(400); ok($('[data-key="menu:zz"]') && $$('.tn-m-cell').length === n1 + 1, '菜单里也自己多一格');
 on = false;
 
