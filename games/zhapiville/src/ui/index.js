@@ -4,6 +4,7 @@
    城里别的人都是真人玩家（没登录的单机试玩里只有自己）；ui.open('invite') 是邀请朋友的面板。 */
 import * as core from './core.js';
 import { PARTS } from './parts.js';
+import { createBook } from './book.js';
 import { initHud } from './hud.js';
 import registerBag from './bag.js';
 import registerShop from './shop.js';
@@ -29,13 +30,13 @@ export function initUI(game) {
   // 世界每帧读 isOpen()；这里再顺手维护 game.paused，免得有人只看 paused
   core.onPanelChange(() => { game.paused = core.isOpen(); });
 
+  ui.book = createBook(ui, game);   // 面板旁边那一排翻页签：哪一页放什么只写在 book.js 里
   registerBag(ui, game);
   registerShop(ui, game);
   ui.hud = initHud(ui, game);
   // ARCHITECTURE 里列着的别名
-  // 'neighbors'：同城的人（都是真人玩家）。就是留言板的“同城的人”那一页
-  core.registerPanel('neighbors', (p) => (core.hasPanel('notice') ? core.openByName('notice', { tab: 'people', ...(p || {}) })
-    : core.openPanel({ name: 'neighbors', title: '同镇的人', icon: 'friends', width: 220, render(b) { b.appendChild(core.emptyState('还在装修，过几天再来', 'lock')); } })));
+  // 'neighbors'：同镇的人。和好友是同一页（social.js）
+  core.registerPanel('neighbors', (p) => core.openByName('friends', p));
 
   // B 的模块：清单里有的才加载；某一个坏了不影响别的
   ui.ready = Promise.all(PARTS.map(async (name) => {

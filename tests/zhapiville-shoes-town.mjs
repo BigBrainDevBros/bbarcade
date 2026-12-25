@@ -117,7 +117,7 @@ export default async function town({ GAME, modules, ok, section, mkSave, device,
 
   section('在镇里：Shift 不碍别的事');
   w.goto('town'); await go(500); wear('shoe_gold');
-  const chip = doc.querySelector('.tn-v-dashb'); put(road.x, road.y); key('ShiftLeft'); await go(200); ok(chip && !chip.classList.contains('on') && me.x === road.x, '光按 Shift 不动，左上角的鞋不亮');
+  const chip = doc.querySelector('.tn-v-dashb'); put(road.x, road.y); key('ShiftLeft'); await go(200); ok(chip && !chip.classList.contains('on') && me.x === road.x, '光按 Shift 不动，快捷栏旁边的鞋不亮');
   key('KeyD'); await go(200); ok(chip.classList.contains('on') && sent[sent.length - 1].run === 1 && sent[sent.length - 1].shoe === 4, '一跑就亮，也报给别人了');
   key('ShiftLeft', false); await go(200); ok(!chip.classList.contains('on') && sent[sent.length - 1].run === 0, '松开就灭，接着走');
   up(); key('ShiftLeft'); key('ShiftRight'); shifted = false; doc.body.dispatchEvent(new win.KeyboardEvent('keyup', { code: 'ShiftLeft', key: 'Shift', shiftKey: false, bubbles: true })); put(road.x, road.y); key('KeyD'); let x0 = me.x; await go(1000); ok(near(me.x - x0, C.MOVE.walk, 0.05), '两个 Shift 一起按、只收到一个松开：不会一直跑'); up();

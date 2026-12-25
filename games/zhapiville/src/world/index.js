@@ -27,6 +27,7 @@ import { createXmasWorld } from './xmas.js';
 import { createPets } from './pets.js';
 import { createLetters } from './letters.js';
 import { createDeed } from './deed.js';
+import { createMayorArt } from './mayor.js';
 import { createParty } from './party.js';
 import { createMusic } from '../engine/music.js';
 import { season } from '../rules/time.js';
@@ -130,6 +131,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   const ctx = { game, art, gfx, effects, player, peers, view, cur: () => cur, time: () => time, myUid, atHomeTown, plot: myPlot, bySlot: () => here().bySlot, atlas, towns: () => nearTowns, regions: around, region: (key) => out.get(key), townCount: () => out.count, blocked: (x0, y0, x1, y1) => cur.blocked(x0, y0, x1, y1), say: (e, s) => player.say(e, s) };
   const pets = createPets(ctx);         /* 门口的蛋、跟在身后的小动物（自己的、别的玩家的） */
   const deed = createDeed(ctx);         /* 还没拿到钥匙：自己那间的门上挂一把锁 */
+  const mayor = createMayorArt(ctx);    /* 村长的绶带、头顶的金章、家门口的旗 */
   const letters = createLetters(ctx);   /* 有信没看：自家信箱竖小红旗 */
   const party = createParty(ctx);       /* 敲钟以后全镇一起玩的那一局 */
   const village = createVillage({ ...ctx, burg, ask });   /* 村庄成长：第四项往后的房子、等级牌、小活动、修好那一刻的烟花 */
@@ -827,14 +829,16 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   function camera() { const k = combat.shake(), l = party.lean() || { y: 0 }; gfx.lookAt(player.x + k.x, player.y - 12 + k.y + l.y, cur === house ? { w: cur.pxW, h: cur.pxH } : undefined); }
   /* 戴着特别高的帽子：头顶的表情、名字往上让 */
   const tall = (f) => (f ? Math.max(0, f.h - 32) : 0);
-  function drawActor(a, tier, swing) {
-    if (bike.rider(dyn, soft, a)) return;
+  function drawActor(a, tier, swing, uid) {
+    const named = uid !== myUid();
+    if (bike.rider(dyn, soft, a)) { mayor.wear(dyn, uid, a, null, a.dir, bike.lift(a), tall(a.frame()), named); return; }
     const h = held.pose(a, tier, swing), f = h ? h.frame : a.frame();
     const sh = art.has('shadow') ? art.frame('shadow') : null;
     if (sh) soft.add(sh, a.x, a.y, Z.shadow, { alpha: 1 });
     if (f) dyn.add(f, a.x, a.y, zOf(a.y), { flipX: a.dir === 'left' });
     else dyn.add(art.frame('ph'), a.x, a.y, zOf(a.y));
     if (h) held.draw(dyn, a, h);
+    mayor.wear(dyn, uid, a, f, a.dir, 0, tall(f), named);
     if (a.emote && art.has(a.emote)) dyn.add(art.frame(a.emote), a.x, a.y - 30 - tall(f) + Math.round(Math.sin(time * 6) * 1), Z.fx);
   }
   function draw() {
@@ -849,10 +853,10 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       dyn.add(f, x, y, p.up ? zOf(y + (p.over || 0)) : Z.ground);   /* up：立着的（瀑布、风车的帆），和人分前后 */
     }
     /* 画出来的人只有两种：别的真人玩家，和自己 */
-    for (const p of peers.values()) if (p.actor) drawActor(p.actor, WILD_LEVEL[NAME_OF(p.at)] ? p.tier : null, p.swing);
-    if (!combat.hidePlayer()) drawActor(player, chop.tool() || combat.weapon(), chop.swinging() || combat.swinging());   /* 挨打以后闪一秒 */
+    for (const [uid, p] of peers) if (p.actor) drawActor(p.actor, WILD_LEVEL[NAME_OF(p.at)] ? p.tier : null, p.swing, uid);
+    if (!combat.hidePlayer()) drawActor(player, chop.tool() || combat.weapon(), chop.swinging() || combat.swinging(), myUid());   /* 挨打以后闪一秒 */
     xm.draw(dyn, cur, furn, around());
-    pets.draw(dyn, soft); party.draw(dyn, soft); letters.draw(dyn); deed.draw(dyn); bike.draw(dyn, soft);
+    pets.draw(dyn, soft); party.draw(dyn, soft); letters.draw(dyn); deed.draw(dyn); mayor.draw(dyn); bike.draw(dyn, soft);
     guide.draw(dyn, soft); air.draw(soft);
     lvup.draw(dyn, soft, player); village.draw(dyn);
     mobLayer.begin(); chop.draw(mobLayer); combat.draw(dyn, mobLayer); mobLayer.end();

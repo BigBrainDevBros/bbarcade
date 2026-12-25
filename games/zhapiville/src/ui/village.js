@@ -4,7 +4,7 @@
    - 修好一项：顶上一条横幅，房子 + 新的等级牌（烟花在 world/village.js 放）；
    - 地名牌、留言板上的等级牌：ui.villageBadge(town)、ui.villageRow()。
    另外给别的文件用：building(key, how, w, h) 一座工程的小图，挑一个放得下的整数倍。 */
-import { h, uiRoot, openPanel, uiIcon, itemIcon, propIcon, vilIcon, frameSize, button, tooltip, useCss, loadSheets, sfx, num, itemName, currentPanel, isOpen, px } from './core.js';
+import { h, uiRoot, openPanel, uiIcon, itemIcon, propIcon, vilIcon, frameSize, button, tooltip, useCss, loadSheets, sfx, num, itemName, currentPanel, emptyState, isOpen, px } from './core.js';
 import { UPGRADE, EVENTS } from '../data/village.js';
 
 const OLD = { clock_tower: 'clock_tower', fountain: 'fountain_0', boat: 'boat' };
@@ -63,7 +63,14 @@ export default function register(ui, game) {
       body.append(pic, h('div', { class: 'tn-g-cap' }, vilIcon('v_ic_' + e.kind), h('b', { class: 'tn-g-title' }, e.name), e.on ? h('span', { class: 'tn-badge' }, '现在') : null), h('p', { class: 'tn-g-say' }, e.say));
       if (e.kind === 'meteor' && e.on) body.append(button({ label: v.wish > 0 ? '许个愿' : '今晚许过了', icon: 'star', disabled: !(v.wish > 0), class: 'tn-g-wish', onClick: async () => {
         const r = await game.act({ type: 'wish' }); const got = r && r.ok && r.events.find((x) => x.type === 'wish'); if (got) { sfx('crown'); ui.toast('流星掉下来：' + ((D[got.id] || {}).name || got.id) + ' ×' + got.n, 'good'); } } }));
-    } else body.append(h('p', { class: 'tn-g-say none' }, '今天镇上安安静静的'));
+    } else {
+      // 没活动的日子也有张画：下一场是什么、哪天来
+      const n = (v.week || []).findIndex((k, i) => i && k), k = n > 0 ? v.week[n] : null;
+      body.append(k ? h('div', { class: 'tn-g-scene soon' }, vilIcon('v_ev_' + k, px())) : emptyState('今天镇上安安静静的', 'pix:horn'));
+      if (k) body.append(h('div', { class: 'tn-g-cap' }, vilIcon('v_ic_' + k), h('b', { class: 'tn-g-title' }, EVENTS[k].name), h('span', { class: 'tn-badge' }, n === 1 ? '明天' : n + ' 天后')), h('p', { class: 'tn-g-say' }, '今天镇上安安静静的'));
+    }
+    // 还没有观星台：哪天来不知道，来的会是哪几样先摆在这
+    if (!e && !v.week) body.append(h('div', { class: 'tn-g-may' }, Object.keys(EVENTS).map((k) => h('div', { class: 'tn-inset tn-g-day' }, vilIcon('v_ic_' + k), h('small', null, EVENTS[k].name)))));
     if (v.week) {
       const T = R.time || R, d0 = T.seasonDay(game.now());
       body.append(h('div', { class: 'tn-g-week' }, v.week.map((k, i) => { const c = h('div', { class: ['tn-inset', 'tn-g-day', !i && 'now'] }, h('small', null, '周' + DAY[(d0 + i) % 7]), k ? vilIcon('v_ic_' + k) : h('i')); if (k) tooltip(c, EVENTS[k].name); return c; })));

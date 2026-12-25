@@ -205,7 +205,7 @@ export function goals(st, now, env = {}) {
       else if (s.id === 'hunt') { parts = [{ icon: it(weapon || 'sword_wood'), on: !!weapon }]; step = !mobReady(1, 'slime') ? null : { scene: 'wild', mobs: ['slime'], icon: it(weapon || 'gel') }; }
       if (step) list.push([s, parts, step]);
     }
-    /* 人在野外：先提野外能做的；在镇上：按镇长信里的顺序。礼物排在种完萝卜以后 */
+    /* 人在野外：先提野外能做的；在镇上：按老镇长信里的顺序。礼物排在种完萝卜以后 */
     const away = !inTown, here = away ? list.filter((x) => x[2].scene === env.scene) : [];
     const sorted = here.concat(list.filter((x) => !here.includes(x)));
     const at = here.length ? sorted.length : (t.done || []).includes('farm') ? 0 : 1;

@@ -65,10 +65,14 @@ export function tierDrop(st, p, ev) {
 }
 
 // ------------------------------------------------------------------ 小活动
+/* 村长一周能挑一天开一种小活动（net/mayor.js 从库里取来放在这儿）。没有就是 null，照日子算 */
+let fest = null;
+export const setFest = (f) => { fest = f && Number.isInteger(f.day) && has(EVENTS, f.kind) ? { day: f.day, kind: f.kind } : null; };
 /** 某个镇、第 day 天、几级的时候是什么活动（没有是 null）。
  *  一周七天按哈希排个队，等级越高取得越多：升了级只会多出几天，原来有的那几天还在。一周里不重样。 */
 export function eventOf(town, day, level) {
   level = clamp(level);
+  if (fest && fest.day === day && EVENTS[fest.kind].from <= level) return fest.kind;      // 村长挑的那天
   const week = Math.floor(day / 7), dow = day - week * 7, key = 'ev:' + town + ':' + week;
   const rank = [0, 1, 2, 3, 4, 5, 6].map((d) => [hashStr(key + ':d' + d), d]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map((x) => x[1]);
   const on = rank.slice(0, EVENT_DAYS[level]);

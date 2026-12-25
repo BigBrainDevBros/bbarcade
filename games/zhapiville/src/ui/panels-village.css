@@ -48,12 +48,17 @@
 .tn-g-scene .tn-ico { outline: var(--u) solid var(--ink); }
 .tn-g-cap { display: flex; align-items: center; justify-content: center; gap: calc(2 * var(--u)); margin-top: calc(3 * var(--u)); }
 .tn-g-say { margin: calc(1 * var(--u)) 0 calc(2 * var(--u)); text-align: center; font-size: 16px; color: var(--muted); }
+.tn-g-scene.soon { opacity: .55; }
 .tn-g-say.none { padding: calc(8 * var(--u)) 0; }
 .tn-g-wish { display: flex; margin: calc(2 * var(--u)) auto; }
+.tn-g-may { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(50 * var(--u)), 1fr)); gap: calc(2 * var(--u)); margin-top: calc(6 * var(--u)); }
 .tn-g-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: calc(1 * var(--u)); margin-top: calc(3 * var(--u)); }
 .tn-g-day { display: grid; justify-items: center; align-content: center; gap: calc(1 * var(--u)); min-height: calc(28 * var(--u)); }
 .tn-g-day small { font-size: 12px; color: var(--muted); }
 .tn-g-day .tn-ico { --s: calc(var(--px) - 1); }
+.tn-g-may .tn-g-day { min-height: calc(36 * var(--u)); }
+.tn-g-may .tn-ico { --s: var(--px); }
+.tn-g-may small { font-size: 14px; font-weight: 800; color: var(--text); }
 .tn-g-day > i { width: calc(4 * var(--u)); height: calc(1 * var(--u)); margin: calc(5 * var(--u)) 0; background: var(--paper2); }
 .tn-g-day.now small { color: var(--orange2); font-weight: 800; }
 /* ---- 集市棚 ---- */

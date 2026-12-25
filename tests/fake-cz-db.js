@@ -535,6 +535,7 @@
         if ((name === 'cz_chat_send' || name === 'cz_chat_list') && !S.noChat) return ok(chat(name, args, me, fnDenied));
         // 信箱里的字条（zhapiville-eve-mail.sql）。S.noPost：库里还没跑那份脚本
         if (/^cz_post_(put|list|sent|mark)$/.test(name) && !S.noPost) return ok(post(name, args, me, fnDenied));
+        if (/^cz_mayor_(view|ballot|vote|note|fest)$/.test(name) && !S.noMayor) return ok(mayor(name.slice(9), args, me, fnDenied));
         // 名字屏蔽词（zhapiville-names.sql）：cz_name_ok 没登录也能问（注册页），cz_text_ok 要登录
         if ((name === 'cz_name_ok' || name === 'cz_text_ok') && !S.noNames) {
           if (name === 'cz_text_ok') need(['p_text']); else if (!has(args, 'p_name')) throw pg('PGRST202', 'Could not find the function public.cz_name_ok in the schema cache');
@@ -602,6 +603,48 @@
       const row = { id: ++box.seq, to_uid: a.p_to, from_uid: me, text, day, at: t, seen: false, tossed: false };
       box.rows.push(row);
       return { ok: true, id: row.id, text, at: t };
+    }
+
+    /* 村长（zhapiville-mayor.sql）。S.mayor = { head: uid, votes0: 几票当选, how, acting: 代班的 uid, voteFrom: 第几周起投票 | null,
+       votes: { 投票的人: 选谁 }（这一周的）, notes: [], fest, low: { uid: true }（不到 3 级） }；没给 = 还没定过村长。
+       一周结算、票数够不够、代班怎么算在真的 SQL 里另外测（supabase/zhapiville-mayor.sql 开头写着怎么跑）；S.noMayor：库里还没有 */
+    function mayor(op, a, me, fnDenied) {
+      if (!me) throw fnDenied();
+      const no = (code) => ({ ok: false, code }), m = S.mayor || (S.mayor = {}), t = nowOf(S), day = Math.floor((t - DAY0) / 86400000), week = Math.floor(day / 7), P = S.tables.cz_players;
+      m.votes = m.votes || {}; m.notes = m.notes || []; m.low = m.low || {};
+      const of = (u) => { const p = P.find((x) => x.uid === u); return p ? { uid: p.uid, name: p.name, look: clone(p.look), town: p.town } : null; };
+      const bar = (u) => { const p = P.find((x) => x.uid === u); return !p ? 'no_player' : p.must_rename ? 'rename' : Date.parse(p.created_at) > t - 3 * 86400000 ? 'new' : m.low[u] ? 'level' : null; };
+      const open = m.voteFrom != null && week >= m.voteFrom && day % 7 >= 5, act = m.acting || m.head || null, tally = (u) => Object.values(m.votes).filter((x) => x === u).length;
+      if (op === 'view') {
+        const n = m.notes.filter((x) => x.day > day - 3 && x.day <= day && !x.down).pop();
+        return { ok: true, day, mayor: of(m.head), acting: act !== (m.head || null) ? of(act) : null, how: m.how || 'named', votes: m.votes0 || 0, note: n ? { day: n.day, uid: n.uid, text: n.text, at: n.at } : null,
+          noted: m.notes.some((x) => x.day === day), fest: m.fest && Math.floor(m.fest.day / 7) === week ? clone(m.fest) : null, vote_from: m.voteFrom == null ? null : m.voteFrom, voting: open, voted: !!m.votes[me] };
+      }
+      if (op === 'ballot') {
+        if (!open) return { ok: true, open: false, vote_from: m.voteFrom == null ? null : m.voteFrom };
+        const rows = P.filter((p) => tally(p.uid) || p.uid === m.head || !bar(p.uid)).map((p) => ({ ...of(p.uid), n: tally(p.uid) })).sort((x, y) => y.n - x.n || (y.uid === m.head) - (x.uid === m.head));
+        return { ok: true, open: true, vote_from: m.voteFrom, rows, mine: m.votes[me] || null, bar: bar(me) };
+      }
+      if (op === 'vote') {
+        if (!open) return no('closed');
+        if (bar(me)) return no(bar(me));
+        if (a.p_pick === me) return no('self');
+        if (!of(a.p_pick) || (a.p_pick !== m.head && bar(a.p_pick))) return no('no_pick');
+        m.votes[me] = a.p_pick; return { ok: true, pick: a.p_pick };
+      }
+      if (act !== me) return no('not_mayor');
+      if (op === 'note') {
+        if (a.p_text === null) { for (const n of m.notes) if (n.uid === me) n.down = true; return { ok: true, note: null }; }
+        const text = String(a.p_text || '').trim();
+        if (!text) return no('empty');
+        if (len(text) > 40) return no('too_long');
+        if (/badword/i.test(text)) return no('bad_words');
+        if (m.notes.some((x) => x.day === day)) return no('today');
+        const n = { day, uid: me, text, at: t }; m.notes.push(n); return { ok: true, note: clone(n) };
+      }
+      if (!(a.p_day > day && a.p_day <= week * 7 + 6)) return no('bad_day');
+      if (m.fest && Math.floor(m.fest.day / 7) === week) return no('picked');
+      m.fest = { day: a.p_day, kind: a.p_kind }; return { ok: true, fest: clone(m.fest) };
     }
 
     /* ---- Realtime：每个名字一个房间。presence 报谁在，broadcast 互相发消息（不发给自己） ---- */
