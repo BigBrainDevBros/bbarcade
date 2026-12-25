@@ -142,7 +142,10 @@ async function town(modules) {
   /* ---- 进镇 ---- */
   const { createGame } = await mod('game.js'), { createWorld } = await mod('world/index.js'), { initUI } = await mod('ui/index.js');
   const S0 = heavy(); S0.pet.own = S0.pet.own.filter((o) => o.c === 0).slice(0, 6); S0.pet.out = 2; S0.pet.giftDay = rules.dayIndex(NOW); S0.trial = null; S0.name = '阿福'; S0.home.items = S0.home.items.filter((i) => ['f_bed', 'f_wardrobe', 'f_rug', 'f_train', 'f_painting', 'f_curtain'].includes(i.id));
+  /* 每分钟“去问一次服务器”的那个定时器先不装：这里没有服务器，它会把后面装出来的借住状态改掉，测试就时好时坏 */
+  const interval0 = globalThis.setInterval; globalThis.setInterval = (f, ms, ...r) => (ms === 60000 ? 0 : interval0(f, ms, ...r));
   const game = await createGame({ mode: 'local', storage: device({ 'town.save.v1': JSON.stringify(S0) }) });
+  globalThis.setInterval = interval0;
   let w = null; createWorld(game, { canvas: doc.getElementById('game'), scene: 'town' }).then((x) => { w = x; }, (e) => { problems.push(e.stack); w = false; });
   for (let i = 0; i < 400 && w === null; i++) { await flush(); await go(16); }
   if (!w) { ok(false, '镇子开不起来：' + problems.join(' | ')); return; }
