@@ -151,7 +151,7 @@ export function initHud(ui, game) {
   // 老号第一次见到完整版：提醒一次（不弹面板，免得挡路）
   function nagOnce() {
     const s = game.state;
-    if (!s || (s.crafts || []).length >= 2 || s.trial) return; // 新号有镇长的信，不用这条
+    if (!s || (s.crafts || []).length >= 2 || s.trial) return; // 新号有老镇长的信，不用这条
     let seen = false;
     try { seen = !!localStorage.getItem(NAG_KEY); localStorage.setItem(NAG_KEY, '1'); } catch (e) { /* 隐私模式 */ }
     if (seen) return;

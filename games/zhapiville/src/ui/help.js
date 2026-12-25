@@ -33,7 +33,7 @@ const PAGES = [
   { id: 'smith', i: 'ui:craft_smith', t: '锻造', s: [[['item:wood', '>', 'item:sword_wood'], '木头打木剑'], [['item:ore_copper', 'item:gel', '>', 'item:sword_copper'], '矿石加掉落，打更好的'], [['item:shoe_wood', '>', 'item:shoe_gold', 'pix:dash'], '跑鞋也在这做，按住 Shift 跑'], [['ui:craft_smith'], '要精通锻造，不会就去买']] },
   { id: 'furnish', i: 'item:f_chair', t: '摆家具', s: [[['ui:door'], '对着自家门进屋'], [['item:f_chair', '>', 'prop:f_chair'], '选好家具，对着地板摆'], [['ui:hand', '>', 'item:f_chair'], '空手对着它就收回来']] },
   { id: 'water', i: 'item:can', t: '帮浇水', s: [[['ui:friends'], '去别人的地里'], [['item:can', '>', 'ui:help_water'], '给干了的地浇水'], [['ui:help_water'], '帮多少次都行']] },
-  { id: 'letter', i: 'pix:letter', t: '镇长的信', s: [[['prop:mailbox'], '自家门口的信箱'], [['pix:menu', '>', 'pix:letter'], '右上角菜单里也有'], [['ui:help', '>', 'pix:letter'], '忘了做什么就看看']] },
+  { id: 'letter', i: 'pix:letter', t: '老镇长的信', s: [[['prop:mailbox'], '自家门口的信箱'], [['pix:menu', '>', 'pix:letter'], '右上角菜单里也有'], [['ui:help', '>', 'pix:letter'], '忘了做什么就看看']] },
   { id: 'tram', i: 'ui:tram', t: '电车', s: [[['prop:tram_stop'], '去电车站'], [['ui:coin', '>', 'ui:tram'], '车票 ' + ECON.tramFare + ' 铜板'], [['ui:stall', 'ui:friends'], '去广场、去别的镇串门'], [['item:shoe_wood'], '不想花钱，沿着大路走也能到']] },
   { id: 'invite', i: 'pix:plane', t: '邀请朋友', s: [[['pix:link'], '复制你的邀请链接'], [['pix:plane', '>', 'ui:friends'], '发给朋友'], [['ui:home', 'ui:heart'], '搬来做邻居，自动成好友']] },
   { id: 'project', i: 'ui:project', t: '小镇工程', s: [[['item:wood', 'item:stone', 'ui:coin'], '同镇的人一起捐'], [['prop:clock_tower_site', '>', 'prop:fountain_0'], '捐够了就盖起来'], [['ui:star'], '盖好了全镇都有好处']] },

@@ -347,6 +347,7 @@ section('帮浇水');
   await B.b._settle();
   const cell = B.st.plot.cells['0,0'];
   ok(cell.wetUntil > clock.now && B.evs('helped').length === 1 && B.evs('helped')[0].by === '阿明' && B.evs('helped')[0].n === 1 && rowsOf('cz_helps').length === 0, 'B 这边：下一次检查时收到，那一格湿了，说了一声，账清了');
+  ok(B.evs('helped')[0].uid === A.uid && B.b.folk.of(A.uid).a === 1 && B.b.folk.of(A.uid).b === 0 && A.b.folk.of(B.uid).b === 1 && A.b.folk.of(B.uid).a === 0, '两边都记住了是谁帮的谁');
   await B.b._settle();
   ok(B.evs('helped').length === 1, '不会收第二遍');
   /* 想帮多少次都行，不给铜板 */
@@ -369,6 +370,13 @@ section('帮浇水');
   tired.b.destroy();
   await B.b._settle();
   ok(B.evs('helped').reduce((a, e) => a + e.n, 0) === 12 && Object.values(B.st.plot.cells).filter((c) => c.wetUntil > clock.now).length === 12, 'B 把 12 格都收下了（阿明 11 格，累坏了 1 格）');
+  ok(B.b.folk.of(A.uid).a === 11 && B.b.folk.of(tired.uid).a === 1 && A.b.folk.of(B.uid).b === 11 && B.b.folk.of(newUid()).a === 0, '一人一行，格数对得上；没来往的人是 0');
+  const kept = JSON.parse(B.storage.getItem('town.social.v1'));
+  ok(kept.folk[A.uid].a === 11 && Array.isArray(kept.friends), '记在 town.social.v1 里，跟着存档走');
+  { const F = await import(pathToFileURL(path.join(GAME, 'src/net/folk.js')).href), bad = F.goodFolk({ a1: { a: 3, b: -2, at: 'x' }, b1: { a: 0, b: 0 }, c1: null, 'x y': { a: 1 }, d1: { a: 1.5, b: 4, at: 9 } });
+    ok([undefined, null, [], 'x', 7].every((v) => Object.keys(F.goodFolk(v)).length === 0) && JSON.stringify(bad) === '{"a1":{"a":3,"b":0,"at":0},"d1":{"a":0,"b":4,"at":9}}', '老存档没有这一栏就从空的开始；写坏的几行丢掉，好的留着');
+    const many = {}; for (let k = 0; k < 230; k++) F.folkAdd(many, 'u' + k, 'a', 1, k + 1);
+    ok(Object.keys(many).length === 200 && !many.u0 && many.u229 && !F.folkAdd(many, '__proto__', 'a', 1, 1) && !F.folkAdd(many, 'u229', 'a', -5, 1) && many.u229.a === 1, '最多记两百人，只增不减'); }
 }
 
 /* ================================================================== 留言本 */
@@ -376,7 +384,7 @@ section('留言本：到别人家留一句，一天一家一次');
 {
   let r = await A.b.home.sign(B.uid, '  你家的地真整齐 <！>  ');
   let gb = await B.b.home.guestbook();
-  ok(r.ok && gb.length === 1 && gb[0].name === '阿明' && gb[0].text === '你家的地真整齐 ！' && gb[0].mine === false && gb[0].at === clock.now, 'A 在 B 家留言：B 看得到（字洗过，时间是数据库盖的）');
+  ok(r.ok && gb.length === 1 && gb[0].name === '阿明' && gb[0].text === '你家的地真整齐 ！' && gb[0].mine === false && gb[0].uid === A.uid && !!gb[0].look && gb[0].at === clock.now, 'A 在 B 家留言：B 看得到（字洗过，时间是数据库盖的）');
   ok((await A.b.home.guestbook(B.uid))[0].mine === true, 'A 自己看：标着是自己写的');
   ok(code(await A.b.home.sign(B.uid, '再来一句')) === 'signed_today' && rowsOf('cz_signs').length === 1, '同一天同一家再留：不行');
   const a2 = await enter({ uid: A.uid, storage: device({ 'town.save.v1': A.storage.getItem('town.save.v1') }) });

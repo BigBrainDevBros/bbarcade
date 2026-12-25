@@ -62,3 +62,4 @@
 @media (prefers-reduced-motion: reduce) {
   .tn-y-card *, .tn-y-back, .tn-y-back *, .tn-y-fly { animation: none !important; }
 }
+.tn-y-npic.face .tn-ava { --as: calc(var(--px) * 1px); }

@@ -16,7 +16,7 @@ let pass = 0, fail = 0;
 const ok = (c, what) => { if (c) { pass++; console.log('  ✓ ' + what); } else { fail++; console.log('  ✗ ' + what); } };
 
 if (!CASE) {
-  for (const [id, name] of [['fresh', '新号一进门'], ['old', '玩过的号'], ['back', '第二天回来'], ['quiet', '回来了，什么都没发生'], ['soon', '走开一会儿就回来']]) {
+  for (const [id, name] of [['fresh', '新号一进门'], ['old', '玩过的号'], ['back', '第二天回来'], ['quiet', '回来了，什么都没发生'], ['soon', '走开一会儿就回来'], ['thank', '同镇的人帮过我']]) {
     console.log(name);
     const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), GAME, modules, '--case', id], { encoding: 'utf8', timeout: 100e3 });
     const lines = (r.stdout || '').split('\n').filter((l) => /^ {2}[✓✗]/.test(l)); for (const l of lines) { console.log(l); if (l.includes('✓')) pass++; else fail++; }
@@ -169,6 +169,17 @@ if (CASE === 'back') {
   await game.act({ type: 'egg_hatch' }); await go(1200); if (game.ui.isOpen()) game.ui.close();
   ok($('[data-key="back:egg"]').classList.contains('done') && !$('[data-key="back:ripe"]').classList.contains('done'), '破了壳：那张打勾，别的还在');
   $('.tn-y-x').click(); await go(200); ok(!news().length && !ui.classList.contains('tn-y-on'), '一点就收起来');
+  done();
+}
+if (CASE === 'thank') {
+  const game = await enter(played((s) => { s.stats.harvested = 5; }), { ls: { 'town.today.v1': { seen: T0 - 20 * HOUR } }, book: [] });
+  const them = { uid: 'u-ahe', name: '阿禾', slot: 3, look: { ...game.state.look, hair: 2 }, online: false, plot: { cells: {} } };
+  const real = game.backend.town.members; game.backend.town.members = async (t) => (await real(t)).concat([them]);
+  await go(900); game.emit('events', [{ type: 'helped', by: '小鱼', uid: 'u-other', n: 1 }, { type: 'helped', by: '阿禾', uid: 'u-ahe', n: 4 }]); await go(3500);
+  const b = $('[data-key="back:helped"]'); ok(b && /阿禾/.test(b.textContent) && b.querySelector('.tn-ava'), '画的是帮得最多的那位的脸和名字');
+  b.click(); await go(600); const g = game.ui.way.goal();
+  ok(g && g.id === 'pin:thank' && g.step.slot === 3 && game.world.guide.info().on, '点一下：路照到 TA 家门口');
+  const at = game.world.guide.info(), own = game.state.slot; ok(own !== 3 && at.on, '不是照到自己家门口');
   done();
 }
 if (CASE === 'quiet') {

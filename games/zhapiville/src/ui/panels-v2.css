@@ -464,7 +464,7 @@
 .tn-v-tcpips i.on { opacity: 1; filter: none; }
 .tn-v-tcpips i.cur { opacity: 1; filter: none; outline: 2px solid var(--orange); outline-offset: 0; }
 
-/* ================================================================ 镇长的信 */
+/* ================================================================ 老镇长的信 */
 .tn-v-paper.tn-inset { position: relative; display: block; margin-top: calc(4 * var(--u)); padding: calc(3 * var(--u)) calc(3 * var(--u)) calc(2 * var(--u)); }
 .tn-v-paperenv { position: absolute; right: calc(4 * var(--u)); top: calc(-6 * var(--u)); }
 .tn-v-ruled { display: grid; gap: calc(2 * var(--u)); font-size: 14px; font-weight: 700; line-height: 1.6; color: var(--text); }
@@ -669,3 +669,10 @@ svg.tn-pix { background: none; overflow: visible; }
 .tn-v-volbar:hover i { background: var(--butter); }
 /* 捏人：第一次来没有叉，做完按“进镇” */
 .tn-v-first .tn-pclose { display: none; }
+
+/* ================================================================ 两个人之间的事（folk.js） */
+.tn-f-ms { display: flex; gap: calc(4 * var(--u)); line-height: 1; }
+.tn-f-m { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); font-size: 13px; font-weight: 800; }
+.tn-f-m .tn-ico { --s: 1; }
+.tn-f-m.in { color: var(--good); }
+.tn-f-m.out { color: var(--muted); }

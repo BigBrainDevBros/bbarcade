@@ -143,6 +143,15 @@ ok(n0 >= 19 && $$('.tn-hp-chip').length === n0 && $('.tn-hp-chip.on').textConten
 await shut(); ui.open('help', { page: 'hunt' }); await go(400); ok($('.tn-hp-chip.on').textContent === '打怪', '别处直接翻到某一张：还管用');
 await shut();
 
+section('邻居：谁帮谁浇过水');
+{ const T0 = game.backend.town.members, F0 = game.backend.folk.of, look = game.state.look, mk = (uid, name, slot) => ({ uid, name, slot, look, town: game.state.town, online: false, plot: { cells: {} } });
+  game.backend.town.members = async () => [mk('t-1', '来往过', 1), mk('t-2', '没来往', 2)]; game.backend.folk.of = (id) => (id === 't-1' ? { a: 12, b: 3, at: 1 } : { a: 0, b: 0, at: 0 });
+  await shut(); ui.open('friends'); await go(500); const r1 = $('[data-key="m:t-1"]'), r2 = $('[data-key="m:t-2"]');
+  ok(r1 && [...r1.querySelectorAll('.tn-f-m b')].map((b) => b.textContent).join() === '12,3' && r2 && !r2.querySelector('.tn-f-m'), '来往过的画两个数，没来往的什么也不画');
+  let went = null; const w = game.world, tr = w && w.travel; if (w) w.travel = (to) => { went = to; };
+  press(r1.querySelector('.tn-v-visit:not(.tn-v-addp)')); await go(300); ok(went && went.uid === 't-1' && went.to === 'home' && !ui.isOpen(), '点小房子：关上面板，去 TA 家');
+  if (w) w.travel = tr; game.backend.town.members = T0; game.backend.folk.of = F0; await shut(); }
+
 section('收尾');
 ok(win.localStorage.getItem('town.hud.moved.v1') === '1', '搬家那句话说过就记住，不再说');
 ok(!problems.length, '控制台没有报错' + (problems.length ? '：' + problems.slice(0, 3).join(' | ') : ''));

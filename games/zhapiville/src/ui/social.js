@@ -6,6 +6,7 @@
 import { h, openPanel, uiIcon, itemIcon, button, iconButton, divider, tooltip, sfx, currentPanel, loadingState, errorState, emptyState, avatar, agoText, errText } from './core.js';
 import { cssV2 } from './info.js';
 import { aloneBox, canInvite } from './invite.js';
+import { folkMarks, visit } from './folk.js';
 
 export default function register(ui, game) {
   cssV2();
@@ -74,6 +75,7 @@ function registerFriends(ui, game) {
 
   const extras = [];
   ui.people = { extra(fn) { extras.push(fn); } };
+  ui.people.extra((m) => folkMarks(game, m));          /* 谁帮谁浇过几格；没来往过就什么也不画 */
   function row(m) {
     const C = game.content, same = m.town === game.state.town, n = m.plot && m.plot.cells ? Object.values(m.plot.cells).filter((c) => c && c.crop) : [];
     const more = extras.map((f) => { try { return f(m); } catch (e) { return null; } }).filter(Boolean);
@@ -84,7 +86,7 @@ function registerFriends(ui, game) {
         h('span', { class: 'tn-muted tn-small tn-row' }, uiIcon(same ? 'home' : 'tram'), same ? (m.slot >= 0 ? (m.slot + 1) + ' 号地' : '同镇') : C.townName ? C.townName(m.town) : m.town,
           n.length ? h('span', { class: 'tn-b-crops' }, itemIcon(mainCrop(n)), n.length + ' 格') : null)),
       h('span', { class: ['tn-b-on', m.online && 'yes'] }, h('i'), m.online ? '在线' : '不在'),
-      iconButton({ icon: 'home', title: '去 ' + m.name + ' 家串门', class: 'tn-v-visit', onClick: () => { const w = game.world; if (!w || !w.travel) return; ui.close(); w.travel({ to: 'home', uid: m.uid, town: m.town }); } }),
+      iconButton({ icon: 'home', title: '去 ' + m.name + ' 家串门', class: 'tn-v-visit', onClick: () => visit(game, m) }),
       m.friend ? iconButton({ icon: 'close', title: '不再关注', class: 'tn-v-del', onClick: () => remove(m) })
         : iconButton({ icon: 'plus', title: '加 ' + m.name + ' 为好友', class: 'tn-v-visit tn-v-addp', onClick: () => add(m.name) }));
   }
@@ -169,8 +171,10 @@ function registerGuestbook(ui, game) {
     if (!st.list.length) { body.appendChild(emptyState(mine ? '还没人来留言。朋友来串门时，可以写下第一句。' : '还没人留言，你来写第一句吧', 'pix:book')); return; }
     const list = h('div', { class: 'tn-v-notes' });
     for (const x of st.list) {
+      /* 我家的留言本：谁写的，点一下就去 TA 家坐坐，也给 TA 留一句 */
+      const back = mine && !x.mine && x.uid && x.look ? iconButton({ icon: 'home', title: '去' + x.name + '家回访', class: 'tn-v-visit', onClick: () => visit(game, x) }) : null;
       const note = h('div', { class: ['tn-v-note', x.mine && 'mine'] },
-        h('div', { class: 'tn-v-notehead' }, h('b', null, x.mine ? '我' : x.name), h('span', { class: 'tn-gap' }), h('span', { class: 'tn-muted tn-small' }, agoText(x.at, now))),
+        h('div', { class: 'tn-v-notehead' }, h('b', null, x.mine ? '我' : x.name), h('span', { class: 'tn-gap' }), h('span', { class: 'tn-muted tn-small' }, agoText(x.at, now)), back),
         h('p', { class: 'tn-v-notetext' }, x.text));
       // 后端给了 look（或者是我自己写的）就在左边画个小头像，和留言板一个样子
       const look = x.mine ? game.state.look : x.look;

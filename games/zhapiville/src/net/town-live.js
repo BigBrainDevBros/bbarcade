@@ -287,8 +287,8 @@ export function createLive(opts) {
     throw new Error(r.error.message || 'db');
   }
   async function takeHelps() {
-    const rows = (await q(T('cz_helps').select('id,x,y,by_name,at').eq('to_uid', uid).limit(200))) || [];
-    return rows.filter((h) => Number.isInteger(h.x) && Number.isInteger(h.y)).map((h) => ({ id: Number(h.id), x: h.x, y: h.y, by: cleanName(h.by_name), at: num(h.at) }));
+    const rows = (await q(T('cz_helps').select('id,x,y,from_uid,by_name,at').eq('to_uid', uid).limit(200))) || [];
+    return rows.filter((h) => Number.isInteger(h.x) && Number.isInteger(h.y)).map((h) => ({ id: Number(h.id), x: h.x, y: h.y, from: String(h.from_uid || ''), by: cleanName(h.by_name), at: num(h.at) }));
   }
   async function ackHelps(ids) { if (ids.length) await q(T('cz_helps').delete().eq('to_uid', uid).in('id', ids)); }
 
