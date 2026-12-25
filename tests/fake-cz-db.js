@@ -662,7 +662,7 @@
       const p = clone(r.plan), q = a.p_patch || {}, used = P.filter((x) => x.town === town).map((x) => x.slot), HOMES = { mix: 12, one: 15, duo: 18 }, str = (n) => (n < 10 ? 0 : 1 + Math.floor((n - 10) / 20));
       p.streets = p.streets || {}; p.public = p.public || {};
       const far = Math.max(0, ...used.map(str)), homes = (s) => (s ? HOMES[(p.streets[s] || {}).layout || 'mix'] : 10); let cur = Math.max(far, p.open | 0);
-      for (; cur < 20; cur++) { let cap = 0; for (let s = 0; s <= cur; s++) cap += homes(s); if (cap - used.length >= 2) break; }
+      for (; cur < 20; cur++) { let free = 0; for (let s = 0; s <= cur; s++) for (let i = 0; i < homes(s); i++) if (!used.includes(s ? 10 + 20 * (s - 1) + i : i)) free++; if (free >= 2) break; }
       for (const k of Object.keys(q)) if (!['open', 'streets', 'public'].includes(k)) return no('bad');
       if (has(q, 'open')) { if (!(Number.isInteger(q.open) && q.open >= 0 && q.open <= 20)) return no('bad'); if (q.open > cur + 1 || (q.open > cur && far < cur)) return no('bad_open'); p.open = q.open; }
       for (const [s, v] of Object.entries(q.streets || {})) {

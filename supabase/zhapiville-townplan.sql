@@ -55,15 +55,15 @@ create policy cz_town_log_read on public.cz_town_log for select to authenticated
 create or replace function public.cz_town_streets(p_town text, p_plan jsonb, out far int, out cur int)
   language plpgsql stable security definer set search_path = '' as $$
 declare
-  v_used int;
-  v_cap  int := 10;
-  s      int;
+  v_free int;      -- 修到这条街为止，一共空着几户
+  v_n    int;
 begin
-  select coalesce(max(case when p.slot < 10 then 0 else 1 + (p.slot - 10) / 20 end), 0), count(distinct p.slot) into far, v_used from public.cz_players p where p.town = p_town;
+  select coalesce(max(case when p.slot < 10 then 0 else 1 + (p.slot - 10) / 20 end), 0), 10 - count(distinct p.slot) filter (where p.slot < 10) into far, v_free from public.cz_players p where p.town = p_town;
   cur := least(20, greatest(far, coalesce((p_plan ->> 'open')::int, 0)));
   for s in 1..20 loop
-    exit when s > cur and v_cap - v_used >= 2;
-    v_cap := v_cap + case p_plan #>> array['streets', s::text, 'layout'] when 'one' then 15 when 'duo' then 18 else 12 end;
+    exit when s > cur and v_free >= 2;
+    v_n := case p_plan #>> array['streets', s::text, 'layout'] when 'one' then 15 when 'duo' then 18 else 12 end;
+    v_free := v_free + v_n - (select count(distinct p.slot) from public.cz_players p where p.town = p_town and p.slot >= 10 + 20 * (s - 1) and p.slot < 10 + 20 * (s - 1) + v_n);
     cur := greatest(cur, s);
   end loop;
 end; $$;

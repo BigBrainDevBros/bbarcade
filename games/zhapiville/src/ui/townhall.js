@@ -14,7 +14,7 @@ import { FENCES, cleanYard } from '../data/yards.js';
 import { DECOR, SPOTS, defaultPlan, decorAt } from '../data/townplan.js';
 import { LOOKS } from '../data/looks.js';
 import { KINDS } from '../data/districts.js';
-import { LAYOUTS, STREET_MAX, streetOf, streetName, streetLookOf, layoutOf, homeLabel, homesIn } from '../data/homes.js';
+import { LAYOUTS, STREET_MAX, DEFAULT_LAYOUT, streetOf, streetName, streetLook, streetLookOf, layoutOf, homeLabel, homesIn } from '../data/homes.js';
 import { lodging } from '../rules/deed.js';
 
 const TABS = [['home', '房子', 'ic_house'], ['area', '住宅区', 'ic_street'], ['public', '公共空间', 'ic_park'], ['grow', '扩建', 'ic_build']];
@@ -189,8 +189,8 @@ export default function register(ui, game) {
       const s = sel.area, k = s < 1 ? 0 : streetLookOf(T.plan, s), lay = layoutOf(T.plan, s), lived = livedIn(T.members, s), ed = can() && s > 0;
       const nm = h('div', { class: 'tn-th-street' }, ed ? nameField(T, s) : h('b', { class: 'big' }, streetName(T.plan, s)), h('div', { class: 'tn-th-cnt' }, pic('pip_full'), count(T, s)), pips(T, s));
       if (!ed) return h('div', { class: 'tn-th-row area look' }, pic('look_' + k, '', 'calc(var(--px) * 2)'), nm, s > 0 ? h('div', { class: 'tn-th-see' }, pic('lay_' + lay, '', 'calc(var(--px) + 1)'), h('small', null, LAYOUTS[lay].name)) : null);
-      const looks = h('div', { class: 'tn-th-looks' }, LOOKS.slice(1).map((l, i) => pick('look:' + (i + 1), l.name, k === i + 1, pic('look_' + (i + 1)), () => { edit({ streets: { [s]: { look: i + 1 } } }); panel.rerender(); })));
-      const lays = h('div', { class: ['tn-th-lays', lived && 'lock'] }, Object.entries(LAYOUTS).map(([id, l]) => pick('lay:' + id, l.name + ' · ' + l.homes + ' 户' + (lived && lay !== id ? '（有人住了，不能换）' : ''), lay === id, pic('lay_' + id, '', 'calc(var(--px) - 1)'), () => { edit({ streets: { [s]: { layout: id } } }); panel.rerender(); }, lived && lay !== id)));
+      const looks = h('div', { class: 'tn-th-looks' }, LOOKS.slice(1).map((l, i) => pick('look:' + (i + 1), l.name, k === i + 1, pic('look_' + (i + 1)), () => { edit({ streets: { [s]: { look: i + 1 === streetLook(s) ? null : i + 1 } } }); panel.rerender(); })));
+      const lays = h('div', { class: ['tn-th-lays', lived && 'lock'] }, Object.entries(LAYOUTS).map(([id, l]) => pick('lay:' + id, l.name + ' · ' + l.homes + ' 户' + (lived && lay !== id ? '（有人住了，不能换）' : ''), lay === id, pic('lay_' + id, '', 'calc(var(--px) - 1)'), () => { edit({ streets: { [s]: { layout: id === DEFAULT_LAYOUT ? null : id } } }); panel.rerender(); }, lived && lay !== id)));
       return h('div', { class: 'tn-th-row area' }, nm, looks, lays);
     }
     function nameField(T, s) {
