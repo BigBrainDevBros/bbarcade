@@ -147,7 +147,7 @@ export function buildTown() {
     m.plots.push(plot);
     m.spots.push({ kind: 'door', slot, x: plot.door.x, y: plot.door.y, r: 12 });
     m.spots.push({ kind: 'stove', slot, x: px(ox + 8.5), y: px(oy + 4.5), r: 13 });
-    m.spots.push({ kind: 'mailbox', slot, x: px(ox + 1.2), y: px(oy + 4.5), r: 11 }); /* 自家信箱：镇长的信 */
+    m.spots.push({ kind: 'mailbox', slot, x: px(ox + 1.2), y: px(oy + 4.5), r: 11 }); /* 自家信箱：老镇长的信 */
     m.spots.push({ kind: 'nest', slot, x: plot.nest.x, y: plot.nest.y + 2, r: 12 });
     m.spots.push({ kind: 'sign', slot, x: plot.sign.x, y: plot.sign.y + 4, r: 10 });
   });

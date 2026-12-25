@@ -1,6 +1,6 @@
-/* 新手：直接站在自己家门口开始玩（怎么带见 lessons.js），镇长的信在信箱里等着。
+/* 新手：直接站在自己家门口开始玩（怎么带见 lessons.js），老镇长的信在信箱里等着。
    - 新号第一次进来不弹任何面板：长相按账号随手配一身（以后在衣柜里改），信不自己打开，左上角的小信封会跳一跳。
-   - 镇长的信（面板 'letter'，也可以 ui.letter() / game.ui.letter()）：体验日里每门手艺一件小事，做完一件亮下一件；
+   - 老镇长的信（面板 'letter'，也可以 ui.letter() / game.ui.letter()）：体验日里每门手艺一件小事，做完一件亮下一件；
      全做完或者体验日过完，请玩家选两门手艺（打开选专精）。体验日过完、老号没有体验日时，信里讲精通是干什么的。
    - 左上角状态卡下面一张小卡：体验日里写现在这一件，点开就是信；体验日以后缩成一个小信封，随时能再打开。
      指路（way.js）开着的时候它一直是小信封，现在做哪一件由指路的小卡说；玩家把指路收起来才换回这张卡。
@@ -56,7 +56,7 @@ export default function register(ui, game) {
   const max = (C.MASTERY && C.MASTERY.max) || 2;
 
   // ================================================================ 信
-  ui.registerPanel('letter', () => (markSeen(), openPanel({ name: 'letter', title: '镇长的信', icon: 'pix:letter', width: 270, live: true, coins: false, cls: 'tn-v-letter', render })));
+  ui.registerPanel('letter', () => (markSeen(), openPanel({ name: 'letter', title: '老镇长的信', icon: 'pix:letter', width: 270, live: true, coins: false, cls: 'tn-v-letter', render })));
   ui.letter = () => ui.open('letter');
 
   function render(body) {
@@ -85,7 +85,7 @@ export default function register(ui, game) {
       ruled.appendChild(craftRows(own()));
       p(h('span', { class: 'tn-v-lmuted' }, '缺什么可以去交易行看看，那儿的货都是别的玩家挂的。'));
     }
-    ruled.appendChild(h('div', { class: 'tn-v-sign' }, h('span', null, '扎啤小镇镇长'), h('span', { class: 'tn-v-stamp', 'aria-hidden': 'true' }, '镇')));
+    ruled.appendChild(h('div', { class: 'tn-v-sign' }, h('span', null, '扎啤小镇老镇长'), h('span', { class: 'tn-v-stamp', 'aria-hidden': 'true' }, '镇')));
     body.appendChild(h('div', { class: 'tn-inset tn-v-paper' }, envelope('tn-v-paperenv'), ruled));
 
     // ---- 底下：下一步做什么
@@ -140,10 +140,10 @@ export default function register(ui, game) {
   const tag = h('span', { class: 'tn-v-tctag tn-num' });
   const text = h('span', { class: 'tn-v-tctext' });
   const pips = h('span', { class: 'tn-v-tcpips', 'aria-hidden': 'true' });
-  const card = h('button', { type: 'button', class: 'tn-v-trialcard', 'aria-label': '镇长的信' },
+  const card = h('button', { type: 'button', class: 'tn-v-trialcard', 'aria-label': '老镇长的信' },
     h('span', { class: 'tn-v-tcenv' }, env), h('span', { class: 'tn-col tn-v-tccol' }, h('span', { class: 'tn-v-tctop' }, tag), text, pips));
   card.addEventListener('click', () => { sfx('click'); const c = currentPanel(); if (c && c.name === 'letter') ui.close(); else ui.open('letter'); });
-  tooltip(card, () => (card.classList.contains('mini') ? (save.seen ? '镇长的信' : '镇长来信了') : ''));
+  tooltip(card, () => (card.classList.contains('mini') ? (save.seen ? '老镇长的信' : '老镇长来信了') : ''));
   let hold = 0, holdT = 0; // 刚做完一步：先停在打勾的样子一下
 
   const wayOn = () => !!(ui.way && ui.way.on());
@@ -161,7 +161,7 @@ export default function register(ui, game) {
     card.classList.remove('ok');
     card.classList.toggle('new', !save.seen);
     tag.textContent = ''; text.textContent = ''; pips.textContent = '';
-    if (!on) { card.classList.remove('all'); card.setAttribute('aria-label', '镇长的信'); return; }
+    if (!on) { card.classList.remove('all'); card.setAttribute('aria-label', '老镇长的信'); return; }
     const i = curIndex(), done = doneIds();
     if (i < 0) {
       card.classList.add('all');
@@ -174,7 +174,7 @@ export default function register(ui, game) {
     }
     // 七门手艺的小徽章：做完一件亮一枚
     TRIAL.steps.forEach((st, k) => pips.appendChild(h('i', { class: [done.includes(st.id) && 'on', k === i && 'cur'] }, uiIcon(craftInfo(st.craft).icon))));
-    card.setAttribute('aria-label', '体验日：' + tag.textContent + '，' + text.textContent + '。点开看镇长的信');
+    card.setAttribute('aria-label', '体验日：' + tag.textContent + '，' + text.textContent + '。点开看老镇长的信');
   }
   function celebrate(id) {
     const st = TRIAL.steps.find((x) => x.id === id);

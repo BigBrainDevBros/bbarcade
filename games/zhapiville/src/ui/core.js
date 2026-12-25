@@ -538,7 +538,7 @@ export function openByName(name, params) {
   }
 }
 const PLACEHOLDER_TITLE = { market: '交易行', cook: '灶台', look: '换衣服', notice: '留言板', neighbors: '同镇的人', account: '账号', help: '怎么玩', bag: '背包', seedshop: '种子铺', station: '收购站',
-  crafts: '选手艺', craft: '工作台', letter: '镇长的信', tram: '电车站', stall: '摊位', project: '小镇工程', rank: '节日比赛', friends: '好友', guestbook: '留言本', invite: '邀请朋友' };
+  crafts: '选手艺', craft: '工作台', letter: '老镇长的信', tram: '电车站', stall: '摊位', project: '小镇工程', rank: '节日比赛', friends: '好友', guestbook: '留言本', invite: '邀请朋友' };
 
 // ---------------------------------------------------------------------------
 // 键盘：Esc 关、B / Tab 背包、数字键给快捷栏；面板开着时 E / 空格 / 回车不穿到世界

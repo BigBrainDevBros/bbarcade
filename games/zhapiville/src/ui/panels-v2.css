@@ -473,7 +473,7 @@
 .tn-v-tcpips i.on { opacity: 1; filter: none; }
 .tn-v-tcpips i.cur { opacity: 1; filter: none; outline: 2px solid var(--orange); outline-offset: 0; }
 
-/* ================================================================ 镇长的信 */
+/* ================================================================ 老镇长的信 */
 .tn-v-paper.tn-inset { position: relative; display: block; margin-top: calc(4 * var(--u)); padding: calc(3 * var(--u)) calc(3 * var(--u)) calc(2 * var(--u)); }
 .tn-v-paperenv { position: absolute; right: calc(4 * var(--u)); top: calc(-6 * var(--u)); }
 .tn-v-ruled { display: grid; gap: calc(2 * var(--u)); font-size: 14px; font-weight: 700; line-height: 1.6; color: var(--text); }

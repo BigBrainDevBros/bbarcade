@@ -3,7 +3,7 @@
      塞进去：盖邮戳 → 折好装进信封 → 滑进信箱 → 小旗升起来。今天塞过了的话，打开就是那条，盖着邮戳。
    - 面板 'note'（{ id }）：拆开的一条。邮票上是写信人的头像，废纸篓点两下扔掉，左右翻别的。
    - 自家信箱那块木格子（story.js 画的）上面一格的右边，放邻居的信封：ui.post.shelf()。
-     镇长和旧住户的是牛皮纸背面加火漆，邻居的是彩色正面贴头像邮票，一眼分得开。
+     老镇长和旧住户的是牛皮纸背面加火漆，邻居的是彩色正面贴头像邮票，一眼分得开。
    收发、一天一条、屏蔽词都在 net/post.js 和数据库里，这里只画。 */
 import { h, openPanel, currentPanel, uiIcon, button, tooltip, sfx, toast, avatar, useCss, errText } from './core.js';
 import { sheet2d, reduceMotion } from './sheet2d.js';

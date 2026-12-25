@@ -1,7 +1,7 @@
 /* 上一个住户的故事：开头剧情什么时候放、信箱、后面几封信。
    - 开头（opening.js 演）：新号第一次进来自动放一次；放完或跳过都记 story_read { id:'arrive' }，localStorage 'town.story.v1' 记看过了。
      老号绝不自动放。帮助里可以再看一遍：ui.story.replay()。
-   - 信箱（面板 'mail'，ui.mail()）：一个旧木格子。上面一格是镇长的白信封（红火漆），下面五格是上一个住户的牛皮纸信封（蓝火漆、一颗星）；
+   - 信箱（面板 'mail'，ui.mail()）：一个旧木格子。上面一格是老镇长的白信封（红火漆），下面五格是上一个住户的牛皮纸信封（蓝火漆、一颗星）；
      还没到的画成虚线的影子，旁边一个小图提示要去干嘛。有新信的时候按 E、点左上角跳着的小信封，直接就是那一封。
    - 一封信（面板 'story'）：信纸铺开，一句一句出来，看完最后一句，信里夹的东西掉出来。
    条件和礼物在规则里（rules/story.js、content.js 的 STORY），这里只画。 */
@@ -68,8 +68,8 @@ export default function register(ui, game) {
   const at = (x, y, w, hh) => ({ left: 'calc(' + x + ' * var(--u))', top: 'calc(' + y + ' * var(--u))', width: 'calc(' + w + ' * var(--u))', height: 'calc(' + hh + ' * var(--u))' });
   function rack(body) {
     const v = view(), list = v.list;
-    const mayor = h('button', { type: 'button', class: 'tn-m-env mayor', style: at(20, 16, 58, 48), dataset: { key: 'mayor' }, 'aria-label': '镇长的信' }, pic('env_mayor'));
-    mayor.addEventListener('click', () => ui.open('letter')); tooltip(mayor, '镇长的信');
+    const mayor = h('button', { type: 'button', class: 'tn-m-env mayor', style: at(20, 16, 58, 48), dataset: { key: 'mayor' }, 'aria-label': '老镇长的信' }, pic('env_mayor'));
+    mayor.addEventListener('click', () => ui.open('letter')); tooltip(mayor, '老镇长的信');
     const cells = list.map((c, i) => {
       const x = 10 + i * 58, isNew = c.id === v.unread, st = at(x, 82, 52, 60);
       if (!c.open) {
@@ -80,7 +80,7 @@ export default function register(ui, game) {
       b.addEventListener('click', () => ui.open('story', { id: c.id })); tooltip(b, c.read || c.id === 'arrive' ? '再看一遍' : '拆开'); return b;
     });
     body.appendChild(h('div', { class: 'tn-m-rack' }, pic('rack', 'tn-m-bg'),
-      h('span', { class: 'tn-m-tag', style: { left: 'calc(84 * var(--u))', top: 'calc(35 * var(--u))' } }, '镇长'),
+      h('span', { class: 'tn-m-tag', style: { left: 'calc(84 * var(--u))', top: 'calc(35 * var(--u))' } }, '老镇长'),
       (ui.post && ui.post.shelf()) || [   /* 邻居塞的字条；一张也没有就摆着这几样 */
       h('span', { class: 'tn-m-still', style: at(140, 41, 50, 24) }, pic('books')), h('span', { class: 'tn-m-still', style: at(204, 25, 20, 40) }, pic('candle')), h('span', { class: 'tn-m-still', style: at(238, 19, 44, 46) }, pic('quill'))],
       mayor, cells, h('span', { class: 'tn-m-tag two' }, '上一个住这儿的人')));
