@@ -51,7 +51,7 @@
         <div class="g-roll"><div class="g-silk"><div class="g-paper" id="g-paper"></div></div></div>
         <div class="g-rod" aria-hidden="true"></div>
       </div>
-      <a class="ibtn g-home" href="../../" aria-label="回 Big Brain Arcade 游戏厅" title="Big Brain Arcade">${IC.home}</a>`;
+      <a class="ibtn g-home" href="../" aria-label="回 Big Brain Arcade 游戏厅" title="Big Brain Arcade">${IC.home}</a>`;
     app.appendChild(gate);
     paper = gate.querySelector('#g-paper');
     const weave = doc.querySelector('.cloth .weave');
@@ -94,7 +94,7 @@
   function carried() {
     const g = N && N.guestProgress ? N.guestProgress() : null; if (!g) return '';
     const bits = []; if (g.run) bits.push('没演完的一局'); if (g.best) bits.push('最高 ' + g.best + ' 分');
-    return `<div class="g-carry"><i>${flame}</i><p><b>这台设备上的进度一起带进账号</b>${bits.length ? `<small>${bits.join('，')}</small>` : ''}</p></div>`;
+    return `<div class="g-carry"><i>${flame}</i><p><b>这台设备上的进度<wbr>一起带进账号</b>${bits.length ? `<small>${bits.join('，')}</small>` : ''}</p></div>`;
   }
   const say = r => /先不登录/.test(r.error || '') ? '连不上账号服务器，看看网络再试' : r.error || '出了点问题，再试一次';
   function showSign() {

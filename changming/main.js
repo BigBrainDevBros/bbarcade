@@ -1,12 +1,13 @@
 /* 《长明》开锣 */
 (function (root) {
   const CM = root.CM, UI = CM.ui, N = CM.net, G = CM.G;
-  function start() {
+  async function start() {
     const app = document.getElementById('app');
+    if (!CM.gate) { document.getElementById('view').innerHTML = '<p style="margin:auto;font-size:1.3em;color:#3e1f0d">登录页没加载出来，刷新一下再试。</p>'; return; }
+    await CM.gate();
     UI.mount(); UI.bindHand(app);
     UI.showTitle();
-    /* 账号在后台慢慢认；认到了云端存档，标题上的「续戏」才会出现 */
-    N.init().then(() => { if (!G.run && !document.querySelector('#overlays .ov')) UI.showTitle(); }, () => {});
+    /* 账号和云端存档，登录页里已经取好 */
     document.addEventListener('visibilitychange', () => { if (document.hidden && G.run && !G.run.over && !G.busy) UI.save(G.run.phase === 'map'); else G.tick = Date.now(); });
   }
   const hot = root.claude && root.claude.hot;
