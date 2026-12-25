@@ -11,7 +11,10 @@
      这一页停下来，提示玩家进度在别处更新了，刷新以后接着最新的玩。旧页面不会把新进度盖掉。
    - 这台设备上留一份备份（cz.cache.<账号>）：关页面时没来得及交上去的那几秒，下次同一个账号登录时补交。
    - 刚关掉的那一页，最后几秒可能比这一页打开得还晚才送到：备份里记着是哪一页写的，认得出是自己人就接着存，不误报“别处更新了”。
-   - 断网时在这台设备上玩的几步，要是别的设备先接着玩了，就以云端为准，并且说一声（CZ.lost）。
+   - 两边都有新进度（这台断网玩了几步，别的设备又接着玩了）：哪一份都不扔。这台的那份收进 cz.fork.<账号>，
+     CZ.fork = { here, there } 告诉界面两份各是什么样，玩家挑一份接着玩（CZ.keep），没挑的那份留在这台设备上当备份。
+     挑的是这台旧一点的那份时，记下它是从哪一刻岔开的（写进 town.ops.v1 的 since）：游戏据此把岔开以后别处挂的单、
+     捐的东西照样算一遍，东西不会凭空多出来（见游戏的 net/ops.js）。库里的账只留两天，岔开超过两天的就只能以云端为准（CZ.lost）。
    - 关页面时顺手告诉大家“我走了”（cz_players 的 scene 清空），别人不用等一分多钟才看见你离开。
    - 镇长的信看过没有、手艺提醒看过没有，游戏是直接写 localStorage 的，这里也顺手带上云端，换设备不会再弹一次。 */
 (function (root) {
@@ -20,7 +23,7 @@
   var TABLE = 'cz_saves';
   var SIDE = ['town.letter.v1', 'town.guide.v1', 'town.crafts.nag.v1', 'town.lessons.v1', 'town.today.v1', 'town.story.v1']; /* 游戏直接写在 localStorage 里、也该跟着账号走的几项 */
   var OLD = ['town.pos.v1', 'cz.owner'];                                /* 以前记“上次站在哪儿”用的，现在每次都从家门口开始：顺手清掉 */
-  var MAX_BYTES = 700000;
+  var MAX_BYTES = 700000, FORK_MS = 47 * 3600000, SAVE = 'town.save.v1', OPS = 'town.ops.v1';
 
   var ls = null;
   try { ls = root.localStorage; var pk = '__cz_probe__'; ls.setItem(pk, '1'); ls.removeItem(pk); } catch (e) { ls = null; }
@@ -35,7 +38,7 @@
   var subs = [];
   var CZ = (root.CZ = {
     state: 'idle',   /* idle 还没开 / loading 正在取 / ready 可以玩 / saving 正在存 / offline 存不上去，会再试 / taken 别处接着玩了 / closed 退出了 */
-    uid: null, base: 0, dirty: false, lastSavedAt: 0, error: '',
+    uid: null, base: 0, dirty: false, lastSavedAt: 0, error: '', fork: null, lost: false,
     on: function (fn) { subs.push(fn); return function () { var i = subs.indexOf(fn); if (i >= 0) subs.splice(i, 1); }; },
   });
   function set(state, error) { CZ.state = state; CZ.error = error || ''; subs.slice().forEach(function (fn) { try { fn(CZ); } catch (e) { if (root.console) root.console.error(e); } }); }
@@ -45,9 +48,41 @@
   var prev = null;       /* 这台设备上刚关掉的那一页：{ page, until }，它在 until 以前写的都算自己人 */
   var timer = null, firstDirtyAt = 0, busy = null, retryMs = 0, token = '';
   var cacheKey = function () { return 'cz.cache.' + CZ.uid; };
-  function writeCache() { if (CZ.uid) lsSet(cacheKey(), JSON.stringify({ base: CZ.base, dirty: CZ.dirty, page: page, save: snapshot() })); }
+  function writeCache() { if (CZ.uid) lsSet(cacheKey(), JSON.stringify({ base: CZ.base, dirty: CZ.dirty, page: page, at: Date.now(), was: was, save: snapshot() })); }
   function readCache() { try { return JSON.parse(lsGet(cacheKey()) || 'null'); } catch (e) { return null; } }
   function dropCache() { var c = readCache(); if (!c || !c.page || c.page === page) lsDel(cacheKey()); } /* 同一台设备另一页写的备份不动 */
+  /* ---------- 两份进度 ---------- */
+  var was = '';          /* 上一次和云端一致时，名字、钱、经验、背包是什么样：岔开的那份要是跟它一样，就没什么可挑的 */
+  var forkKey = function () { return 'cz.fork.' + CZ.uid; };
+  function parse(save, k) { try { return JSON.parse(save[k]) || {}; } catch (e) { return {}; } }
+  function gist(save) { var s = parse(save, SAVE); return JSON.stringify([s.name, s.coins, s.xp, s.inv]); }
+  function brief(save, at) { var s = parse(save, SAVE); return { name: typeof s.name === 'string' ? s.name : '', coins: Math.max(0, Math.floor(Number(s.coins) || 0)), xp: Math.max(0, Math.floor(Number(s.xp) || 0)), at: at }; }
+  function readFork() { try { var f = JSON.parse(lsGet(forkKey()) || 'null'); return f && f.save && typeof f.save === 'object' ? f : null; } catch (e) { return null; } }
+  /* 把这台的那份收起来；值得问一句的话返回两份的样子 */
+  function fork(save, from, at, before, row) {
+    lsSet(forkKey(), JSON.stringify({ save: save, base: from, at: at, ask: true }));
+    return offer(before, row);
+  }
+  function offer(before, row) {
+    var f = readFork(), cloud = row && row.save && typeof row.save === 'object' ? row.save : {};
+    if (!f || !f.ask) return null;
+    if (Date.now() - f.base > FORK_MS || gist(f.save) === before || gist(f.save) === gist(cloud)) { settle(f); return null; }
+    var dev = String(row.device || '').split('.')[0] === device;
+    return { here: brief(f.save, f.at), there: brief(cloud, Number(row.saved_at) || 0), tab: dev };
+  }
+  function settle(f) { f.ask = false; delete f.pick; lsSet(forkKey(), JSON.stringify(f)); }
+  /* 挑好了：'here' 接着这台的那份，'there' 接着云端的。已经停下来的页面（taken）只记下来，刷新以后照办 */
+  CZ.keep = function (which) {
+    var f = readFork(); CZ.fork = null;
+    if (!f) return;
+    if (which !== 'here') { settle(f); return; }
+    if (CZ.state === 'taken') { f.pick = 'here'; lsSet(forkKey(), JSON.stringify(f)); return; }
+    var other = snapshot(), at = CZ.base;
+    takeSave(f.save);
+    var ops = parse(mem, OPS); var cut = f.base + (Array.isArray(ops.past) ? 0 : 300000); /* 老存档没记最近销过的账，不往前多看 */ ops.since = ops.since ? Math.min(ops.since, cut) : cut; mem[OPS] = JSON.stringify(ops);
+    lsSet(forkKey(), JSON.stringify({ save: other, base: at, at: at, ask: false }));
+    CZ.lost = false; was = ''; touch(); schedule(0);
+  };
   function ours(row, at) { return row.device === page || !!(prev && row.device === prev.page && at <= prev.until); }
   function snapshot() {
     var out = {}, k;
@@ -103,18 +138,19 @@
       OLD.forEach(lsDel);
       var base = row ? Number(row.saved_at) || 0 : 0, save = row && row.save && typeof row.save === 'object' ? row.save : {};
       var cache = readCache();
-      CZ.base = base; CZ.dirty = false; CZ.lost = false;
+      CZ.base = base; CZ.dirty = false; CZ.lost = false; CZ.fork = null; was = row ? gist(save) : '';
       prev = cache && typeof cache.page === 'string' && cache.page !== page ? { page: cache.page, until: Date.now() } : null;
       if (cache && cache.dirty && cache.save && typeof cache.save === 'object') {
         /* 上次关页面时没交上去的进度，云端又没人动过（或者最后写的就是那一页自己）：接着这一份，并马上补交 */
-        if (Number(cache.base) === base || (row && prev && base > Number(cache.base) && ours(row, base))) { save = cache.save; CZ.dirty = true; }
-        else if (row && String(row.device || '').split('.')[0] !== device) CZ.lost = true; /* 别的设备接着玩过了：这几步作废 */
-      }
+        if (Number(cache.base) === base || (row && prev && base > Number(cache.base) && ours(row, base))) { save = cache.save; CZ.dirty = true; was = typeof cache.was === 'string' ? cache.was : ''; }
+        else if (row) { CZ.lost = Date.now() - Number(cache.base) > FORK_MS && gist(cache.save) !== cache.was; CZ.fork = fork(cache.save, Number(cache.base) || 0, Number(cache.at) || Date.now(), cache.was, row); }
+      } else if (row) CZ.fork = offer('', row);   /* 上次停下来的时候还没挑，或者挑好了等着照办 */
       takeSave(save);
       CZ.isNew = !row && !CZ.dirty;
       writeCache();
       set('ready');
       if (CZ.dirty) { seq++; schedule(800); }
+      if (CZ.fork && readFork().pick === 'here') CZ.keep('here');
       return { ok: true, isNew: CZ.isNew };
     }, function (e) {
       set('idle', '存档没取回来');
@@ -124,13 +160,14 @@
   };
 
   /* ---------- 存 ---------- */
+  var taker = null;      /* 把这一页顶掉的那一份 */
   function conflict() {
     /* 没写进去：要么是关页面时那一下其实已经送到了，要么是别处写过了 */
     return fetchRow().then(function (row) {
       if (!row) { CZ.base = 0; return 'retry'; }
       var at = Number(row.saved_at) || 0;
       if (ours(row, at)) { CZ.base = at; return 'retry'; } /* 自己写的（关页面那一下、刷新前那一页的最后一下，或者超时了其实写进去了） */
-      return 'taken';
+      taker = row; return 'taken';
     });
   }
   function push() {
@@ -146,10 +183,10 @@
     busy = Promise.resolve(q).then(function (r) {
       if (r.error && String(r.error.code) !== '23505') throw r.error;
       if (r.error || !r.data || !r.data.length) return conflict();
-      CZ.base = stamp; return 'ok';
+      CZ.base = stamp; was = gist(save); return 'ok';
     }).then(function (how) {
       busy = null;
-      if (how === 'taken') { CZ.dirty = false; dropCache(); set('taken'); return false; }
+      if (how === 'taken') { CZ.fork = fork(snapshot(), CZ.base, Date.now(), was, taker); CZ.dirty = false; dropCache(); set('taken'); return false; }
       if (how === 'ok') {
         retryMs = 0; CZ.lastSavedAt = Date.now();
         if (mySeq === seq) { CZ.dirty = false; firstDirtyAt = 0; } else firstDirtyAt = Date.now();

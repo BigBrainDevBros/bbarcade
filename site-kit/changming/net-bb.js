@@ -18,6 +18,55 @@
   const timeout = (p, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms); Promise.resolve(p).then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); });
   const path = (uid, name) => 'data/users/' + uid + '/' + name;
 
+  /* ---------- 两台设备轮着玩 ----------
+     cloud-bb.js 写存档前发现别的设备写过，会先来这里问一声。没演完的一局用 mark() 认：id 是哪一局，sig 是演到了哪儿。 */
+  const cloud = BB.cloud, parse = j => { try { return j ? JSON.parse(j) : null; } catch (e) { return null; } };
+  const ahead = (a, b) => ((a.floor || 0) - (b.floor || 0)) || ((a.path || []).length - (b.path || []).length) || ((a.ms || 0) - (b.ms || 0));
+  /* 云端合好的戏牌：这台在等回信的时候可能又多演了一局，再并一次 */
+  cloud.onProfile = (sent, merged) => { N.profile = cloud.merge(sent, N.profile, merged); store.set('profile', N.profile); };
+  cloud.onRun = (mineJson, theirsJson, was) => {
+    const mine = mineJson ? cloud.mark(mineJson) : null, run = parse(theirsJson), theirs = okRun(run) ? cloud.mark(theirsJson) : null;
+    if (!mine) return !theirs || (was && was.id === theirs.id) ? 'write' : 'keep';      /* 这台演完了：别的设备新开的那一局不动 */
+    const idle = !!was && was.sig === mine.sig;                                          /* 这台没往下演过 */
+    if (!theirs) { if (idle && was.id === mine.id) { ask({ ended: true }); return 'keep'; } return 'write'; }
+    if (theirs.sig === mine.sig) return 'write';
+    if (theirs.id === mine.id && !idle && ahead(parse(mineJson), run) >= 0) return 'write';
+    ask({ guest: parse(mineJson), account: run, idle });
+    return 'keep';
+  };
+  /* 演到一半发现别的设备也演过：交给 gate.js 停下来（N.onFork）。没接 gate.js 就先不写云端，下次进门再问 */
+  let asking = false;
+  function ask(c) { if (asking || !N.onFork) return; asking = true; setTimeout(() => N.onFork(c), 0); }
+  /* 'here'：接着这台的，云端换成它；'there'：接着别处的，刷新以后从那儿演。没挑的那局收在 cm.run.other */
+  N.pickRun = (c, which) => {
+    asking = false;
+    if (which === 'here') { store.set('run.other', c.account); cloud.mine(); N.saveRun(store.get('run') || c.guest); return; }
+    if (c.ended) { store.del('run'); return; }
+    if (!c.idle) store.set('run.other', store.get('run') || c.guest);
+    store.set('run', c.account);
+  };
+  /* 进门时：这台上次留下的（l、base）和云端现在的（row）对一对 */
+  function reconcile(uid, l, base) {
+    const row = cloud.row(), b = base && base.uid === uid ? base : null;
+    if (!row) return;
+    if (b && l.profile && row.profile && Object.keys(row.profile).length) {
+      const m = cloud.merge(cloud.landed(b, row) ? row.profile : b.profile, l.profile, row.profile);
+      N.profile = Object.assign({}, N.profile, m); store.set('profile', N.profile);
+      if (['runs', 'wins', 'best', 'name', 'sigil'].some(k => m[k] !== row.profile[k])) store.set('behind', 1);
+    }
+    const run = store.get('run'), theirs = parse(row.run);
+    if (!okRun(run) || (b && (b.runAt === (Number(row.run_at) || 0) || cloud.landed(b, row, true)))) return;              /* 别的设备没写过：照旧，谁新用谁 */
+    if (root.CM.G && root.CM.G.run && !root.CM.G.run.over) { cloud.hold(b, row); return; }  /* 正演着：下次存的时候再对（见 onRun） */
+    const mine = cloud.mark(JSON.stringify(run)), same = b && b.run && b.run.id === mine.id;
+    if (!okRun(theirs)) { if (same && !row.run) store.del('run'); return; }               /* 这一局在别的设备上演完了 */
+    const t = cloud.mark(row.run);
+    if (t.id === mine.id) { if (b && (b.run && b.run.sig === mine.sig || ahead(theirs, run) > 0)) store.set('run', theirs); return; }
+    if (same) { store.set('run.other', run); store.set('run', theirs); return; }          /* 这台的旧局早收场了，别的设备开了新的 */
+    if (store.get('guest')) return;
+    N.runChoice = { guest: run, account: theirs, fork: true };
+    cloud.hold(b, row);
+  }
+
   N.displayName = () => N.profile.name || N.cleanName(A.name) || '无名氏';
 
   /* ---------- 这台设备上的存档归谁 ----------
@@ -56,7 +105,7 @@
   function settleOwner(uid) {
     const owner = store.get('owner');
     if (owner && owner !== uid) {
-      putStash(owner, { profile: store.get('profile'), run: store.get('run'), at: Date.now() });
+      putStash(owner, { profile: store.get('profile'), run: store.get('run'), base: store.get('base'), at: Date.now() });
       store.del('profile'); store.del('run'); store.del('owner');
     }
     if (!uid || owner === uid) return;
@@ -66,7 +115,7 @@
       store.del('profile'); store.del('run');
     }
     const st = stashes()[uid];
-    if (st) { if (st.profile) store.set('profile', st.profile); if (okRun(st.run)) store.set('run', st.run); store.set('behind', 1); putStash(uid, null); }
+    if (st) { if (st.profile) store.set('profile', st.profile); if (okRun(st.run)) store.set('run', st.run); if (st.base) store.set('base', st.base); store.set('behind', 1); putStash(uid, null); }
     store.set('owner', uid);
   }
   /* 这台设备上有没有还没并进账号的进度：登录页用它告诉玩家“这些会一起带进去” → { best, runs, run } 或 null */
@@ -84,6 +133,7 @@
   N.chooseRun = which => {
     const c = N.runChoice; if (!c) return;
     N.runChoice = null;
+    if (c.fork) { if (which === 'guest') { store.set('run.other', c.account); cloud.mine(); } else { store.set('run.other', c.guest); store.set('run', c.account); cloud.mine(); } }
     if (which === 'guest') adopt(c.guest);
     store.del('guest');
   };
@@ -111,16 +161,18 @@
     N.uid = null; N.user = null; N.cloudRead = false; N.cloudRun = null; N.runChoice = null; N.status = 'wait';
     settleOwner(uid);
     lastUid = uid; lastTry = Date.now();
+    const l = { profile: store.get('profile') }, base = store.get('base');
     await init0();
     if (!uid || !N.canCloud()) return;
     try {
+      reconcile(uid, l, base);
       await absorb(uid);
       /* 上次断网时没写上去的，现在补上 */
       if (store.get('behind')) {
         const l = store.get('run'), c = N.cloudRun && N.cloudRun.run;
         await timeout(N.db.doc(path(uid, 'profile')).set(Object.assign({}, N.profile)), 10000);
         if (N.profile.best > 0 || N.profile.daily) N.db.doc('board/' + uid).set(boardData()).catch(() => {});
-        if (okRun(l) && later(c, l) === l) N.saveRun(l);
+        if (okRun(l) && !N.runChoice && later(c, l) === l) N.saveRun(l);
         store.del('behind');
       }
     } catch (e) { N.status = 'local'; }

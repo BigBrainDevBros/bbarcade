@@ -1,5 +1,5 @@
-/* 账号：游客 → 说明 + 用户名 / 密码 + 登录 / 注册；已登录 → 名字 + 退出登录。底下一个回游戏厅的链接。
-   game.backend.account：{ status: 'guest'|'in', name, signIn, signUp, signOut }。
+/* 账号：游客 → 说明 + 用户名 / 密码 + 登录 / 注册；已登录 → 名字（能改） + 退出登录。底下一个回游戏厅的链接。
+   game.backend.account：{ status: 'guest'|'in', name, signIn, signUp, signOut, canRename, rename }。
    没有 BB.auth（单独打开游戏文件夹）时登录不了，只写一句“在 bbarcade.fun 上才能登录”。
    游客在本地模式下登录成功：配了 window.TOWN_SERVER 就 reload，按新身份重新进城；没配就提示联网存档还没开通。 */
 import { h, openPanel, uiIcon, button, sfx, currentPanel } from './core.js';
@@ -12,10 +12,10 @@ const errText = (r, fb) => (r && r.error ? (typeof r.error === 'string' ? r.erro
 
 export default function register(ui, game) {
   useCss();
-  const st = { user: '', err: '', busy: '', done: false };
+  const st = { user: '', err: '', busy: '', done: false, naming: false, neu: '' };
 
   ui.registerPanel('account', () => {
-    st.err = ''; st.busy = '';
+    st.err = ''; st.busy = ''; st.naming = false;
     return openPanel({ name: 'account', title: '账号', icon: 'user', width: 220, coins: false, cls: 'tn-b-account', render });
   });
   function rerender() { const p = currentPanel(); if (p && p.name === 'account') p.rerender(); }
@@ -42,7 +42,9 @@ export default function register(ui, game) {
       body.appendChild(h('div', { class: 'tn-card tn-b-who' },
         h('div', { class: 'tn-inset tn-b-uico' }, avatar()),
         h('div', { class: 'tn-col' }, h('span', { class: 'tn-muted tn-small' }, '已登录'), h('span', { class: 'tn-name' }, acc.name || game.state.name)),
+        acc.canRename && !st.naming ? h('button', { type: 'button', class: 'tn-b-pen', 'aria-label': '改用户名', title: '改用户名', onClick: () => { st.naming = true; st.neu = acc.name; st.err = ''; sfx('pencil'); rerender(); const i = document.querySelector('.tn-b-account [data-key="neu"]'); if (i) { i.focus(); i.select(); } } }) : null,
       ));
+      if (st.naming) { body.appendChild(rename(acc)); return; }
       if (B.mode === 'remote') body.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('check'), '进度存在服务器上，换台设备登录也在。'));
       else body.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('lock'), st.done || !window.TOWN_SERVER ? '登录好了。联网存档还没开通，现在的进度还是存在这台设备上。' : '进度现在还存在这台设备上。'));
       const out = button({ label: st.busy === 'out' ? '正在退出…' : '退出登录', kind: 'plain', disabled: !!st.busy, onClick: async () => {
@@ -66,8 +68,35 @@ export default function register(ui, game) {
     body.appendChild(h('a', { class: 'tn-b-home', href: '../' }, uiIcon('home'), h('span', null, '回游戏厅')));
   }
 
+  function rename(acc) {
+    const neu = h('input', { class: 'tn-b-input', type: 'text', autocomplete: 'username', placeholder: '新的用户名', 'aria-label': '新的用户名', value: st.neu, maxlength: 24, dataset: { key: 'neu' } });
+    const errEl = h('p', { class: 'tn-b-ferr tn-bad tn-small', role: 'alert' }, st.err);
+    neu.addEventListener('input', () => { st.neu = neu.value; if (st.err) { st.err = ''; errEl.textContent = ''; } });
+    neu.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); go(); } if (e.key === 'Escape') back(); });
+    const back = () => { st.naming = false; st.err = ''; rerender(); };
+    async function go() {
+      if (st.busy) return;
+      const name = neu.value.trim();
+      if (!name) { errEl.textContent = st.err = '先写上新名字'; neu.focus(); sfx('bad'); return; }
+      if (name === acc.name) return back();
+      st.busy = 'name'; st.err = ''; rerender();
+      let r;
+      try { r = await acc.rename(name); } catch (e) { r = { ok: false, error: '没连上，等会儿再试' }; }
+      st.busy = '';
+      if (r && r.ok) { st.naming = false; sfx('coin'); ui.toast('改好了，以后用“' + r.name + '”登录', 'good'); }
+      else { st.err = errText(r, '没改成'); sfx('bad'); }
+      rerender();
+    }
+    return h('form', { class: 'tn-b-form2', onSubmit: (e) => { e.preventDefault(); go(); } },
+      h('label', { class: 'tn-b-field2' }, uiIcon('user'), neu),
+      errEl,
+      h('div', { class: 'tn-b-btns' }, button({ label: '不改了', kind: 'plain', disabled: !!st.busy, onClick: back }), button({ label: st.busy ? '正在改…' : '就叫这个', disabled: !!st.busy, onClick: go })),
+      h('p', { class: 'tn-muted tn-small tn-b-fnote' }, '以后用新名字登录，密码和进度都不变。'),
+    );
+  }
+
   function form() {
-    const user = h('input', { class: 'tn-b-input', type: 'text', autocomplete: 'username', placeholder: '用户名', 'aria-label': '用户名', value: st.user, maxlength: 20, dataset: { key: 'user' } });
+    const user = h('input', { class: 'tn-b-input', type: 'text', autocomplete: 'username', placeholder: '用户名', 'aria-label': '用户名', value: st.user, maxlength: 24, dataset: { key: 'user' } });
     const pass = h('input', { class: 'tn-b-input', type: 'password', autocomplete: 'current-password', placeholder: '密码', 'aria-label': '密码', maxlength: 64, dataset: { key: 'pass' } });
     user.addEventListener('input', () => { st.user = user.value; if (st.err) { st.err = ''; errEl.textContent = ''; } });
     pass.addEventListener('input', () => { if (st.err) { st.err = ''; errEl.textContent = ''; } });

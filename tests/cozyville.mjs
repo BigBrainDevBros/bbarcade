@@ -82,8 +82,33 @@ ok(!(await p2.CZ.flush()) && p2.CZ.state === 'taken', '电脑上那页（旧的�
 ok(backend.rows[A1].save['town.save.v1'] === '{"coins":50}', '云端还是手机上的新进度');
 p2.CZ.storage.setItem('town.save.v1', '{"coins":7}'); await sleep(30);
 ok(backend.rows[A1].save['town.save.v1'] === '{"coins":50}' && !p2.CZ.dirty, '停下以后再改也不会往上写');
+ok(p2.CZ.fork && p2.CZ.fork.here.coins === 6 && p2.CZ.fork.there.coins === 50, '停下来的那页：摆出两份进度');
 let p4 = page(pc, A1); r = await p4.CZ.open();
-ok(r.ok && p4.CZ.storage.getItem('town.save.v1') === '{"coins":50}', '电脑刷新以后接着最新的玩');
+ok(r.ok && p4.CZ.storage.getItem('town.save.v1') === '{"coins":50}' && p4.CZ.fork && p4.CZ.fork.here.coins === 6, '没挑就刷新：先用最新的，再问一次');
+p4.CZ.keep('there');
+
+console.log('挑这台的那份：写回云端，别的设备跟着停下来挑');
+{
+  const A4 = 'aaaaaaaa-0000-4000-8000-000000000004', at = (n) => JSON.stringify({ name: '阿明', coins: n, xp: n, inv: { wood: n } }), S1 = 'town.save.v1';
+  const m = device(), w = device(), a = page(m, A4); await a.CZ.open(); a.CZ.storage.setItem(S1, at(10)); await a.CZ.flush(); const from = a.CZ.base;
+  const b = page(w, A4); await b.CZ.open(); b.CZ.storage.setItem(S1, at(30)); await b.CZ.flush();
+  a.CZ.storage.setItem(S1, at(25)); ok(!(await a.CZ.flush()) && a.CZ.state === 'taken' && a.CZ.fork.here.xp === 25, '旧的那页停下来');
+  a.CZ.keep('here'); const a2 = page(m, A4); await a2.CZ.open();   /* 界面在挑好以后刷新 */
+  ok(!a2.CZ.fork && a2.CZ.storage.getItem(S1) === at(25) && a2.CZ.dirty, '挑这台的：刷新以后就是这份，不再问');
+  ok(JSON.parse(a2.CZ.storage.getItem('town.ops.v1')).since === from + 300000, '记下是从哪一刻岔开的');
+  ok(await a2.CZ.flush() && backend.rows[A4].save[S1] === at(25), '云端换成这份');
+  ok(JSON.parse(m.getItem('cz.fork.' + A4)).save[S1] === at(30), '没挑的那份在这台设备上留着备份');
+  b.CZ.storage.setItem(S1, at(31)); ok(!(await b.CZ.flush()) && b.CZ.state === 'taken' && b.CZ.fork.here.xp === 31 && b.CZ.fork.there.xp === 25, '另一台还开着的：也停下来挑，不会悄悄盖回去');
+  /* 只差走路、看信这种小事：不拿来问 */
+  b.CZ.keep('there'); const c = page(w, A4); await c.CZ.open(); const e = page(m, A4); await e.CZ.open();
+  c.CZ.storage.setItem('town.settings.v1', '1'); await c.CZ.flush(); e.CZ.storage.setItem('town.settings.v1', '2'); await e.CZ.flush();
+  ok(e.CZ.state === 'taken' && !e.CZ.fork, '钱、经验、背包都没变：不摆两份，直接接着最新的');
+  /* 岔开超过两天：库里的账已经清掉了，只能以云端为准 */
+  const f = page(m, A4); await f.CZ.open(); backend.offline = true; f.CZ.storage.setItem(S1, at(70)); await f.CZ.flush(); backend.offline = false;
+  const k = 'cz.cache.' + A4, old = JSON.parse(m.getItem(k)); old.base -= 3 * 86400000; m.setItem(k, JSON.stringify(old));
+  const g = page(w, A4); await g.CZ.open(); g.CZ.storage.setItem(S1, at(40)); await g.CZ.flush();
+  const h = page(m, A4); await h.CZ.open(); ok(!h.CZ.fork && h.CZ.lost && h.CZ.storage.getItem(S1) === at(40), '岔开超过两天：接着云端的，并且说一声');
+}
 
 console.log('断网：进度留在这台设备上，连上以后补交');
 backend.offline = true;
@@ -96,7 +121,7 @@ ok(await p5.CZ.flush() && backend.rows[A1].save['town.save.v1'] === '{"coins":60
 /* 断网期间别处又玩过：这台设备上没交的那一份作废，以云端为准 */
 backend.offline = true; p5.CZ.storage.setItem('town.save.v1', '{"coins":61}'); await p5.CZ.flush(); backend.offline = false;
 let p6 = page(phone, A1); await p6.CZ.open(); p6.CZ.storage.setItem('town.save.v1', '{"coins":99}'); await p6.CZ.flush();
-let p7 = page(pc, A1); r = await p7.CZ.open();
+let p7 = page(pc, A1); r = await p7.CZ.open(); if (p7.CZ.fork) p7.CZ.keep('there');
 ok(r.ok && p7.CZ.storage.getItem('town.save.v1') === '{"coins":99}' && !p7.CZ.dirty, '断网时别处玩过：以云端的新进度为准');
 backend.offline = true; let p8 = page(device(), A1); r = await p8.CZ.open(); backend.offline = false;
 ok(!r.ok && p8.CZ.state !== 'ready', '取不回存档就不开始（不会拿空白进度盖掉云端）');
@@ -121,7 +146,9 @@ console.log('刷新得快、关页面那一下来得晚：不误报，也不丢'
   const c = page(d, A3); await c.CZ.open(); backend.offline = true; c.CZ.storage.setItem('town.save.v1', '{"coins":9}'); await c.CZ.flush(); backend.offline = false;
   const ph = page(device(), A3); await ph.CZ.open(); ph.CZ.storage.setItem('town.save.v1', '{"coins":20}'); await ph.CZ.flush();
   const e = page(d, A3); await e.CZ.open();
-  ok(e.CZ.storage.getItem('town.save.v1') === '{"coins":20}' && e.CZ.lost === true, '断网时玩的几步被别的设备盖过去：用新的，并且说一声');
+  ok(e.CZ.storage.getItem('town.save.v1') === '{"coins":20}' && !e.CZ.lost && e.CZ.fork && e.CZ.fork.here.coins === 9 && e.CZ.fork.there.coins === 20 && !e.CZ.fork.tab, '断网时玩了几步、别的设备又接着玩了：两份都在，等玩家挑');
+  e.CZ.keep('there'); ok(!e.CZ.dirty && e.CZ.storage.getItem('town.save.v1') === '{"coins":20}' && !e.CZ.fork, '挑别处那份：接着云端的');
+  const e2 = page(d, A3); await e2.CZ.open(); ok(!e2.CZ.fork, '挑过了就不再问');
   const g = page(device(), A3); await g.CZ.open(); ok(!g.CZ.lost, '没丢东西的时候不说');
   sent.length = 0; withFetch(g); g.CZ._debug.leaveTown();
   ok(sent.length === 1 && /cz_players\?uid=eq\./.test(sent[0].u) && sent[0].o.method === 'PATCH' && sent[0].o.keepalive && sent[0].o.body === '{"scene":""}', '关页面时告诉同镇的人“我走了”');
@@ -220,6 +247,25 @@ if (process.argv[3]) {
     await until(() => f.querySelector('.cz-err').textContent, '报错'); ok(/不对/.test(f.querySelector('.cz-err').textContent) && !entered, '密码不对：进不去');
     p2.value = 'secret-123'; f.querySelectorAll('button')[1].click(); ok(await until(() => entered, '登录后进城'), '密码对了：进城'); }
   w.close();
+  console.log('两台设备都玩过：进城前挑一份');
+  {
+    const lv = fs.readFileSync(path.join(SITE, 'zhapiville', 'src', 'data', 'content.js'), 'utf8').match(/LEVELS\s*=\s*\[([\d,\s]+)\]/), mine = fs.readFileSync(path.join(SITE, 'zhapiville', 'gate.js'), 'utf8').match(/var LV = \[([\d,\s]+)\]/), nums = (m) => m[1].split(',').map(Number).join();
+    ok(lv && mine && nums(lv) === nums(mine), '牌子上的等级和游戏里的算法一样');
+    const S1 = 'town.save.v1', sv = (n) => JSON.stringify({ name: '小镇测试', coins: n, xp: n, inv: { wood: n } });
+    const play = async (choose) => {
+      const uid = JSON.parse(session).user.id, row = fake.tables.cz_saves[uid] = { user_id: uid }; row.save = { [S1]: sv(300) }; row.saved_at = Date.now() - 60000; row.device = 'other.1';
+      const s = await open('/zhapiville/', { 'bb.auth': session, ['cz.cache.' + uid]: JSON.stringify({ base: row.saved_at - 600000, dirty: true, page: 'old', at: Date.now() - 700000, was: '[]', save: { [S1]: sv(130) } }) });
+      let go = false; s.CZ.gate().then(() => { go = true; });
+      ok(await until(() => s.document.querySelectorAll('.cz-fork .cz-pick').length === 2, '两块牌子') && !go, '两块牌子摆出来，没挑之前游戏不开始');
+      const t = [...s.document.querySelectorAll('.cz-pick')].map((b) => b.textContent.replace(/\s+/g, ''));
+      ok(/这台设备/.test(t[0]) && /4级/.test(t[0].replace(/\s/g, '')) && /130/.test(t[0]) && /别的设备/.test(t[1]) && /300/.test(t[1]), '牌子上写着哪台设备、几级、多少钱');
+      s.document.querySelector(`.cz-pick[data-pick="${choose}"]`).click();
+      ok(await until(() => go, '进城') && s.CZ.storage.getItem(S1) === sv(choose === 'here' ? 130 : 300), '挑' + (choose === 'here' ? '这台' : '别处') + '的：就接着那一份');
+      if (choose === 'here') ok(await until(() => fake.tables.cz_saves[uid].save[S1] === sv(130), '写回云端'), '挑这台的：云端也换成这一份');
+      s.close();
+    };
+    await play('there'); await play('here');
+  }
   console.log('新来的起名字、有新版本');
   {
     const verFile = path.join(SITE, 'zhapiville', 'version.json'), verNow = JSON.parse(fs.readFileSync(verFile, 'utf8'));

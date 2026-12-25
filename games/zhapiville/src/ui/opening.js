@@ -222,7 +222,7 @@ export function playOpening(game, o) {
     const have = game.state && game.state.name;
     if (shown) { form = { el: h('div', { class: 'tn-op-name' }, h('b', { class: 'tn-op-read' }, have && have !== '新来的' ? have : '')), width: () => -1 }; seat.appendChild(form.el); return; }
     skipB.hidden = true;
-    const input = h('input', { class: 'tn-op-in', type: 'text', maxlength: '12', autocomplete: 'off', spellcheck: 'false', 'aria-label': '门牌上写什么名字', placeholder: '写上你的名字', value: String(window.TOWN_LOGIN || '').slice(0, 12) });
+    const input = h('input', { class: 'tn-op-in', type: 'text', maxlength: '24', autocomplete: 'off', spellcheck: 'false', 'aria-label': '门牌上写什么名字', placeholder: '写上你的名字', value: String(window.TOWN_LOGIN || '').slice(0, 24) });
     const bad = h('p', { class: 'tn-op-bad', role: 'alert', hidden: true });
     const dice = h('button', { type: 'button', class: 'tn-step-b tn-op-dice', 'aria-label': '随便起一个' }, uiIcon('pix:dice'));
     const ok = button({ label: '就叫这个', icon: 'check', class: 'tn-op-ok', onClick: () => give() });

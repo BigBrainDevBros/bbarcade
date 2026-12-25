@@ -67,7 +67,7 @@ export default function register(ui, game) {
       list.forEach((x, i) => box.appendChild(h('div', { class: ['tn-v-rrow', x.me && 'me', i < 3 && x.score > 0 && 'top'] },
         rankNo(i, x.score),
         h('span', { class: 'tn-inset tn-v-rava' }, avatar(x.me ? game.state.look : x.look)),
-        h('span', { class: 'tn-v-rname' }, x.me ? game.state.name : x.name, x.me ? badge('我') : null),
+        h('span', { class: 'tn-v-rname' }, h('span', { class: 'tn-v-rn' }, x.me ? game.state.name : x.name), x.me ? badge('我') : null),
         h('span', { class: 'tn-gap' }),
         i === 0 && x.score > 0 ? itemIcon('f_trophy') : null,
         h('b', { class: 'tn-num tn-v-rscore' }, num(x.score)))));

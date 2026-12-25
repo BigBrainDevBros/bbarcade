@@ -136,7 +136,7 @@ if (CASE === 'step') {
   const lines = []; for (let i = 0; i < 5; i++) { await hit('Space'); await go(120); lines.push(shot() === 'letter' ? $$('.tn-ls-l.on').length : 'x'); }
   ok(lines.includes(1) && lines.includes(2) && lines.includes(3) && lines.includes(4) && $$('.tn-ls-l').map((x) => x.textContent).join() === C.STORY[0].text.join(), '信一句一句出来，四句一句不落 ' + lines);
   for (let i = 0; i < 3 && shot() === 'letter'; i++) { await hit('Space'); await go(120); } await go(700);
-  const box = $('.tn-op-in'); ok(shot() === 'name' && box && box.value === '小溪' && +box.getAttribute('maxlength') === 12 && doc.activeElement === box, '写门牌：先垫着登录名，最长十二个字，光标在里面');
+  const box = $('.tn-op-in'); ok(shot() === 'name' && box && box.value === '小溪' && +box.getAttribute('maxlength') === 24 && doc.activeElement === box, '写门牌：先垫着登录名，最长二十四个字，光标在里面');
   ok(!game.acts.includes('set_name') && game.state.name === '新来的', '没点头之前不会自己用登录名');
   await hit('KeyB'); await hit('Space'); await hit('Escape'); await go(200); ok(shot() === 'name' && !$('.tn-panel') && !game.acts.some((a) => a !== 'set_look'), '在框里打字：不会开背包，也不会跳走');
   type(''); await hit('Enter'); await go(100); ok(shot() === 'name' && !$('.tn-op-bad').hidden, '空着不行：「' + $('.tn-op-bad').textContent + '」');

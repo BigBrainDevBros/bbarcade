@@ -28,23 +28,36 @@
   };
 
   /* ---------- 戏牌 ---------- */
-  let card = null;
+  let card = null, naming = null; /* naming：正在改用户名时框里的字和提示 { v, err, busy } */
   UI.showProfile = () => {
     const p = N.profile;
-    const acct = () => `<div class="field"><label>账号</label><b style="flex:1;font-family:var(--f-title);font-weight:400;font-size:1.1em;letter-spacing:.1em;color:#ffe6ad">${esc(A.name)}</b><button class="btn ghost small" data-act="pf-out">退出</button></div>`;
+    naming = null;
+    const acct = () => naming ? `<div class="field"><label for="pf-user">用户名</label><input id="pf-user" maxlength="24" value="${esc(naming.v)}" autocomplete="username" autocapitalize="off" spellcheck="false"><button class="btn small" data-act="pf-rename"${naming.busy ? ' disabled' : ''}>${naming.busy ? '稍等…' : '改'}</button></div>
+      <div class="note${naming.err ? ' warn' : ''}" role="alert">${esc(naming.err || '以后用新名字登录，密码和戏牌都不变。')}</div>` : `<div class="field"><label>账号</label><b style="flex:1;font-family:var(--f-title);font-weight:400;font-size:1.1em;letter-spacing:.1em;color:#ffe6ad">${esc(A.name)}</b>${A.rename ? '<button class="btn ghost small" data-act="pf-name-edit">改名</button>' : ''}<button class="btn ghost small" data-act="pf-out">退出</button></div>`;
     const html = () => UI.sheet({ cls: 'narrow', title: '戏牌', brush: true, x: true, body: `
       ${acct()}
-      <div class="field"><label for="pf-name">艺名</label><input id="pf-name" maxlength="12" value="${esc(p.name)}" placeholder="${esc(N.cleanName(A.name) || '无名氏')}" autocomplete="off"></div>
+      <div class="field"><label for="pf-name">艺名</label><input id="pf-name" maxlength="24" value="${esc(p.name)}" placeholder="${esc(N.cleanName(A.name) || '无名氏')}" autocomplete="off"></div>
       <div class="field"><label>印记</label><div class="sigils">${N.SIGILS.map(g => `<button data-act="sig" data-g="${g}" class="${g === p.sigil ? 'on' : ''}">${g}</button>`).join('')}</div></div>
       <div class="statgrid" style="grid-template-columns:repeat(3,1fr)"><div><b>${p.runs}</b><span>演过几局</span></div><div><b>${p.wins}</b><span>演到底</span></div><div><b>${p.best}</b><span>最高得分</span></div></div>
       ${UI.accountNote()}`, foot: `<button class="btn" data-act="pf-save">记下</button>` });
     const el = UI.openOv(html(), { onClose() { if (card === el) card = null; } });
     card = el;
-    const redraw = () => { const i = $('#pf-name', el), v = i ? i.value : null; el.innerHTML = html(); if (v != null) $('#pf-name', el).value = v; };
+    const redraw = () => { const i = $('#pf-name', el), v = i ? i.value : null, u = $('#pf-user', el); if (u && naming) naming.v = u.value; el.innerHTML = html(); if (v != null) $('#pf-name', el).value = v; };
     el._redraw = redraw;
     el._acts = {
       sig(b) { N.profile.sigil = b.dataset.g; redraw(); },
       'pf-save'() { N.profile.name = N.cleanName($('#pf-name', el).value); N.saveProfile(); UI.closeOv(el); UI.toast('戏牌记下了'); },
+      'pf-name-edit'() { naming = { v: A.name, err: '', busy: false }; redraw(); const i = $('#pf-user', el); if (i) { i.focus(); i.select(); } },
+      async 'pf-rename'() {
+        const i = $('#pf-user', el), v = i.value.trim(); if (naming.busy) return;
+        if (v === A.name) { naming = null; redraw(); return; }
+        const me = naming; me.busy = true; me.err = ''; redraw();
+        const r = await A.rename(v);
+        if (naming !== me) return;
+        me.busy = false;
+        if (r.ok) { naming = null; N.saveProfile(); UI.toast('改好了，以后用新名字登录'); } else me.err = r.error; /* 存一次戏牌：没填艺名的，榜上的名字跟着换 */
+        if (card === el) redraw();
+      },
       async 'pf-out'(b) {
         if (!(await UI.confirmBox('退出账号', '退出后，这台设备上不再留着你的戏牌和进度。它们都在云端，下次登录就回来。', '退出', '留着'))) return;
         b.disabled = true;

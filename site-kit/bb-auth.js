@@ -13,6 +13,8 @@
      BB.auth.ready    恢复完登录状态后兑现的 Promise
      BB.auth.on(fn)   登录状态变了就调用 fn()，返回取消函数
      BB.auth.signIn(name, pass) / signUp(name, pass) → Promise<{ ok, error }>，error 是可以直接给玩家看的话
+     BB.auth.rename(name) → Promise<{ ok, name, error }>：改用户名（supabase/bb-rename.sql）。账号编号和密码不变，存档都在；三个游戏一起换
+     BB.auth.was      上一次改名之前的用户名，没改过是 ''
      BB.auth.signOut() → Promise
      BB.auth.nameError(name) → 用户名不合规时返回原因，合规返回 '' */
 (function (root) {
@@ -22,28 +24,49 @@
   var lib = root.supabase;
   var subs = [];
   var readyDone = null;
-  var A = (BB.auth = { status: 'wait', client: null, user: null, name: '' });
+  var A = (BB.auth = { status: 'wait', client: null, user: null, name: '', was: '' });
   A.ready = new Promise(function (res) { readyDone = res; });
   A.on = function (fn) { subs.push(fn); return function () { var i = subs.indexOf(fn); if (i >= 0) subs.splice(i, 1); }; };
   function emit() { subs.slice().forEach(function (fn) { try { fn(); } catch (e) { if (root.console) root.console.error(e); } }); }
 
-  /* ---- 用户名：2 到 16 个字符，字母、数字、下划线、汉字；不分大小写。和 FaceOff 相同 ---- */
+  /* ---- 用户名：2 到 24 个字符，字母、数字、下划线、汉字；不分大小写。和 FaceOff 相同 ---- */
   function cleanName(n) { return String(n == null ? '' : n).trim(); }
+  /* 长名字（老写法超过 62 个字符，比如 13 个以上的汉字）换成 'q-' 加指纹（SHA-256 前 40 位十六进制）。
+     老写法放得下的一律照老写法，所以以前注册的名字地址一个都不变 */
+  function digest(s) {
+    var K = [], H = [], n = 2, i, j, t, frac = function (x) { return ((x - Math.floor(x)) * 4294967296) | 0; };
+    for (; K.length < 64; n++) { for (j = 2; j * j <= n && n % j; j++); if (j * j > n) { if (H.length < 8) H.push(frac(Math.pow(n, 1 / 2))); K.push(frac(Math.pow(n, 1 / 3))); } }
+    var b = unescape(encodeURIComponent(s)), len = b.length, w = [];
+    for (i = 0; i < len; i++) w[i >> 2] |= b.charCodeAt(i) << (24 - i % 4 * 8);
+    w[len >> 2] |= 128 << (24 - len % 4 * 8);
+    var end = ((len + 8) >> 6) * 16 + 15; w[end] = len * 8;
+    var rot = function (x, k) { return (x >>> k) | (x << (32 - k)); };
+    for (i = 0; i <= end; i += 16) {
+      var W = [], h = H.slice();
+      for (j = 0; j < 64; j++) {
+        if (j < 16) W[j] = w[i + j] | 0;
+        else { var x = W[j - 15], y = W[j - 2]; W[j] = (W[j - 16] + (rot(x, 7) ^ rot(x, 18) ^ (x >>> 3)) + W[j - 7] + (rot(y, 17) ^ rot(y, 19) ^ (y >>> 10))) | 0; }
+        t = (h[7] + (rot(h[4], 6) ^ rot(h[4], 11) ^ rot(h[4], 25)) + ((h[4] & h[5]) ^ (~h[4] & h[6])) + K[j] + W[j]) | 0;
+        h = [(t + (rot(h[0], 2) ^ rot(h[0], 13) ^ rot(h[0], 22)) + ((h[0] & h[1]) ^ (h[0] & h[2]) ^ (h[1] & h[2]))) | 0, h[0], h[1], h[2], (h[3] + t) | 0, h[4], h[5], h[6]];
+      }
+      for (j = 0; j < 8; j++) H[j] = (H[j] + h[j]) | 0;
+    }
+    return H.map(function (v) { return ('0000000' + (v >>> 0).toString(16)).slice(-8); }).join('');
+  }
   function local(n) {
     var s = cleanName(n).toLowerCase(), out = 'p-';
     for (var i = 0; i < s.length; i++) {
       var c = s.charAt(i);
       out += /[a-z0-9]/.test(c) ? c : '_' + ('0000' + s.charCodeAt(i).toString(16)).slice(-4);
     }
-    return out;
+    return out.length > 62 ? 'q-' + digest(s).slice(0, 40) : out;
   }
   function emailFor(n, k) { return local(n) + '@' + cfg.domains[k || 0]; }
   function nameError(n) {
     n = cleanName(n);
     if (n.length < 2) return '用户名至少 2 个字符';
-    if (n.length > 16) return '用户名最多 16 个字符';
+    if (n.length > 24) return '用户名最多 24 个字符';
     if (!/^[A-Za-z0-9_一-鿿]+$/.test(n)) return '用户名只能用字母、数字、下划线和汉字';
-    if (local(n).length > 62) return '用户名太长（汉字最多 12 个）';
     return '';
   }
   A.nameError = nameError;
@@ -55,6 +78,7 @@
   function message(e) {
     var c = codeOf(e), raw = String((e && e.message) || '');
     if (c === 'user_already_exists' || /already registered/i.test(raw)) return '这个用户名已经被注册了';
+    if (/database error saving/i.test(raw)) return '这个用户名刚有人用过，换一个吧';
     if (c === 'invalid_credentials' || /invalid login/i.test(raw)) return '用户名或密码不对';
     if (c === 'weak_password') return '密码太短，至少 6 位';
     if ((e && e.status === 429) || /rate limit/i.test(c + raw)) return '操作太频繁，过一会儿再试';
@@ -68,6 +92,7 @@
     A.status = 'off';
     A.nameAllowed = function () { return Promise.resolve(null); };
     A.signIn = A.signUp = function () { return Promise.resolve(fail('账号服务没有加载出来，刷新页面再试。', 'off')); };
+    A.rename = function () { return Promise.resolve(fail('账号服务没有加载出来，刷新页面再试。', 'off')); };
     A.signOut = function () { return Promise.resolve(); };
     readyDone();
     return;
@@ -90,12 +115,13 @@
 
   function apply(session) {
     var u = session && session.user ? session.user : null;
-    var before = (A.user ? A.user.id : '') + '|' + A.status;
+    var key = function () { return (A.user ? A.user.id : '') + '|' + A.status + '|' + A.name; }, before = key();
     A.user = u ? { id: String(u.id) } : null;
     A.name = u ? cleanName((u.user_metadata || {}).username) || '玩家' : '';
+    A.was = u ? cleanName((u.user_metadata || {}).was) : '';
     A.status = u ? 'in' : 'out';
     readyDone();
-    if (before !== (A.user ? A.user.id : '') + '|' + A.status) emit();
+    if (before !== key()) emit();
   }
   /* 回调里不直接调用 supabase 的方法（官方提醒会卡死），只记下状态 */
   sb.auth.onAuthStateChange(function (event, session) { setTimeout(function () { apply(session); }, 0); });
@@ -143,6 +169,27 @@
       return { ok: true };
     }, function (e) { return fail(message(e), codeOf(e)); });
   };
+
+  /* 改用户名。数据库那边一次换好登录地址和资料行；这边再换一张新的登录凭证，名字就到处都是新的了 */
+  var WHY = { auth: '登录过期了，重新登录一次再改', bad: '用户名只能用字母、数字、下划线和汉字，2 到 24 个', name: '这个名字不能用，换一个吧', taken: '这个用户名已经有人用了' };
+  A.rename = function (name) {
+    name = cleanName(name);
+    var bad = nameError(name); if (bad) return Promise.resolve(fail(bad, 'bad'));
+    if (!A.user) return Promise.resolve(fail(WHY.auth, 'auth'));
+    var uid = A.user.id;
+    return Promise.resolve(sb.rpc('bb_rename', { p_name: name })).then(function (r) {
+      if (r.error) return fail(isNet(r.error) || r.status === 0 ? '没连上，名字还没改，等会儿再试' : r.status === 404 || codeOf(r.error) === 'PGRST202' ? '改名还没开通，过一阵再来' : message(r.error), codeOf(r.error));
+      var d = r.data || {};
+      if (!d.ok) return fail(d.code === 'often' ? '30 天里最多改 3 次，' + day(d.next) + '以后再来' : WHY[d.code] || '没改成，再试一次', d.code);
+      var show = function (s) {
+        if (s && s.user && String(s.user.id) === uid) apply(s);
+        if (A.user && A.user.id === uid && A.name !== d.name) { A.was = d.old; A.name = d.name; emit(); }
+        return { ok: true, name: d.name, old: d.old };
+      };
+      return sb.auth.refreshSession().then(function (x) { return show(x && x.data ? x.data.session : null); }, function () { return show(null); });
+    }, function () { return fail('没连上，名字还没改，等会儿再试', 'net'); });
+  };
+  function day(t) { var d = new Date(t); return isNaN(d) ? '过几天' : (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; }
 
   /* 只退出这台设备上的 bbarcade；不动这个账号在别处（比如 FaceOff）的登录 */
   A.signOut = function () {

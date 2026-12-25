@@ -82,7 +82,7 @@ export default function register(ui, game) {
 
       // ---------------- 右：名字 + 五行
       const right = h('div', { class: 'tn-b-lookright' });
-      const input = h('input', { class: 'tn-b-input tn-b-name', type: 'text', maxlength: 12, value: draft.name, placeholder: '起个名字', 'aria-label': '名字', dataset: { key: 'name' } });
+      const input = h('input', { class: 'tn-b-input tn-b-name', type: 'text', maxlength: 24, value: draft.name, placeholder: '起个名字', 'aria-label': '名字', dataset: { key: 'name' } });
       if (locked) { input.readOnly = true; input.classList.add('ro'); }
       input.addEventListener('input', () => { draft.name = input.value; });
       input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') input.blur(); });
