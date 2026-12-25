@@ -189,6 +189,22 @@ let host;
   const ms = await p.b.town.members(); ok(!ms.some((m) => m.name === '号太大') && ms.some((m) => m.slot === 25), '号大得离谱的不算；眼下排法里没有房子的号还在名单里（换回排法就又有了）');
 }
 
+section('拿以前版本的老存档试搬家');
+{
+  /* zhapiville-oldsaves.json：上一个大版本里真的一天一天玩出来的四份。每份开两个人，一个搬、一个不搬，最后除了门牌该一模一样 */
+  const OLD = JSON.parse(fs.readFileSync(new URL('./zhapiville-oldsaves.json', import.meta.url), 'utf8')), bare = (s, un) => JSON.stringify(s, (k, v) => (['town', 'slot', 'uid', 'rev'].includes(k) || (typeof v === 'number' && v > 1.7e12) ? un : v));
+  for (const [i, { st, now, note }] of Object.values(OLD).entries()) {
+    fresh({ maxSlot: 409 }); fill('T1', seq(0, 9)); clock.now = Math.max(clock.now, now); const l = [];
+    for (const go of [true, false]) {
+      const [u] = fill('T2', [go ? 3 : 4], { plot: st.plot, home: st.home.items }), had = JSON.parse(JSON.stringify(st)); Object.assign(had, { uid: u, town: 'T2', slot: go ? 3 : 4 }); let p = await enter({ uid: u, storage: device({ 'town.save.v1': had }) }); await run(3000);
+      const row = () => JSON.stringify([p.row().plot, p.row().home]), was = row(), first = bare(p.st); const move = async (town, slot) => { p.b.destroy(); if (go) Object.assign(p.row(), { town, slot }); p = await enter({ uid: u, storage: p.storage }); await run(3000); };
+      await move('T1', 10); const at1 = p.st.town + p.st.slot, mid = bare(p.st), r1 = row(); await move('T2', 3); l.push({ at1, at2: p.st.town + p.st.slot, first, mid, end: bare(p.st), same: was === r1 && r1 === row(), items: p.st.home.items.length, cells: Object.keys(p.st.plot.cells).length, errs: p.log.errors.length, coins: p.st.coins });
+    }
+    const [a, b] = l; ok(a.at1 === 'T110' && a.at2 === 'T23' && b.at1 === 'T24' && !a.errs, note + '：搬到第一条街 1 号，再搬回 T2 4 号');
+    ok(a.mid === a.first && a.end === a.first && a.end === b.end && a.same && a.items === st.home.items.length && a.cells === Object.keys(st.plot.cells).length && a.coins === st.coins, `  地里 ${a.cells} 格、屋里 ${a.items} 件、${a.coins} 铜板，存档从头到尾和没搬的人一样`);
+  }
+}
+
 section('并镇的时候人正在玩');
 {
   fresh({ maxSlot: 409 }); fill('T1', seq(0, 9)); const [u] = fill('T2', [4]); const save = { ...RICH, town: 'T2', slot: 4, plot: { cells: { '2,3': { tilled: true, wetUntil: 0, crop: { id: 'turnip', plantedAt: clock.now, at: clock.now, grown: 0, harvests: 0 } } } } };
