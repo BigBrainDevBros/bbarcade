@@ -8,6 +8,7 @@
   'use strict';
   var B = root.__backend;
   var later = function (v, ms) { return new Promise(function (res) { setTimeout(function () { res(v); }, ms || 1); }); };
+  function stamp() { B.stampN = (B.stampN || 0) + 1; return '2026-12-25T00:00:00.' + ('00000' + B.stampN).slice(-6) + '+00:00'; } /* cm_touch() 盖的时间 */
   function net() { if (B.offline) { var e = new TypeError('fetch failed'); e.name = 'AuthRetryableFetchError'; e.status = 0; throw e; } }
   function createClient(url, key, opts) {
     var skey = (opts && opts.auth && opts.auth.storageKey) || 'sb';
@@ -75,23 +76,26 @@
           return later().then(function () {
             net(); B.calls.push([up ? 'upsert' : 'select', table]);
             if (!t) return { data: null, error: { code: '42P01', message: 'no table' } };
+            if (table === 'cm_saves') Object.keys(t).forEach(function (k) { if (!t[k].updated_at) t[k].updated_at = stamp(); }); /* 测试直接塞进来的行 */
             if (up) {
               if (!uid() || up.user_id !== uid()) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } };
               if (table === 'cm_board' && (up.best < 0 || up.best > 99999)) return { data: null, error: { code: '23514', message: 'check' } };
-              t[up.user_id] = Object.assign({}, t[up.user_id] || {}, up);
+              t[up.user_id] = Object.assign({}, t[up.user_id] || {}, up, { updated_at: stamp() });
               return { data: null, error: null };
             }
             /* cz_saves（《小城》）：只有本人能读、能插入、能改自己那一行；不能删 */
             if (ins) {
               if (!uid() || ins.user_id !== uid()) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } };
               if (t[ins.user_id]) return { data: null, error: { code: '23505', message: 'duplicate key' } };
-              t[ins.user_id] = JSON.parse(JSON.stringify(ins));
-              return { data: [JSON.parse(JSON.stringify(ins))], error: null };
+              t[ins.user_id] = JSON.parse(JSON.stringify(ins)); if (table === 'cm_saves') t[ins.user_id] = Object.assign({ profile: {}, run: null, run_at: 0 }, t[ins.user_id], { updated_at: stamp() });
+              if (B.loseReply) { B.loseReply = false; return { data: null, error: { message: 'TypeError: fetch failed' } }; }
+              return { data: [JSON.parse(JSON.stringify(t[ins.user_id]))], error: null };
             }
             if (upd) {
               var hit = Object.keys(t).map(function (k) { return t[k]; }).filter(function (r) { return r.user_id === uid(); });
               f.forEach(function (fn) { hit = hit.filter(fn); });
-              hit.forEach(function (r) { Object.assign(r, JSON.parse(JSON.stringify(upd))); });
+              hit.forEach(function (r) { Object.assign(r, JSON.parse(JSON.stringify(upd))); if (table === 'cm_saves') r.updated_at = stamp(); });
+              if (B.loseReply && hit.length) { B.loseReply = false; return { data: null, error: { message: 'TypeError: fetch failed' } }; }
               return { data: JSON.parse(JSON.stringify(hit)), error: null };
             }
             if (table === 'cz_saves') { var own = t[uid()]; return { data: single ? (own ? JSON.parse(JSON.stringify(own)) : null) : (own ? [JSON.parse(JSON.stringify(own))] : []), error: null }; }

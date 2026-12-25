@@ -164,6 +164,16 @@
   function watch(uid) {
     const had = hasToken();
     let gone = false;
+    /* 别的设备也演过：停下来挑一局。这台没往下演过的、那一局在别处已经收场的，不用问，直接接上最新的 */
+    N.onFork = async c => {
+      if (gone || N.race) return;
+      UI.closeAll();
+      const k = c.ended || c.idle ? 'account' : await showChoice(c);
+      if (gone || !k) return;
+      N.pickRun(c, k === 'guest' ? 'here' : 'there');
+      if (k === 'guest') return lift();
+      gone = true; showWait('正在取你的存档'); CM.store.set = () => {}; CM.reload();
+    };
     const bye = async () => {
       if (gone) return; gone = true;
       /* 在别处退出的：这一局先存在这台设备上，net-bb.js 会替这个账号收起来，下次登录放回去 */
