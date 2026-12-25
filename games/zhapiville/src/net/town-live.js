@@ -24,6 +24,8 @@ import { liveXmas } from './xmas.js';
 import { liveChat } from './chat.js';
 import { livePost } from './post.js';
 import { liveMayor } from './mayor.js';
+import { liveTownPlan } from './townplan.js';
+import { cleanYard } from '../data/yards.js';
 import { funWire } from './fun.js';
 import { askName, peerNames } from './names.js';
 
@@ -81,7 +83,7 @@ export function cleanPlot(p) {
     }
     cells[key] = cell;
   }
-  return { cells };
+  return { cells, yard: cleanYard(p && p.yard) };
 }
 export function cleanHome(items) {
   const out = [];
@@ -801,6 +803,7 @@ export function createLive(opts) {
     chat: liveChat(q, db, { cleanName, cleanLook }),
     post: livePost(q, db, { cleanName, cleanLook }),
     mayor: liveMayor(q, db, { cleanName, cleanLook }),
+    townplan: liveTownPlan(q, db, { cleanName }),
     fun: funWire(db), skew: () => skew,
     reset() { card = ''; },
     destroy() {

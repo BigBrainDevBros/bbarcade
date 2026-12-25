@@ -1,6 +1,7 @@
 /* 启动顺序：后端和存档 → 图 → 世界 → 界面 → 开始转。任何一步出错都把原因写在载入页上，不留白屏。 */
 import { createGame } from './game.js';
 import { createWorld } from './world/index.js';
+import { wirePlan } from './net/townplan.js';
 
 const bootEl = document.getElementById('boot');
 const bar = bootEl.querySelector('.boot-bar i');
@@ -15,6 +16,7 @@ async function boot() {
   /* ?scene= 只给本机调试用：上线后不认，不然能跳过野外的门槛 */
   const dev = /^(localhost|127\.0\.0\.1|)$/.test(location.hostname || '');
   game.world = await createWorld(game, { canvas: document.getElementById('game'), scene: (dev && q.get('scene')) || 'town' });
+  wirePlan(game);
   step(0.8, '快到了');
   let initUI = null;
   try { ({ initUI } = await import('./ui/index.js')); } catch (e) { console.warn('[ui] 界面还没装上：' + e.message); }

@@ -4,7 +4,7 @@
      背包   bag                              （B）
      手艺   crafts                           （点左上角的等级也是它）
      邻居   friends · bonds 交情 · invite 邀请
-     小镇   notice 留言板 · mayor 村长 · project 工程 · fest 活动 · rank 比赛
+     小镇   notice 留言板 · townhall 小镇管理 · mayor 村长 · project 工程 · fest 活动 · rank 比赛
      信箱   mail
      菜单   menu 全部一格一格摆着 · sound 声音按键 · account 账号 · help 怎么玩   （Esc）
 

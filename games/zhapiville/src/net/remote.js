@@ -18,6 +18,7 @@ import * as rules from '../rules/index.js';
 import { emitter, err, NET_MSG } from './util.js';
 import { createPost } from './post.js';
 import { createMayor } from './mayor.js';
+import { createTownPlan } from './townplan.js';
 
 export async function createRemote(opts = {}) {
   const server = opts.server;
@@ -330,6 +331,7 @@ export async function createRemote(opts = {}) {
     account,
     wild, stalls, home, help, rank, friends, notes,
     mayor: createMayor(),
+    townplan: createTownPlan(),
     post: createPost(),   // 这一种后台没有信箱：别人家的信箱只说“还没开张”
     /** 立刻问一次货款（界面打开“通知”时可以调） */
     claim: () => serverWrite('claim', {}),

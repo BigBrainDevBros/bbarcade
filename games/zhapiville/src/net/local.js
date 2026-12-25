@@ -11,6 +11,7 @@ import { createXmas } from './xmas.js';
 import { createChat } from './chat.js';
 import { createPost } from './post.js';
 import { createMayor } from './mayor.js';
+import { createTownPlan } from './townplan.js';
 import { createFun } from './fun.js';
 import { BAD_NAME } from './names.js';
 import { createOps, OPS_KEY } from './ops.js';
@@ -92,6 +93,7 @@ export function createLocal(opts = {}) {
   const chat = createChat({ P, getState: () => state });
   const post = createPost({ P, chat, clock });   // 信箱里的字条
   const mayor = createMayor({ P, clock });       // 村长、投票
+  const townplan = createTownPlan({ P, mayor, getState: () => state });   // 镇规划：村长定的街名、风景、公共地
   const fun = createFun({ P, getState: () => state, clock, keep: tabNote('town.fun.v1') });   // 敲钟玩一局
   const v2 = createLocalV2({ store, clock, P, getState: () => state, setState, commit, ops: () => ops, emit: (evt, d) => bus.emit(evt, d) });
 
@@ -354,6 +356,7 @@ export function createLocal(opts = {}) {
     chat,
     post,
     mayor,
+    townplan,
     fun,
     /** 城里别的人是不是真人玩家（联网了）：'live' | 'solo' */
     people: P.kind,
@@ -370,7 +373,7 @@ export function createLocal(opts = {}) {
       const uid = P.uid || 'u_' + Math.floor(clock()).toString(36) + Math.floor(Math.random() * 1e9).toString(36);
       setState({ ...rules.newState({ uid, name: '新来的', town: state.town, slot: state.slot, now: clock() }), ...(state.lodge ? { lodge: { ...state.lodge, did: [] } } : {}) }, []);
     },
-    destroy() { if (timer) clearInterval(timer); timer = null; chat.stop(); post.stop(); mayor.stop(); fun.stop(); try { P.destroy(); } catch (e) { /* 不管 */ } },
+    destroy() { if (timer) clearInterval(timer); timer = null; chat.stop(); post.stop(); mayor.stop(); townplan.stop(); fun.stop(); try { P.destroy(); } catch (e) { /* 不管 */ } },
   };
 
   /* 进城：联网时去认领自己的门牌（哪座城、第几户）。认下来的和存档里的不一样，就按认下来的改。
@@ -385,6 +388,7 @@ export function createLocal(opts = {}) {
     }
     joined = true;
     mayor.enter();
+    townplan.enter();
     if (info && info.guest) return lodge(info, late);
     if (state.lodge) { const was = rules.lodging(state); setState(housedState(), []); if (was) bus.emit('lodge', {}); }   // 库里早就有门牌（老号、别的设备刚领的）
     chat.enter();

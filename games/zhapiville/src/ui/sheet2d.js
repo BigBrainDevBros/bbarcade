@@ -23,7 +23,7 @@ export function sheet2d(name) {
     const img = new Image();
     img.onload = () => { S.img = img; S.frames = j.frames || {}; S.meta = j; S.ok = true; ok(S); };
     img.onerror = () => bad(new Error(name + '.png'));
-    img.src = new URL(j.image || name + '.png', base).href;
+    img.src = new URL(j.image || name + '.png', new URL(name + '.json', base)).href;       // 跟着 json 走：'looks/1' 的图在 looks 里
   })).catch((e) => { cache.delete(name); if (typeof console !== 'undefined') console.warn('[ui] 图没取到：' + (e && e.message)); return S; });
   cache.set(name, p);
   return p;
