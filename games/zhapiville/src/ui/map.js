@@ -194,7 +194,9 @@ export default function register(ui, game) {
       const p = place(key), id = NEED[p.kind], shut = id && O().gear && !O().gear(id), mobs = [...new Set((c.map(key).src.mobs || []).map((m) => m.kind))];
       const el = h('span', { class: ['tn-mp-name', shut && 'shut', o.mine && 'mine'] }, shut ? uiIcon('lock') : o.mine ? uiIcon('home') : null, h('b', null, name), mobs.length ? h('span', { class: 'tn-mp-mobs' }, mobs.map(mobIcon)) : null);
       if (shut) { const it = (game.content.ITEMS || {})[id]; tooltip(el, '有了' + ((it && it.name) || '更好的装备') + '才能进去'); el.classList.add('live'); }
-      add(p.x + p.w / 2, p.y + (o.top || 0), el);
+      let y = p.y + (o.top || 0); const hm = home(), x = p.x + p.w / 2;      /* 自己家正好在牌子底下：牌子往上让一让，别和「我的家」叠在一起 */
+      if (hm && Math.abs(hm.x - x) < 9 && Math.abs(hm.y - 4.6 - y) < 4) y = hm.y - 11;
+      add(x, y, el);
     };
     const spot = (key, kind, ico, name, up) => { const m = c.map(key), s = m && m.src.spots.find((q) => q.kind === kind); if (!s) return; const el = h('span', { class: 'tn-mp-pin live' }, anyIcon(ico)); tooltip(el, name); add(m.p.x + s.x / 16, m.p.y + s.y / 16 - up, el, 12); };
     const seen = (p) => p.y < e.y1 && p.y + p.h > e.y0;
