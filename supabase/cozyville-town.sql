@@ -32,7 +32,7 @@ create table if not exists public.cz_players (
   name       text not null default '新来的',
   look       jsonb not null default '{}'::jsonb,
   town       text not null,                       -- 哪座城：T1、T2…
-  slot       smallint not null,                   -- 城里第几户（0..9）
+  slot       smallint not null,                   -- 城里第几户（0..19）
   plot       jsonb not null default '{"cells":{}}'::jsonb,   -- 地（别人来串门、帮浇水时看的）
   home       jsonb not null default '[]'::jsonb,  -- 家里摆的家具
   week       int not null default 0,              -- 比赛：这一季是第几周、多少分
@@ -50,7 +50,7 @@ create table if not exists public.cz_players (
   constraint cz_players_name_len check (char_length(name) between 1 and 16),
   constraint cz_players_look check (jsonb_typeof(look) = 'object' and octet_length(look::text) <= 300),
   constraint cz_players_town check (town ~ '^T[1-9][0-9]{0,3}$'),
-  constraint cz_players_slot check (slot between 0 and 9),
+  constraint cz_players_slot check (slot between 0 and 19),
   constraint cz_players_plot check (jsonb_typeof(plot) = 'object' and octet_length(plot::text) <= 20000),
   constraint cz_players_home check (jsonb_typeof(home) = 'array' and octet_length(home::text) <= 8000),
   constraint cz_players_scores check (week between 0 and 10000000 and last_week between 0 and 10000000 and score between 0 and 1000000000 and last_score between 0 and 1000000000),

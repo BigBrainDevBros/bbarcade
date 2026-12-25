@@ -6,6 +6,24 @@
 .cz-gate[hidden] { display: none; }
 .cz-gate.out { opacity: 0; transition: opacity 240ms steps(4); pointer-events: none; }
 .cz-bg { position: absolute; inset: 0; background: url(../bb/cz/gate.png) 50% 58% / cover no-repeat; image-rendering: pixelated; image-rendering: crisp-edges; }
+/* 实时天色 + 飘动的像素花瓣 / 萤火虫 */
+.cz-sky { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; }
+.cz-sky.dawn { background: rgba(255, 224, 192, .45); }
+.cz-sky.day { background: transparent; }
+.cz-sky.dusk { background: rgba(242, 168, 128, .42); }
+.cz-sky.night { background: rgba(44, 52, 92, .56); }
+.cz-particles { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.cz-pt { position: absolute; top: -8px; width: calc(2 * var(--u)); height: calc(2 * var(--u)); background: #FFF4DF; opacity: .75; animation: cz-drift 12s linear infinite; }
+.cz-sky.night + .cz-particles .cz-pt { background: #FFE2A8; animation-name: cz-firefly; }
+@keyframes cz-drift { from { transform: translate(0, 0); opacity: 0; } 12% { opacity: .8; } 88% { opacity: .65; } to { transform: translate(calc(18 * var(--u)), 105vh); opacity: 0; } }
+@keyframes cz-firefly { 0%, 100% { transform: translate(0, 30vh); opacity: .15; } 50% { transform: translate(calc(8 * var(--u)), 22vh); opacity: .9; } }
+.cz-tagline { margin: 0; text-align: center; font-size: 12px; font-weight: 700; color: var(--muted, #93714F); letter-spacing: .04em; }
+.cz-pill { justify-self: center; display: inline-flex; align-items: center; padding: 2px calc(2 * var(--u)); font-size: 12px; font-weight: 800; color: var(--orange2, #C46F2A); background: #F7E8CC; border: 2px solid #2B2228; }
+.cz-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: calc(1 * var(--u)); }
+.cz-tab { box-sizing: border-box; min-height: calc(13 * var(--u)); border-style: solid; border-color: transparent; border-width: calc(2 * var(--u)) calc(3 * var(--u));
+  border-image: url(assets/ui/tab.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; background: none;
+  font: inherit; font-size: 14px; font-weight: 800; color: var(--muted, #93714F); cursor: pointer; }
+.cz-tab.on { border-image-source: url(assets/ui/tab_active.png); color: var(--text, #4A3020); }
 /* 路过的邻居：戴草帽的小人从左走到右（走在两块地上面的空地上，不踩菜） */
 .cz-walker { position: absolute; left: 0; bottom: 30%; width: calc(24 * var(--u)); height: calc(32 * var(--u)); image-rendering: pixelated;
   background: url(../bb/cz/walker.png) 0 0 / calc(96 * var(--u)) calc(32 * var(--u)) no-repeat;
@@ -108,4 +126,4 @@
 @media (max-width: 719px) { .cz-invite-t { font-size: 13px; } }
 @media (max-height: 760px) { .cz-card.has-logo { --l: 2px; } }
 @media (max-height: 520px) { .cz-logo { display: none; } .cz-card, .cz-card.has-logo { padding-top: calc(4 * var(--u)); margin-top: 0; } .cz-title { position: static; width: auto; height: auto; overflow: visible; clip-path: none; } .cz-invite-s { display: none; } }
-@media (prefers-reduced-motion: reduce) { .cz-walker { display: none; } .cz-card, .cz-invite-art, .cz-ver, .cz-ver-art { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cz-walker, .cz-particles { display: none; } .cz-card, .cz-invite-art, .cz-ver, .cz-ver-art { animation: none; } }

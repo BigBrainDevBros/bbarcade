@@ -37,6 +37,7 @@
     farm: mini('<path d="M11.9 13.2C11.6 8.2 8 5 2.6 5C2.8 10.4 6.4 13.4 11.9 13.2Z"/><path d="M12.6 10.4C12.6 6 15.8 3 21.4 3C21.4 8 18 10.8 12.6 10.4Z"/><path d="M12 10.5V21M5 21H19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'),
     fishing: mini('<path fill-rule="evenodd" d="M2 12C5 7.4 10.6 6.2 15.4 9L21.6 5.2V18.8L15.4 15C10.6 17.8 5 16.6 2 12ZM7.4 9.9A1.3 1.3 0 1 0 7.41 9.9Z"/>'),
     cook: mini('<path d="M4.5 10.5H19.5V15.2C19.5 18.4 17 20.6 13.8 20.6H10.2C7 20.6 4.5 18.4 4.5 15.2Z"/><path d="M3 8.2H21M10.3 5.2H13.7M2.4 12.6H4.5M19.5 12.6H21.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'),
+    explore: mini('<path d="M12 2L4.5 20.5L12 17L19.5 20.5L12 2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'),
   });
 
   const item = (file) => `<img class="cz-item" src="${ART}item-${file}.png" alt="" width="16" height="16" loading="lazy" decoding="async">`;
@@ -44,8 +45,8 @@
     id: 'cozyville', name: '扎啤小镇', brush: false, theme: 'cozyville',
     path: 'zhapiville/', href: 'https://bbarcade.fun/zhapiville/',
     picture: () => `<div class="cz-scene"></div><div class="cz-walk"></div>`,
-    sub: '像素小镇里种地过日子',
+    sub: '真人邻里像素小镇 · 种地、探险、共建村庄',
     arts: [['', 'cz', item('turnip')], ['', 'cz', item('carp')], ['', 'cz', item('pumpkin_pie')]],
-    modes: [['farm', '种地'], ['fishing', '钓鱼'], ['cook', '做饭']],
+    modes: [['farm', '种地'], ['fishing', '钓鱼'], ['explore', '邻里探险']],
   }]);
 })(typeof window !== 'undefined' ? window : globalThis);

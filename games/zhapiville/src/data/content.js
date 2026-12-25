@@ -178,11 +178,15 @@ export const STARTER = {
   ripe: { crop: 'turnip', cells: [[2, 5], [3, 5], [4, 5], [5, 5], [6, 5]] },   // 一进来地里就有熟的，走两步就能收
 };
 
-// 等级：累计经验到这么多就升到下一级（下标 = 当前等级 - 1）
-export const LEVELS = [0, 20, 60, 130, 240, 400, 620, 900, 1250, 1700, 2250, 2900, 3700, 4600, 5600, 6800, 8200, 9800, 11600, 13600, 16000,
-  18800, 22000, 25600, 29600, 34000, 38800, 44000, 49600, 55600];
-/* 升级的好处：逢 5 的级给一次手艺机会（CRAFT_UP.every），隔在中间的 3、8、13、18、23、28 级在野外多一颗心（只有浏览器用，见 rules 的 maxHp） */
-export const HEART_UP = { from: 3, every: 5 };
+// 等级：累计经验到这么多就升到下一级（下标 = 当前等级 - 1）；满级 100 级，累计经验 1,469,600
+export const LEVELS = (() => {
+  const base = [0, 20, 60, 130, 240, 400, 620, 900, 1250, 1700, 2250, 2900, 3700, 4600, 5600, 6800, 8200, 9800, 11600, 13600, 16000,
+    18800, 22000, 25600, 29600, 34000, 38800, 44000, 49600, 55600];
+  for (let g = 6400; base.length < 100; g += 400) base.push(base[base.length - 1] + g);
+  return base;
+})();
+/* 升级的好处：逢 5 的级给一次手艺机会（CRAFT_UP.every），隔在中间的 3、8、13、18、23、28 级在野外多一颗心（最多 6 颗额外心，即 11 颗） */
+export const HEART_UP = { from: 3, every: 5, max: 6 };
 
 export const LIMITS = {
   stack: 9999,         // 一种东西最多攒这么多
@@ -454,7 +458,10 @@ export const WEAPONS = {
   sword_gold:   { name: '金剑', tier: 4, dmg: 7 },
 };
 /* 走路和跑。walk 平时走多快（像素 / 秒，一格 16）；按住 Shift 跑：没鞋只能小跑（× jog），有鞋按鞋算。 */
-export const MOVE = { walk: 90, jog: 1.15 };
+export const MOVE = { walk: 106, jog: 1.18 };
+/* 全服唯一共享小镇与住宅数量 */
+export const SHARED_TOWN = 'T1';
+export const TOWN_SLOTS = 20;
 /* 跑鞋：背包里有就穿着，自动穿最好的那双（tier 越大越好）。run = 按住 Shift 时是走路的几倍。 */
 export const SHOES = {
   shoe_wood:   { name: '木屐',   tier: 1, run: 1.3 },
@@ -664,6 +671,7 @@ export const CONTENT = {
   STARTER, LEVELS, HEART_UP, LIMITS, LOOK, SEASON_NAMES, ITEMS,
   CRAFT_KINDS, MASTERY, CRAFT_UP, SMALL_XP, TRIAL, WILD_LEVELS, NODES2, NODES3, FORAGE2, GEAR, CLOTHES, WARDROBE_FREE, HOME, FURNITURE, HOME_START,
   CRAFTS, MATERIALS, ECON, PROJECTS, PERKS, CONTESTS, PRIZES, SOCIAL, TOWN_NAMES, townName,
+  SHARED_TOWN, TOWN_SLOTS,
   ORES, LOOT, WEAPONS, MOVE, SHOES, HUNT, MOB_KINDS, MOBS, craftSkill,
   FISH_SIZE, FISH_KIND, XMAS, PETS, EGGS, PET, TODAY, PARTY, STORY,
   // 小写别名，给界面写起来顺手

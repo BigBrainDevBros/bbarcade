@@ -8,13 +8,13 @@
    - 大地图坐标以格为单位，x 向右 y 向下，广场左上角是 (PLAZA_X, 0)。
    - 有几个镇（towns）决定路修到哪儿：第 n 个镇还没有，它那段路就修到一半，尽头拦着。来了新的镇，路自己往外长。 */
 
-export const SIZE = { plaza: [50, 38], town: [68, 54], wild: [60, 46], wild2: [56, 42], wild3: [48, 40] };
+export const SIZE = { plaza: [50, 38], town: [104, 74], wild: [60, 46], wild2: [56, 42], wild3: [48, 40] };
 export const LEVEL = { wild: 1, wild2: 2, wild3: 3 };
-export const PLAZA_X = 9;
-export const ROAD_X = 39, ROAD_W = 3;          /* 大路在镇里（和路上）占哪几列：39、40、41，路面是 40、41 */
+export const PLAZA_X = 15;
+export const ROAD_X = 45, ROAD_W = 3;          /* 大路在镇里（和路上）占哪几列：45、46、47，路面是 46、47 */
 const NEAR = 16, FAR = 30;                     /* 广场到头两个镇的路多长；镇和镇之间的路多长 */
 const PITCH = SIZE.town[1] + FAR;              /* 同一头的两个镇差多少格 */
-const SIDE = { wild: [68, -7], wild2: [128, 0], wild3: [154, -40] };   /* 野外、深林、雪山相对自己镇的左上角 */
+const SIDE = { wild: [104, 13], wild2: [164, 20], wild3: [190, -20] };   /* 野外、深林、雪山相对自己镇的左上角 */
 
 export const townNo = (town) => { const m = /^T([1-9]\d{0,3})$/.exec(String(town || '')); return m ? Number(m[1]) : 0; };
 export const roadLen = (n) => (n <= 2 ? NEAR : FAR);
@@ -53,7 +53,7 @@ export function doors(key, towns) {
   const { kind, n, town } = p, R = [ROAD_X, ROAD_X + ROAD_W], inner = n & 1 ? 's' : 'n', outer = n & 1 ? 'n' : 's';
   if (kind === 'plaza') { add('road:1', 'n', R[0] - PLAZA_X, R[1] - PLAZA_X); add('road:2', 's', R[0] - PLAZA_X, R[1] - PLAZA_X); }
   else if (kind === 'road') { const [a, b] = n <= 2 ? [R[0], R[1]] : R; add(n <= 2 ? 'plaza' : 'town:T' + (n - 2), inner, a, b); add('town:T' + n, outer, R[0], R[1]); }
-  else if (kind === 'town') { add('road:' + n, inner, R[0], R[1]); add('road:' + (n + 2), outer, R[0], R[1]); add('wild:' + town, 'e', 14, 18); }
+  else if (kind === 'town') { add('road:' + n, inner, R[0], R[1]); add('road:' + (n + 2), outer, R[0], R[1]); add('wild:' + town, 'e', 34, 38); }
   else if (kind === 'wild') { add('town:' + town, 'w', 21, 25); add('wild2:' + town, 'e', 25, 29, 'kit2'); }
   else if (kind === 'wild2') { add('wild:' + town, 'w', 18, 22); add('wild3:' + town, 'n', 48, 53, 'kit3'); }
   else if (kind === 'wild3') add('wild2:' + town, 's', 22, 27);

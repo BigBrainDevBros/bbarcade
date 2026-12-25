@@ -193,34 +193,40 @@ export function initHud(ui, game) {
     soundB.textContent = ''; soundB.appendChild(uiIcon(game.sfx.muted ? 'sound_off' : 'sound_on'));
   }
   window.addEventListener('pointerdown', (e) => { if (volOpen && !volW.contains(e.target)) setVol(false); }, true);
-  const moreB = iconButton({ icon: 'pix:more', title: '更多', class: 'tn-v-moreb', onClick: () => setMore(!moreOpen) });
+  const ZOOM_LABEL = { cozy: '近景', standard: '标准', wide: '宽阔' };
+  function cycleCameraZoom(dir = 1) {
+    if (!game.world || typeof game.world.cycleZoom !== 'function') return;
+    sfx('click');
+    const next = game.world.cycleZoom(dir);
+    toast('视野已切换为：' + (ZOOM_LABEL[next] || next), 'info', 1600);
+  }
+  const zoomB = iconButton({ icon: 'map', title: '切换视野远近（[ / ]）', onClick: () => cycleCameraZoom(1) });
+  const moreB = iconButton({ icon: 'pix:more', title: '设置与更多（视野 · 声音 · 账号 · 帮助）', class: 'tn-v-moreb f-keep', onClick: () => setMore(!moreOpen) });
   const topBtns = [
     ['bag', iconButton({ icon: 'bag', title: '背包（B）', onClick: () => toggle('bag') }), true],
     ['notice', iconButton({ icon: 'pix:board', title: '留言板 · 同镇的人', onClick: () => toggle('notice') }), true],
     ['friends', iconButton({ icon: 'friends', title: '好友', onClick: () => toggle('friends') }), true],
     ['rank', iconButton({ icon: 'trophy', title: '节日比赛', onClick: () => toggle('rank') }), true],
+    ['zoom', zoomB, false],
     ['sound', volW, false],
     ['account', iconButton({ icon: 'user', title: '账号', onClick: () => toggle('account') }), false],
     ['help', iconButton({ icon: 'help', title: '怎么玩', onClick: () => toggle('help') }), false],
   ];
-  /* 刚来的号先只看得见声音和「怎么玩」，背包第二个出来（panels-lessons.css 的 tn-fresh） */
+  /* 刚来的号先只看得见更多/声音和「怎么玩」，背包第二个出来（panels-lessons.css 的 tn-fresh） */
   for (const [k, b] of topBtns) if (k === 'sound' || k === 'help') b.classList.add('f-keep'); else if (k === 'bag') b.classList.add('f-bag');
   const topRow = h('div', { class: 'tn-topright' });
   const morePop = h('div', { class: 'tn-v-morepop', role: 'menu' });
   hud.appendChild(topRow);
   let moreOpen = false;
   function setMore(v) { moreOpen = v; morePop.classList.toggle('on', v); moreB.classList.toggle('on', v); }
-  // 窄屏：主按钮 + “更多”；宽屏：一字排开
-  const narrow = typeof matchMedia === 'function' ? matchMedia('(max-width: 719px)') : null;
+  // 统一精简右上角：4 个常用主按钮 + “更多”收纳视野 / 声音 / 账号 / 帮助
   function layoutTop() {
-    const small = !!(narrow && narrow.matches);
     topRow.textContent = ''; morePop.textContent = '';
-    for (const [, b, main] of topBtns) (small && !main ? morePop : topRow).appendChild(b);
-    if (small) { topRow.appendChild(moreB); topRow.appendChild(morePop); }
+    for (const [, b, main] of topBtns) (main ? topRow : morePop).appendChild(b);
+    topRow.appendChild(moreB); topRow.appendChild(morePop);
     setMore(false);
   }
   layoutTop();
-  if (narrow) { if (narrow.addEventListener) narrow.addEventListener('change', layoutTop); else if (narrow.addListener) narrow.addListener(layoutTop); }
   window.addEventListener('pointerdown', (e) => { if (moreOpen && !topRow.contains(e.target)) setMore(false); }, true);
   function toggle(name) { setMore(false); const c = currentPanel(); if (c && c.name === name) closePanel(); else openByName(name); }
   onPanelChange((name) => { for (const [k, b] of topBtns) b.classList.toggle('on', k === name); craftsB.classList.toggle('on', name === 'crafts'); inviteB.classList.toggle('on', name === 'invite'); });
@@ -320,9 +326,11 @@ export function initHud(ui, game) {
     const next = slots[((i < 0 ? 0 : i + d) + slots.length) % slots.length];
     if (next) pick(next);
   }, { passive: true });
-  // B：背包开关（Tab 留给键盘用户在按钮之间走）
+  // B：背包开关；[ / ]：切换镜头视野远近（近景 / 标准 / 宽阔）
   const bagKey = () => { const c = currentPanel(); if (c && c.name === 'bag') { closePanel(); return true; } if (isOpen()) return false; openByName('bag'); return true; };
   bindKey('KeyB', bagKey);
+  bindKey('BracketLeft', () => { if (isOpen()) return false; cycleCameraZoom(-1); return true; });
+  bindKey('BracketRight', () => { if (isOpen()) return false; cycleCameraZoom(1); return true; });
 
   // 提示条：世界说现在对着什么
   let lastHint = '';

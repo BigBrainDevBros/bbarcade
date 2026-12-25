@@ -596,13 +596,14 @@ svg.tn-pix { background: none; overflow: visible; }
 .tn-v-inviteb.need:hover { border-image-source: url(../../assets/ui/button_hover.png); }
 .tn-v-inviteb.on { border-image-source: url(../../assets/ui/slot_selected.png); }
 /* HUD：跑鞋 + Shift 键帽，跑起来亮 */
-.tn-v-dashb { position: relative; display: inline-flex; align-items: center; gap: calc(1 * var(--u)); flex: none; height: calc(16 * var(--u)); padding: 0;
+.tn-v-dashb { position: relative; display: inline-flex; align-items: center; gap: calc(1 * var(--u)); flex: none; height: calc(16 * var(--u)); padding: 0; opacity: 0.62; transition: opacity 150ms ease;
   border-style: solid; border-color: transparent; border-width: calc(2 * var(--u)) calc(3 * var(--u)); border-image: url(../../assets/ui/card.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; background: none; }
 .tn-v-dashb .tn-ico { --s: calc(var(--px) - 1); }
 .tn-v-dashb .tn-b-kc { min-width: 0; height: calc(11 * var(--u)); padding: 0 calc(1 * var(--u)); border-width: calc(2 * var(--u)) calc(2 * var(--u)) calc(3 * var(--u)); font-size: 12px; line-height: 1; }
-.tn-v-dashb:hover { border-image-source: url(../../assets/ui/inset.png); }
-.tn-v-dashb.on { border-image-source: url(../../assets/ui/slot_selected.png); }
+.tn-v-dashb:hover { opacity: 1; border-image-source: url(../../assets/ui/inset.png); }
+.tn-v-dashb.on { opacity: 1; border-image-source: url(../../assets/ui/slot_selected.png); }
 .tn-v-dashb.on .tn-b-kc, .tn-v-dashb:active > * { transform: translateY(var(--u)); }
+.tn-v-dashb.fresh { opacity: 1; }
 .tn-v-dashb.fresh .tn-ico { animation: tn-v-hop 300ms steps(2) 5; }
 @media (max-width: 719px) {
   .tn-v-invcap { font-size: 12px; }

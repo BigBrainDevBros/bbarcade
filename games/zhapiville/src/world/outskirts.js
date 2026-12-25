@@ -12,7 +12,7 @@ import { tagAt, westProp, westWater } from './looks.js';
 const B = 16, REACH = 24;                 /* 一块多大；离地方多远以内还接着它的地面长 */
 const RAIL = [34, 35];                    /* 电车轨道占的两行（和广场里一样，铁轨在下面那行） */
 const RAIL_X = [-64, 124];                /* 轨道画到哪儿为止（再远看不见，也别伸进别的镇的雪山） */
-const RIVER_COL = [48, 74];               /* 大河只会在这几列里 */
+const RIVER_COL = [84, 108];              /* 大河只会在这几列里 */
 const CREEK = SIZE.wild[1] - 1;           /* 野外的小溪从野外的最后一行流出来 */
 
 const hash = (x, y, s) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };

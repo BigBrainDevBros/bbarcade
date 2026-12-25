@@ -7,7 +7,7 @@ export const BIKE = {
 export const BIKE_COLORS = 6;                     // assets/bike.png 里有几种颜色：按账号定，谁看都一样
 
 // 车能停的地方，和每个地方有多大（格）。世界那边的大小在 world/atlas.js 的 SIZE、roadLen，规则不去引用画面的东西，所以这里自己记一份（测试会对一遍）
-export const BIKE_LAND = { plaza: [50, 38], town: [68, 54], wild: [60, 46], wild2: [56, 42], wild3: [48, 40], road: [68, 30] };
+export const BIKE_LAND = { plaza: [50, 38], town: [104, 74], wild: [60, 46], wild2: [56, 42], wild3: [48, 40], road: [104, 30] };
 const NEAR_ROAD = 16;                             // 头两段路（广场到头两个镇）只有这么长
 
 /** 'town:T1' 这样的地方里有没有 (x, y) 这个点（像素，整数）。地方不认识、坐标出了边都不算 */

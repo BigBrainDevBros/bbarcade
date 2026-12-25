@@ -7,6 +7,7 @@
 <title>扎啤小镇 · Big Brain Arcade</title>
 <meta name="claude:search" content="扎啤小镇（Zhapiville）：一个 2D 像素风的多人生活经营游戏。镇上住的都是真人玩家，一个镇十户：种地、浇水、收菜、钓鱼、去野外采集、做饭，在交易行跟别的玩家买卖，串门、帮浇水，一起盖小镇工程，还能发邀请链接把朋友请来做邻居。画面是暖色调的粗描边像素画，玩法像星露谷物语。在 bbarcade.fun 登录后游玩，进度跟着账号走；没登录的预览里镇上只有自己。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%237CC576'/%3E%3Cpath d='M3 9h10v5H3z' fill='%23FFF4DF' stroke='%232B2228'/%3E%3Cpath d='M2 9l6-6 6 6z' fill='%23C46F2A' stroke='%232B2228'/%3E%3Crect x='7' y='11' width='2' height='3' fill='%234A3020'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="src/ui/tokens.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="src/ui/ui.css">
 </head>
@@ -15,9 +16,30 @@
 <div id="signs" aria-hidden="true"></div>
 <canvas id="snow" aria-hidden="true" hidden></canvas>
 <div id="tint"></div>
+<div id="vignette" aria-hidden="true"></div>
 <div id="glow" aria-hidden="true" hidden></div>
 <div id="labels"></div>
 <div id="ui"></div>
+<div id="home-overlay" hidden aria-label="欢迎来到扎啤小镇">
+  <div class="home-scrim"></div>
+  <div class="home-card">
+    <div class="home-crest">
+      <div class="boot-house home-house"><i></i></div>
+      <div class="home-brand">
+        <h1>扎啤小镇</h1>
+        <p id="home-sub">阳光正好的像素小镇</p>
+      </div>
+    </div>
+    <div class="home-actions">
+      <button type="button" id="home-enter" class="home-btn-primary">进入小镇</button>
+      <div class="home-secondary">
+        <button type="button" id="home-map" class="home-btn-ghost">世界地图</button>
+        <button type="button" id="home-replay" class="home-btn-ghost">重看开头</button>
+      </div>
+    </div>
+    <div class="home-meta" id="home-meta"></div>
+  </div>
+</div>
 <div id="fade"></div>
 <div id="boot"><div class="boot-card"><div class="boot-house"><i></i></div><div id="boot-t">正在进镇</div><div class="boot-bar"><i></i></div></div></div>
 <noscript><p style="padding:24px">这个游戏需要开着 JavaScript 才能玩。</p></noscript>

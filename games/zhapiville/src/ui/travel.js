@@ -70,8 +70,8 @@ function registerTram(ui, game) {
     }
     if (st.status === 'loading' || st.status === 'idle') line.appendChild(h('div', { class: 'tn-v-stop more' }, h('span', { class: 'tn-v-dot' }, h('i')), loadingState('正在查别的镇…')));
     else if (st.status === 'err') line.appendChild(h('div', { class: 'tn-v-stop more' }, h('span', { class: 'tn-v-dot' }, h('i')), errorState('没查到别的镇', () => load())));
-    // 别的城只有住了玩家才会出现在线路上：一座都没有时照实说一句
-    else if (!st.towns.some((t) => t.id !== s.town)) line.appendChild(h('div', { class: 'tn-v-stop more' }, h('span', { class: 'tn-v-dot' }, h('i')), h('p', { class: 'tn-hint-line tn-v-nostop' }, uiIcon('friends'), '别的镇还没有玩家住下，线路上先只有这两站。')));
+    // 全服玩家都住在同一座共享小镇
+    else if (!st.towns.some((t) => t.id !== s.town)) line.appendChild(h('div', { class: 'tn-v-stop more' }, h('span', { class: 'tn-v-dot' }, h('i')), h('p', { class: 'tn-hint-line tn-v-nostop' }, uiIcon('friends'), '全服玩家都住在同一座小镇，坐电车可往返全服广场。')));
     body.appendChild(line);
   }
 

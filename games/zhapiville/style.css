@@ -1,36 +1,76 @@
-/* 根布局：画布铺满，界面盖在上面。界面组的样式在 src/ui/ui.css。 */
-html, body { margin: 0; height: 100%; overflow: hidden; background: #2B2228; color: #4A3020;
-  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+/* 根布局：画布铺满，界面盖在上面。颜色和比例变量在 src/ui/tokens.css，界面组件在 src/ui/ui.css。 */
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink, #2B2228); color: var(--text, #4A3020);
+  font-family: var(--ui-font, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif);
   -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; overscroll-behavior: none; }
 #game { position: fixed; left: 0; top: 0; display: block; image-rendering: pixelated; image-rendering: crisp-edges; outline: none; }
-#ui { position: fixed; inset: 0; pointer-events: none; }
-#fade { position: fixed; inset: 0; background: #2B2228; opacity: 0; pointer-events: none; transition: opacity 180ms steps(4); z-index: 50; }
+#ui { position: fixed; inset: 0; pointer-events: none; transition: opacity 220ms ease; }
+html.tn-title-on #ui { opacity: 0; pointer-events: none !important; }
+html.tn-title-on #labels { opacity: 0.35; }
+#fade { position: fixed; inset: 0; background: var(--ink, #2B2228); opacity: 0; pointer-events: none; transition: opacity 180ms steps(4); z-index: var(--z-fade, 50); }
 #fade.on { opacity: 1; }
-#boot { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #7CC576;
-  background-image: linear-gradient(#8FD07A 0 0), linear-gradient(#8FD07A 0 0); background-size: 8px 8px, 8px 8px; background-position: 24px 40px, 120px 96px; background-repeat: repeat; background-size: 192px 144px; }
-#boot.gone { opacity: 0; pointer-events: none; transition: opacity 240ms steps(4); }
-.boot-card { display: grid; justify-items: center; gap: 16px; padding: 28px 36px 24px; background: #FFF4DF; box-shadow: 0 0 0 4px #2B2228, 0 0 0 12px #B07A4F, 0 0 0 16px #2B2228; font-weight: 800; letter-spacing: .3em; text-indent: .3em; font-size: 15px; color: #4A3020; }
-.boot-house { width: 48px; height: 28px; background: #FFE2A8; box-shadow: 0 0 0 4px #2B2228; position: relative; margin-top: 28px; }
-.boot-house::before { content: ""; position: absolute; left: -12px; right: -12px; top: -24px; height: 20px; background: #C46F2A; box-shadow: 0 0 0 4px #2B2228; }
-.boot-house i { position: absolute; left: 18px; bottom: 0; width: 12px; height: 18px; background: #7E5131; box-shadow: 0 0 0 4px #2B2228; }
-.boot-bar { width: 168px; height: 8px; background: #F1DDB9; box-shadow: 0 0 0 4px #2B2228; overflow: hidden; }
-.boot-bar i { display: block; width: 100%; height: 100%; background: #F0A04B; transform: scaleX(.05); transform-origin: 0 0; transition: transform 200ms steps(6); }
-.boot-err { max-width: 280px; letter-spacing: 0; text-indent: 0; font-weight: 600; font-size: 13px; line-height: 1.6; color: #D9483B; text-align: center; }
 
-/* 天色：盖在画布上的一层颜色（正片叠底），跟着一天里的时间变。界面在它上面，不受影响。 */
+/* 载入页：柔和草地背景 + 居中像素木屋卡 */
+#boot { position: fixed; inset: 0; z-index: var(--z-boot, 100); display: grid; place-items: center; background: var(--meadow, #7CC576);
+  background-image: radial-gradient(circle at 50% 42%, rgba(255, 244, 223, 0.22), transparent 60%), linear-gradient(#8FD07A 0 0), linear-gradient(#8FD07A 0 0);
+  background-position: center, 24px 40px, 120px 96px; background-repeat: no-repeat, repeat, repeat; background-size: 100% 100%, 192px 144px, 192px 144px; }
+#boot.gone { opacity: 0; pointer-events: none; transition: opacity 240ms steps(4); }
+.boot-card { display: grid; justify-items: center; gap: 16px; padding: 28px 36px 24px; background: var(--cream, #FFF4DF);
+  box-shadow: 0 0 0 4px var(--ink, #2B2228), 0 0 0 12px var(--wood, #B07A4F), 0 0 0 16px var(--ink, #2B2228), 0 18px 36px rgba(43, 34, 40, 0.28);
+  font-weight: 800; letter-spacing: .24em; text-indent: .24em; font-size: 15px; color: var(--text, #4A3020); }
+.boot-house { width: 48px; height: 28px; background: var(--butter, #FFE2A8); box-shadow: 0 0 0 4px var(--ink, #2B2228); position: relative; margin-top: 28px; }
+.boot-house::before { content: ""; position: absolute; left: -12px; right: -12px; top: -24px; height: 20px; background: var(--orange2, #C46F2A); box-shadow: 0 0 0 4px var(--ink, #2B2228); }
+.boot-house i { position: absolute; left: 18px; bottom: 0; width: 12px; height: 18px; background: #7E5131; box-shadow: 0 0 0 4px var(--ink, #2B2228); }
+.boot-bar { width: 176px; height: 10px; background: var(--paper, #F1DDB9); box-shadow: 0 0 0 4px var(--ink, #2B2228); overflow: hidden; }
+.boot-bar i { display: block; width: 100%; height: 100%; background: var(--orange, #F0A04B); transform: scaleX(.05); transform-origin: 0 0; transition: transform 200ms steps(6); }
+.boot-err { max-width: 280px; letter-spacing: 0; text-indent: 0; font-weight: 600; font-size: 13px; line-height: 1.6; color: var(--bad, #D9483B); text-align: center; }
+
+/* 干净的首页标题浮层：直接透出背后鲜活的小镇画布 */
+#home-overlay { position: fixed; inset: 0; z-index: var(--z-title, 45); display: grid; place-items: center; padding: 24px; pointer-events: auto; opacity: 1; transition: opacity 220ms ease; }
+#home-overlay[hidden] { display: none !important; }
+#home-overlay.leaving { opacity: 0; pointer-events: none; }
+.home-scrim { position: absolute; inset: 0; background: radial-gradient(circle at 50% 48%, rgba(43, 34, 40, 0.14) 0%, rgba(43, 34, 40, 0.44) 100%); backdrop-filter: blur(1.5px); -webkit-backdrop-filter: blur(1.5px); }
+.home-card { position: relative; z-index: 1; width: min(380px, calc(100vw - 40px)); display: grid; gap: 20px; padding: 28px 28px 22px; background: var(--cream, #FFF4DF);
+  box-shadow: 0 0 0 3px var(--ink, #2B2228), 0 0 0 9px var(--wood, #B07A4F), 0 0 0 12px var(--ink, #2B2228), 0 22px 48px rgba(24, 18, 22, 0.42); }
+.home-crest { display: flex; align-items: center; gap: 20px; }
+.home-house { margin-top: 22px; flex: none; transform: scale(0.92); transform-origin: center bottom; }
+.home-brand { display: grid; gap: 6px; min-width: 0; }
+.home-brand h1 { margin: 0; font-size: 28px; font-weight: 900; letter-spacing: .12em; color: var(--text, #4A3020); line-height: 1.1; }
+.home-brand p { margin: 0; font-size: 13px; font-weight: 700; color: var(--muted, #7A5A3C); letter-spacing: .04em; }
+.home-actions { display: grid; gap: 10px; }
+.home-btn-primary { appearance: none; border: 0; padding: 13px 20px; background: var(--orange, #F0A04B); color: var(--ink, #2B2228); font: 900 16px/1 var(--ui-font); letter-spacing: .16em; text-indent: .16em; cursor: pointer;
+  box-shadow: inset 0 0 0 3px var(--ink, #2B2228), inset 0 5px 0 var(--butter, #FFE2A8), inset 0 -5px 0 var(--orange2, #C46F2A);
+  transition: transform 80ms steps(2), filter 120ms ease; }
+.home-btn-primary:hover { filter: brightness(1.06); }
+.home-btn-primary:active { transform: translateY(2px); }
+.home-secondary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.home-btn-ghost { appearance: none; border: 0; padding: 10px 12px; background: var(--paper, #F1DDB9); color: var(--text, #4A3020); font: 800 13px/1 var(--ui-font); letter-spacing: .06em; cursor: pointer;
+  box-shadow: inset 0 0 0 2px var(--ink, #2B2228), inset 0 3px 0 var(--cream, #FFF4DF), inset 0 -3px 0 var(--paper2, #E8D7B0);
+  transition: transform 80ms steps(2), background-color 120ms ease; }
+.home-btn-ghost:hover { background: var(--butter, #FFE2A8); }
+.home-btn-ghost:active { transform: translateY(1px); }
+.home-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 2px dashed rgba(122, 90, 60, 0.28); font-size: 12px; font-weight: 700; color: var(--muted, #7A5A3C); }
+.home-meta:empty { display: none; }
+
+/* 天色与柔和氛围暗角：增强画面纵深而不破坏像素锐度 */
 #tint { position: fixed; inset: 0; pointer-events: none; mix-blend-mode: multiply; background: #FFFFFF; transition: background-color 2s linear; }
+#vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 48%, rgba(255, 244, 223, 0) 64%, rgba(43, 34, 40, 0.16) 100%); }
+
 /* 牌子上的字（门牌、店招）：跟着镜头摆在像素牌子上，放在天色层下面，晚上一起变暗 */
 #signs { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-#signs .sg { position: absolute; left: 0; top: 0; white-space: nowrap; font-weight: 800; line-height: 1; letter-spacing: 0; color: #4A3020;
-  transform-origin: 0 0; will-change: transform; transition: opacity 160ms linear; }
+#signs .sg { position: absolute; left: 0; top: 0; white-space: nowrap; font-weight: 800; line-height: 1; letter-spacing: 0; color: var(--text, #4A3020);
+  text-shadow: 0 1px 0 rgba(255, 244, 223, 0.65); transform-origin: 0 0; will-change: transform; transition: opacity 160ms linear; }
 #signs .sg.muted { color: #9A7A5C; }
+
 /* 圣诞：飘雪（像素方块，在天色层下面）和晚上树、灯的暖光（在天色层上面，滤色叠加） */
 #snow { position: fixed; left: 0; top: 0; pointer-events: none; image-rendering: pixelated; }
 #snow[hidden], #glow[hidden] { display: none !important; }
 #glow { position: fixed; inset: 0; pointer-events: none; overflow: hidden; mix-blend-mode: screen; transition: opacity 2s linear; }
 #glow i { position: absolute; left: 0; top: 0; border-radius: 50%; will-change: transform;
   background: radial-gradient(closest-side, rgba(255, 196, 120, .34), rgba(255, 170, 90, .13) 55%, rgba(255, 160, 80, 0)); }
-/* 头顶的名字 */
-#labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-#labels .nm { position: absolute; left: 0; top: 0; white-space: nowrap; font-weight: 800; font-size: 12px; line-height: 1; color: #FFF4DF; padding: 3px 6px 3px; background: rgba(43, 34, 40, .72); border-radius: 0; will-change: transform; }
-#labels .nm.me { color: #FFE2A8; }
+
+/* 头顶的名字：统一像素描边与奶油暖色，与 9 宫格界面融为一体 */
+#labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; transition: opacity 220ms ease; }
+#labels .nm { position: absolute; left: 0; top: 0; white-space: nowrap; font-weight: 800; font-size: 12px; line-height: 1; color: var(--cream, #FFF4DF);
+  padding: 4px 8px 4px; background: var(--ink-soft, rgba(43, 34, 40, .80)); box-shadow: var(--px-ink-badge, inset 0 0 0 2px #2B2228);
+  text-shadow: 0 1px 0 #2B2228; clip-path: var(--px-frame-clip); will-change: transform; }
+#labels .nm.me { color: var(--butter, #FFE2A8); }

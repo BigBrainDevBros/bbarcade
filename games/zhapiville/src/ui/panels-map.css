@@ -1,9 +1,9 @@
 /* 地图：右上角的小地图（.tn-mm）和按 M 打开的大地图（.tn-p-map）。
    画框跟顶上那块地名牌是一套：墨线、金边、亮边，角上缺一格；1 美术像素 = 2px。 */
 .tn-mm, .tn-mp-frame { --f: 2px; --edge: inset 0 0 0 var(--f) #2B2228, inset 0 0 0 calc(2 * var(--f)) #FFE2A8, inset 0 0 0 calc(4 * var(--f)) #E5B565, inset 0 0 0 calc(5 * var(--f)) #2B2228; }
-#ui .tn-mm { position: absolute; right: calc(4 * var(--u)); top: calc(26 * var(--u)); width: calc(66 * var(--u)); padding: 0; border: 0; background: none; display: block; pointer-events: auto; cursor: pointer; }
+#ui .tn-mm { position: absolute; right: calc(4 * var(--u)); top: calc(26 * var(--u)); width: calc(76 * var(--u)); padding: 0; border: 0; background: none; display: block; pointer-events: auto; cursor: pointer; }
 #ui .tn-mm[hidden] { display: none; }
-.tn-mm-frame { display: block; position: relative; height: calc(52 * var(--u)); padding: calc(5 * var(--f)); box-shadow: var(--edge); background: #5A9E68;
+.tn-mm-frame { display: block; position: relative; height: calc(58 * var(--u)); padding: calc(5 * var(--f)); box-shadow: var(--edge); background: #5A9E68;
   clip-path: polygon(var(--f) 0, calc(100% - var(--f)) 0, calc(100% - var(--f)) var(--f), 100% var(--f), 100% calc(100% - var(--f)), calc(100% - var(--f)) calc(100% - var(--f)), calc(100% - var(--f)) 100%, var(--f) 100%, var(--f) calc(100% - var(--f)), 0 calc(100% - var(--f)), 0 var(--f), var(--f) var(--f)); }
 .tn-mm-cv { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 /* 压在框下沿的木牌：地名 + M 键 */
@@ -20,7 +20,7 @@
 @media (max-width: 719px), (max-height: 520px) { #ui .tn-mm { display: none; } }
 
 /* ---------------------------------------------------------------- 大地图 */
-#ui .tn-p-map { width: 100%; height: 100%; max-width: calc(620 * var(--u)); }
+#ui .tn-p-map { width: min(96vw, 1380px); height: min(92vh, 880px); max-width: 96vw; max-height: 92vh; }
 .tn-p-map .tn-phead { padding-bottom: calc(2 * var(--u)); }
 .tn-p-map .tn-divider { display: none; }
 .tn-p-map .tn-pbody { flex: 1; overflow: hidden; padding: 0 0 calc(2 * var(--u)); touch-action: none; }
@@ -78,7 +78,18 @@
 .tn-mp-tools { position: absolute; right: calc(5 * var(--f) + 4 * var(--u)); bottom: calc(5 * var(--f) + 4 * var(--u)); display: grid; gap: calc(1 * var(--u)); }
 .tn-mp-gap { height: calc(3 * var(--u)); }
 .tn-mp-find.call { animation: tn-flash 1.2s steps(2) infinite; }
+.tn-mp-name.live { pointer-events: auto; cursor: pointer; transition: filter 100ms ease; }
+.tn-mp-name.live:hover { filter: brightness(1.1); }
+.tn-mp-box[data-z="2"] .tn-mp-name { padding: 3px 6px 4px; }
+.tn-mp-box[data-z="2"] .tn-mp-name b { font-size: 12px; letter-spacing: .04em; }
+.tn-mp-box[data-z="2"] .tn-mp-mobs, .tn-mp-box[data-z="2"] .tn-mp-home b { display: none; }
+.tn-mp-box[data-z="2"] .tn-mp-home .tn-ico { --s: 1; left: -8px; }
+.tn-mp-jumps { position: absolute; left: calc(5 * var(--f) + 4 * var(--u)); bottom: calc(5 * var(--f) + 4 * var(--u)); display: flex; flex-wrap: wrap; gap: calc(2 * var(--u)); z-index: 4; }
+.tn-mp-jump { appearance: none; border: 0; padding: 6px 11px 7px; background: #80502F; color: var(--cream); font: 800 13px/1 var(--ui-font); letter-spacing: .06em; cursor: pointer;
+  box-shadow: inset 0 0 0 2px #2B2228, inset 0 3px 0 #B07A4F, inset 0 -3px 0 #5E3922; text-shadow: 0 1px 0 #2B2228; clip-path: var(--px-frame-clip); }
+.tn-mp-jump:hover { background: #96613B; }
+.tn-mp-jump:active { transform: translateY(1px); }
 @keyframes tn-mp-bob { 50% { translate: 0 -2px; } }
 @keyframes tn-mp-ring { from { scale: .4; opacity: 1; } to { scale: 1.35; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .tn-mp-home .tn-ico, .tn-mp-me i, .tn-mp-flag, .tn-mp-find.call { animation: none; } }
-@media (max-width: 719px) { .tn-mp-how { display: none; } }
+@media (max-width: 719px) { .tn-mp-how { display: none; } .tn-mp-jumps { max-width: calc(100% - 70px); } .tn-mp-jump { padding: 5px 8px 6px; font-size: 12px; } }

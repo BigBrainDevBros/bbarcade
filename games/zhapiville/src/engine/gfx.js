@@ -8,8 +8,11 @@ const THREE = await import('../../vendor/three.module.min.js').catch(() => impor
 export { THREE };
 
 export const TILE = 16;
-/* 竖着大约看到几格 */
-export const VIEW_TILES = 16.5;
+/* 竖着大约看到几格（默认更宽阔的视野，支持 近景 / 标准 / 宽阔 三档切换） */
+export const VIEW_TILES = 19.5;
+export const ZOOM_PRESETS = { cozy: 15.5, standard: 19.5, wide: 26 };
+export const ZOOM_ORDER = ['cozy', 'standard', 'wide'];
+const ZOOM_KEY = 'town.cam.zoom.v1';
 /* 图片的版本号：换了图就改一下，浏览器缓存的老图不会和新的 json 对不上 */
 export const ASSET_V = 'xc5';
 export const Z = { water: -50, sand: -40, dirt: -30, grass: -20, forest: -17, snow: -14, paving: -10, decal: -5, ground: -2, shadow: -1, fx: 5, top: 9 };
@@ -24,18 +27,24 @@ export function createGfx(canvas) {
   const camera = new THREE.OrthographicCamera(0, 1, 0, 1, 0.1, 2000);
   camera.position.set(0, 0, 1000);
 
-  const view = { w: 320, h: 180, zoom: 4, css: 4, x: 0, y: 0 };
+  let preset = 'standard';
+  try {
+    const saved = localStorage.getItem(ZOOM_KEY);
+    if (saved && ZOOM_PRESETS[saved]) preset = saved;
+  } catch (e) { /* 隐私模式 */ }
+  const view = { w: 320, h: 180, zoom: 4, css: 4, x: 0, y: 0, preset };
   const subs = [];
 
   function resize() {
     const vw = Math.max(1, window.innerWidth), vh = Math.max(1, window.innerHeight);
     const dpr = Math.min(3, window.devicePixelRatio || 1);
-    /* 竖着大约看到 16~17 格（以前 12 格，人和东西显得太大）；横着至少 12 格（手机竖屏时由这一条决定）。
-       放大倍数只能是整数（像素才是方的），所以实际看到的格数会在 14~19 格之间跳 */
-    let zoom = Math.min(Math.round((vh * dpr) / (TILE * VIEW_TILES)), Math.floor((vw * dpr) / (TILE * 12)));
+    const targetTiles = ZOOM_PRESETS[preset] || VIEW_TILES;
+    const minHoriz = preset === 'wide' ? 16 : 12;
+    let zoom = Math.min(Math.round((vh * dpr) / (TILE * targetTiles)), Math.floor((vw * dpr) / (TILE * minHoriz)));
     zoom = Math.max(1, zoom);
     const forced = Number(new URLSearchParams(location.search).get('zoom')); if (forced >= 1) zoom = Math.round(forced); /* 调试用：?zoom=1 看全图 */
     view.zoom = zoom;
+    view.preset = preset;
     view.css = zoom / dpr; /* 一个美术像素等于多少 CSS 像素 */
     view.w = Math.ceil((vw * dpr) / zoom);
     view.h = Math.ceil((vh * dpr) / zoom);
@@ -44,6 +53,18 @@ export function createGfx(canvas) {
     canvas.style.height = view.h * view.css + 'px';
     applyCamera();
     subs.forEach((fn) => fn(view));
+  }
+  function setZoomPreset(next) {
+    if (!ZOOM_PRESETS[next] || next === preset) return preset;
+    preset = next;
+    try { localStorage.setItem(ZOOM_KEY, preset); } catch (e) {}
+    resize();
+    return preset;
+  }
+  function cycleZoom(dir = 1) {
+    const i = ZOOM_ORDER.indexOf(preset);
+    const next = ZOOM_ORDER[((i < 0 ? 1 : i) + dir + ZOOM_ORDER.length) % ZOOM_ORDER.length];
+    return setZoomPreset(next);
   }
   function applyCamera() {
     /* top < bottom：y 轴向下 */
@@ -65,6 +86,7 @@ export function createGfx(canvas) {
   resize();
   return {
     THREE, renderer, scene, camera, view, resize, lookAt,
+    setZoomPreset, cycleZoom, getZoomPreset: () => preset,
     onResize(fn) { subs.push(fn); },
     setClear(hex) { renderer.setClearColor(hex, 1); },
     render() { renderer.render(scene, camera); },

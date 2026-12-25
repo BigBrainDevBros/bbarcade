@@ -1,0 +1,55 @@
+/* Zhapiville · Shared Design Tokens & Cohesive Pixel Visual System */
+:root {
+  --px: 3;
+  --u: calc(var(--px) * 1px);
+
+  /* Core warm cozy palette */
+  --cream: #FFF4DF;
+  --cream-soft: #FBF0D9;
+  --paper: #F1DDB9;
+  --paper2: #E8D7B0;
+  --ink: #2B2228;
+  --ink-soft: rgba(43, 34, 40, 0.78);
+  --wood: #B07A4F;
+  --wood-dark: #80502F;
+  --wood-deep: #5E3922;
+  --butter: #FFE2A8;
+  --gold: #E5B565;
+  --orange: #F0A04B;
+  --orange2: #C46F2A;
+  --text: #4A3020;
+  --muted: #7A5A3C;
+  --bad: #D9483B;
+  --good: #3E8948;
+  --meadow: #7CC576;
+  --meadow-dark: #5A9E68;
+
+  /* Typography & pixel text outlines */
+  --ui-font: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --tn-numedge: 2px 0 0 #2B2228, -2px 0 0 #2B2228, 0 2px 0 #2B2228, 0 -2px 0 #2B2228, 2px 2px 0 #2B2228, -2px 2px 0 #2B2228, 2px -2px 0 #2B2228, -2px -2px 0 #2B2228;
+  --tn-label-shadow: 0 2px 0 #2B2228;
+
+  /* Unified stepped pixel frame bevel */
+  --px-frame-f: 2px;
+  --px-frame-clip: polygon(
+    var(--px-frame-f) 0, calc(100% - var(--px-frame-f)) 0,
+    calc(100% - var(--px-frame-f)) var(--px-frame-f), 100% var(--px-frame-f),
+    100% calc(100% - var(--px-frame-f)), calc(100% - var(--px-frame-f)) calc(100% - var(--px-frame-f)),
+    calc(100% - var(--px-frame-f)) 100%, var(--px-frame-f) 100%,
+    var(--px-frame-f) calc(100% - var(--px-frame-f)), 0 calc(100% - var(--px-frame-f)),
+    0 var(--px-frame-f), var(--px-frame-f) var(--px-frame-f)
+  );
+  --px-wood-box: inset 0 0 0 2px #2B2228, inset 0 4px 0 #B07A4F, inset 0 -4px 0 #5E3922;
+  --px-gold-box: inset 0 0 0 2px #2B2228, inset 0 0 0 4px #FFE2A8, inset 0 0 0 8px #E5B565, inset 0 0 0 10px #2B2228;
+  --px-ink-badge: inset 0 0 0 2px #2B2228, inset 0 2px 0 rgba(255, 244, 223, 0.22);
+
+  /* Z-index layers */
+  --z-ui: 10;
+  --z-title: 45;
+  --z-fade: 50;
+  --z-boot: 100;
+}
+
+@media (max-width: 719px) {
+  :root { --px: 2; }
+}

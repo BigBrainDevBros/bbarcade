@@ -26,12 +26,12 @@ export const UPGRADE = { fountain2: 'fountain', clock2: 'clock_tower', boat2: 'b
 
 /* 工地占的格子（镇内坐标，左上角 + 宽高），别的东西别往这上面放。改了要同时改 maps.js 里的落脚点 */
 export const SITES = [
-  { key: 'clock_tower', x: 33, y: 21, w: 5, h: 5 }, { key: 'fountain', x: 26, y: 24, w: 4, h: 3 }, { key: 'boat', x: 54, y: 38, w: 7, h: 6 },
-  { key: 'bakery', x: 8, y: 17, w: 5, h: 3 }, { key: 'market', x: 42, y: 17, w: 5, h: 3 }, { key: 'greenhouse', x: 47, y: 17, w: 5, h: 3 },
-  { key: 'lighthouse', x: 54, y: 30, w: 2, h: 6 }, { key: 'garden', x: 17, y: 35, w: 9, h: 2 }, { key: 'observatory', x: 62, y: 18, w: 5, h: 6 },
+  { key: 'clock_tower', x: 56, y: 30, w: 5, h: 5 }, { key: 'fountain', x: 44, y: 33, w: 4, h: 3 }, { key: 'boat', x: 90, y: 53, w: 7, h: 6 },
+  { key: 'bakery', x: 34, y: 20, w: 5, h: 3 }, { key: 'market', x: 50, y: 20, w: 5, h: 3 }, { key: 'greenhouse', x: 55, y: 20, w: 5, h: 3 },
+  { key: 'lighthouse', x: 89, y: 45, w: 2, h: 6 }, { key: 'garden', x: 34, y: 46, w: 9, h: 2 }, { key: 'observatory', x: 98, y: 39, w: 5, h: 6 },
 ];
 /* 新工地上房子的落脚点（格子，锚点在脚底中间） */
-export const SITE_AT = { bakery: [10.5, 19.7], market: [44.4, 19.7], greenhouse: [49.8, 19.7], garden: [21.5, 36.9], lighthouse: [54.9, 35.4], observatory: [64.3, 23] };
+export const SITE_AT = { bakery: [36.5, 22.7], market: [52.5, 22.7], greenhouse: [57.5, 22.7], garden: [38.5, 47.9], lighthouse: [89.9, 50.4], observatory: [100.3, 44.0] };
 
 /* 集市棚：每天从这里挑三样，每样每人一天换一次。两边按合理价几乎一样多，换来的从不比拿出去的贵，所以倒来倒去赚不到铜板 */
 export const SWAPS = [

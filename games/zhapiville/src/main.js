@@ -26,6 +26,68 @@ async function boot() {
   await Promise.race([Promise.resolve(game.ui && game.ui.ready).catch(() => {}), new Promise((ok) => setTimeout(ok, 3000))]);
   bootEl.classList.add('gone');
   setTimeout(() => bootEl.remove(), 400);
+  setupHomeOverlay(game);
+}
+
+function setupHomeOverlay(game) {
+  const overlay = document.getElementById('home-overlay');
+  if (!overlay) return;
+  const skip = q.get('autoplay') === '1' || q.get('skiphome') === '1' || document.documentElement.classList.contains('tn-story-on');
+  if (skip) {
+    overlay.remove();
+    return;
+  }
+  const sub = document.getElementById('home-sub');
+  const meta = document.getElementById('home-meta');
+  const enterBtn = document.getElementById('home-enter');
+  const mapBtn = document.getElementById('home-map');
+  const replayBtn = document.getElementById('home-replay');
+  const st = game.state || {};
+  const townLabel = (game.content && game.content.townName && st.town) ? game.content.townName(st.town) : '扎啤小镇';
+  const who = (st.name || '').trim() || '新镇民';
+  const isRemote = !!(game.backend && game.backend.mode === 'remote');
+  if (sub) sub.textContent = townLabel + ' · 欢迎回来，' + who;
+  if (meta) {
+    meta.textContent = '';
+    const left = document.createElement('span');
+    left.textContent = isRemote ? '已连接在线小镇' : '单机试玩模式';
+    const right = document.createElement('span');
+    right.textContent = '按 Enter 进入 · [ / ] 调视野';
+    meta.append(left, right);
+  }
+
+  let closed = false;
+  document.documentElement.classList.add('tn-title-on');
+  overlay.hidden = false;
+
+  const dismiss = (after) => {
+    if (closed) return;
+    closed = true;
+    window.removeEventListener('keydown', onKey, true);
+    document.documentElement.classList.remove('tn-title-on');
+    overlay.classList.add('leaving');
+    setTimeout(() => overlay.remove(), 240);
+    if (typeof after === 'function') setTimeout(after, 60);
+  };
+  const onKey = (e) => {
+    if (closed) return;
+    if (e.code === 'Enter' || e.code === 'Space' || e.code === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      dismiss();
+    }
+  };
+  window.addEventListener('keydown', onKey, true);
+  if (enterBtn) enterBtn.addEventListener('click', () => dismiss());
+  const scrim = overlay.querySelector('.home-scrim');
+  if (scrim) scrim.addEventListener('click', () => dismiss());
+  if (mapBtn) mapBtn.addEventListener('click', () => dismiss(() => game.ui && game.ui.open && game.ui.open('map')));
+  if (replayBtn) {
+    replayBtn.addEventListener('click', () => dismiss(() => {
+      if (game.ui && game.ui.story && typeof game.ui.story.replay === 'function') game.ui.story.replay();
+      else if (game.ui && game.ui.open) game.ui.open('help');
+    }));
+  }
 }
 
 /* 界面没装上时的最小替身：只有提示条和数字键换工具，够联调用 */

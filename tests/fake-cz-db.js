@@ -85,7 +85,7 @@
         ['cz_players_name_len', (r) => between(len(r.name), 1, 16)],
         ['cz_players_look', LOOK_OK],
         ['cz_players_town', (r) => TOWN.test(r.town)],
-        ['cz_players_slot', (r) => between(r.slot, 0, 9)],
+        ['cz_players_slot', (r) => between(r.slot, 0, 19)],
         ['cz_players_plot', (r) => isObj(r.plot) && bytes(r.plot) <= 20000],
         ['cz_players_home', (r) => Array.isArray(r.home) && bytes(r.home) <= 8000],
         ['cz_players_scores', (r) => between(r.week, 0, 1e7) && between(r.last_week, 0, 1e7) && between(r.score, 0, 1e9) && between(r.last_score, 0, 1e9)],

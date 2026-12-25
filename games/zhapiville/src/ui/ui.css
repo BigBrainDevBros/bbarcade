@@ -14,8 +14,16 @@
 :root {
   --px: 3;
   --u: calc(var(--px) * 1px);
-  /* 格子上的小数字：四面八方都描一圈墨，压在什么图上都看得清 */
-  --tn-numedge: 2px 0 0 #2B2228, -2px 0 0 #2B2228, 0 2px 0 #2B2228, 0 -2px 0 #2B2228, 2px 2px 0 #2B2228, -2px 2px 0 #2B2228, 2px -2px 0 #2B2228, -2px -2px 0 #2B2228;
+  /* 标准化字号与间距令牌 */
+  --fs-xs: 12px;
+  --fs-sm: 14px;
+  --fs-md: 16px;
+  --fs-lg: 20px;
+  --sp-1: calc(2 * var(--u));
+  --sp-2: calc(4 * var(--u));
+  --sp-3: calc(6 * var(--u));
+  /* 格子上的小数字：清晰 1 像素墨线描边 */
+  --tn-numedge: 1px 0 0 #2B2228, -1px 0 0 #2B2228, 0 1px 0 #2B2228, 0 -1px 0 #2B2228, 0 2px 0 #2B2228;
   --cream: #FFF4DF;
   --paper: #F1DDB9;
   --paper2: #E8D7B0;
@@ -84,9 +92,9 @@
 .tn-row { display: flex; align-items: center; gap: calc(2 * var(--u)); min-width: 0; }
 .tn-col { display: flex; flex-direction: column; gap: calc(1 * var(--u)); min-width: 0; }
 .tn-gap { flex: 1 1 auto; }
-.tn-name { font-size: 18px; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tn-name { font-size: var(--fs-lg); font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tn-muted { color: var(--muted); font-weight: 700; }
-.tn-small { font-size: 12px; }
+.tn-small { font-size: var(--fs-xs); }
 .tn-bad { color: var(--bad); }
 .tn-good { color: var(--good); }
 .tn-coins { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); white-space: nowrap; }
@@ -95,7 +103,7 @@
 .tn-divider { height: calc(2 * var(--u)); flex: none;
   background: url(../../assets/ui/divider.png) 0 0 / calc(8 * var(--u)) calc(2 * var(--u)) repeat-x; image-rendering: pixelated; }
 .tn-hint-line .tn-ico { --s: calc(var(--px) - 1); }
-.tn-hint-line { display: flex; align-items: center; gap: calc(2 * var(--u)); color: var(--muted); font-size: 13px; margin: 0 0 calc(3 * var(--u)); }
+.tn-hint-line { display: flex; align-items: center; gap: var(--sp-1); color: var(--muted); font-size: var(--fs-sm); margin: 0 0 calc(3 * var(--u)); }
 /* 角标、键帽用小一号的倍数（桌面 2、手机 1），高度正好 = 两个 8px 角，切片按整数倍放大不糊 */
 .tn-badge { display: inline-flex; align-items: center; border-image-width: calc(8px * (var(--px) - 1)); border-width: calc(3px * (var(--px) - 1)) calc(4px * (var(--px) - 1)); min-height: calc(16px * (var(--px) - 1)); padding: 0 calc(1 * var(--u)); font-size: 12px; font-weight: 800; color: var(--cream); white-space: nowrap; line-height: 1; }
 .tn-badge-grey { border-image-source: url(../../assets/ui/button_disabled.png); color: var(--muted); }

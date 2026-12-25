@@ -31,6 +31,7 @@ const near = (v, want, tol) => Math.abs(v - want) <= tol;
 section('经验和等级');
 {
   const L = C.LEVELS, gap = L.slice(1).map((x, i) => x - L[i]);
+  ok(L.length === 100 && L[99] === 1469600, `最高 100 级，累计经验 ${L[99]}`);
   ok(gap.every((g, i) => g > 0 && (!i || g >= gap[i - 1])) && gap[gap.length - 1] > gap[0] * 50, `${L.length} 级，每一级要的经验越来越多（${gap[0]} → ${gap[gap.length - 1]}）`);
   ok([0, 20, 60, 130, 240, 400, 620, 900, 1250, 1700, 2250, 2900, 3700, 4600, 5600, 6800, 8200, 9800, 11600, 13600, 16000].every((x, i) => L[i] === x), '原来那 21 级的数没动：老玩家不会掉级');
   let i = R.levelInfo(239); ok(i.level === 4 && i.from === 130 && i.to === 240 && near(i.k, 109 / 110, 1e-9), '差一点升级：条快满了');
@@ -69,7 +70,7 @@ section('自己挑一门升级');
 {
   const at = (lv, more = {}) => mk({ xp: xpAt(lv), crafts: ['farm', 'cook'], ...more });
   ok(R.upPoints(at(4)).left === 0 && R.upPoints(at(4)).nextAt === 5 && R.upPoints(at(5)).left === 1 && R.upPoints(at(9)).left === 1 && R.upPoints(at(10)).left === 2, `每 ${U.every} 级一次`);
-  ok(R.upPoints(at(C.LEVELS.length)).earned === 6 && R.upPoints(at(C.LEVELS.length)).nextAt === null, '满级一共六次');
+  ok(R.upPoints(at(C.LEVELS.length)).earned === 20 && R.upPoints(at(C.LEVELS.length)).nextAt === null, '满级一共二十次');
   ok(code(act(at(4), { type: 'craft_up', craft: 'farm' })) === 'no_points', '4 级：还没有机会');
   ok([undefined, 3, '', '__proto__', 'constructor', 'nope'].every((k) => code(act(at(5), { type: 'craft_up', craft: k })) === 'bad_crafts'), '乱传的手艺名都挡掉');
   let r = act(at(5), { type: 'craft_up', craft: 'cook' }); ok(r.ok && r.state.craftUp.cook === 1 && ev(r, 'craft_up').level === 2 && !ev(r, 'craft_up').learn && R.craftLevel(r.state, 'cook') === 2 && R.upPoints(r.state).left === 0 && R.canUpgrade(r.state).length === 0, '5 级升做饭：1 级到 2 级，机会用掉了');
@@ -102,7 +103,7 @@ section('没学过的手艺：0 级到 1 级');
   /* 换掉的手艺用机会学回来，以前升的还在 */
   s = at(15, { crafts: ['farm', 'cook'], craftUp: { mine: 2 } }); ok(R.craftLevel(s, 'mine') === 0 && R.craftNext(s, 'mine') === 3, '换掉过的手艺：现在 0 级，学回来是 3 级');
   r = act(s, { type: 'craft_up', craft: 'mine' }); ok(R.craftLevel(r.state, 'mine') === 3 && ev(r, 'craft_up').level === 3 && R.upPoints(r.state).left === 0, '学回来：以前升的两次接着算');
-  s = at(30); let n = 0; for (const k of KINDS) if (R.craftLevel(s, k) === 0) { r = act(s, { type: 'craft_up', craft: k }); if (r.ok) { s = r.state; n++; } } ok(n === 5 && R.ownCrafts(s).length === 7 && R.upPoints(s).left === 1, '满级的六次机会：能把七门都学会，还剩一次');
+  s = at(30); let n = 0; for (const k of KINDS) if (R.craftLevel(s, k) === 0) { r = act(s, { type: 'craft_up', craft: k }); if (r.ok) { s = r.state; n++; } } ok(n === 5 && R.ownCrafts(s).length === 7 && R.upPoints(s).left === 1, '30 级的六次机会：能把七门都学会，还剩一次');
 }
 
 section('七门手艺升了都有用');

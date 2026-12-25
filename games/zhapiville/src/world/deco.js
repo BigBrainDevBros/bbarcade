@@ -96,7 +96,7 @@ function makeDeco(gfx, art, { xmas = false } = {}) {
   /* ---------- DOM 层 ---------- */
   const signBox = document.getElementById('signs');
   const snowCv = xmas ? document.getElementById('snow') : null;
-  const glowBox = xmas ? document.getElementById('glow') : null;
+  const glowBox = document.getElementById('glow');
   if (snowCv) snowCv.hidden = false;
   if (glowBox) glowBox.hidden = false;
 

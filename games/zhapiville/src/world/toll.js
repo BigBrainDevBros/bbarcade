@@ -7,7 +7,7 @@
 import { TILE } from '../engine/gfx.js';
 
 export const WILD = { wild: 1, wild2: 2, wild3: 3 };
-export const TOLL_AT = { booth: [66.4, 13.9], spot: [66.4, 14.3], bar: [68.25, 18.2], up: [68.25, 14.35] };   // 格
+export const TOLL_AT = { booth: [102.4, 33.9], spot: [102.4, 34.3], bar: [104.25, 38.2], up: [104.25, 34.35] };   // 格
 const RECHECK = 60000;                                /* 没开放、没连上：隔这么久再问一次 */
 
 /** 冬天：名字带 _w 的那张（有雪的）顶替原来那张。只动自己这张图集 */

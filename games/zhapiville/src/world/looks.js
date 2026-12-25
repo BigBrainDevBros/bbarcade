@@ -50,9 +50,9 @@ export function tagAt(x, y, towns) { const f = flavour(x, y, towns); return f[1]
 
 /* ============================== 保留区 ============================== */
 /* 镇上的工地（盖好的、以后要盖的）占的格：x, y, 宽, 高 */
-export const SITES = [[33, 21, 5, 5], [26, 24, 4, 3], [54, 38, 7, 6], [8, 17, 5, 3], [42, 17, 5, 3], [47, 17, 5, 3], [54, 30, 2, 6], [17, 35, 9, 2], [62, 18, 5, 6]];
-/* 广场一带连着敲钟落星星的那片（16..39 × 19..34）、桥头和牌坊、去野外那个口的售票亭、码头、上下两条边、东边和野外接着的那两列 */
-const HOLD = [[65, 12, 3, 4], [16, 19, 24, 16], [54, 13, 14, 5], [49, 38, 8, 6], [0, 0, 68, 2], [0, 52, 68, 2], [66, 0, 2, 54]];
+export const SITES = [[56, 30, 5, 5], [44, 33, 4, 3], [90, 53, 7, 6], [34, 20, 5, 3], [50, 20, 5, 3], [55, 20, 5, 3], [89, 45, 2, 6], [34, 46, 9, 2], [98, 39, 5, 6]];
+/* 广场一带、桥头和牌坊、去野外那个口的售票亭、码头、上下两条边、东边和野外接着的那两列 */
+const HOLD = [[99, 32, 5, 6], [30, 25, 31, 21], [90, 32, 14, 6], [85, 53, 8, 6], [0, 0, 104, 2], [0, 72, 104, 2], [102, 0, 2, 74]];
 /** 一格一个数：0 随便用；1 保留（原来什么样就还什么样）；2 原来就是水（还是水，能在水面上摆东西） */
 export function reserved(m) {
   const k = new Uint8Array(m.w * m.h), box = (x, y, w, h) => { for (let j = Math.max(0, y); j < Math.min(m.h, y + h); j++) for (let i = Math.max(0, x); i < Math.min(m.w, x + w); i++) k[j * m.w + i] = 1; };
@@ -137,16 +137,16 @@ function west(D, wide = false) { for (let x = 0; x <= 13; x++) { D.water(x, 36);
 function runnel(D) { D.ford(13, 15, 13, 16, 'ew'); for (let y = 17; y <= 32; y++) D.water(13, y); D.ford(13, 33, 13, 34, 'ew'); }
 const TOWNS = [
   function willow(D) {
-    /* 泉眼在北边，弯弯地下来，过两座小桥，往西流进湖里；另一头从大河引过来 */
-    for (let y = 3, c = 14; y <= 14; y++) { const to = y > 11 ? 13 : 14 + Math.round(Math.sin(y * 0.75) * 0.8); for (let x = Math.min(c, to); x <= Math.max(c, to); x++) D.water(x, y); c = to; if (y < 6) { D.water(14, y); D.water(15, y); } }
-    runnel(D); west(D); canal(D);
-    for (let y = 37; y <= 49; y++) { const c = 27 + Math.round(Math.sin(y * 0.8)); if (y < 41) D.water(c, y); } D.pool(27.5, 44, 1.75, 4);
-    D.stand('giant', ...GB); D.stand('tree_oak_a', 27.4, 6.4); D.stand('tree_oak_b', 26.9, 3.6); D.stand('bank_0', 13.6, 2.9);
-    D.stand('tree_oak_a', 3.5, 18.8); D.stand('tree_oak_b', 6.4, 18.6); D.row('tree_oak_a', 18.6, 25, 5, 18.7); D.row('tree_oak_b', 31.4, 39, 5, 18.7);
-    D.pool(64.2, 31, 2.1, 4.5); D.pool(64, 48, 1.8, 2.2);
-    D.sow(['tree_oak_a', 'tree_oak_b', 'tree_oak_a', 'bush'], 62, 3, 66, 52, 26); D.sow(['tree_oak_a', 'bush'], 52.4, 3, 55.6, 12, 5); D.sow(['tree_oak_b', 'bush'], 52.4, 19, 54, 29, 3);
-    D.flat('rowboat', 58, 26.4); D.float(['lotus_0', 'lotus_1', 'duck'], 0, 3, 51, 49, 0.17); D.float(['lotus_0', 'lotus_1', 'duck'], 53, 3, 65, 49, 0.09); D.shore(['reedbig_1', 'bank_0', 'bank_1', 'reedbig_0'], 0, 3, 65, 51, 0.13);
-    D.flat('wash', 27.6, 48.6);
+    /* 104×74 共享小镇：河畔柳树、莲池与小船点缀东岸公园 */
+    D.stand('giant', 99.5, 22.0);
+    D.stand('tree_oak_a', 89.0, 12.0); D.stand('tree_oak_b', 99.0, 12.0);
+    D.pool(100.0, 48.0, 2.0, 3.6);
+    D.sow(['tree_oak_a', 'tree_oak_b', 'tree_oak_a', 'bush'], 98, 4, 102, 70, 22);
+    D.sow(['tree_oak_a', 'bush'], 88, 4, 91, 14, 4);
+    D.sow(['tree_oak_b', 'bush'], 88, 20, 90, 31, 3);
+    D.flat('rowboat', 94, 44.4);
+    D.float(['lotus_0', 'lotus_1', 'duck'], 88, 4, 101, 68, 0.08);
+    D.shore(['reedbig_1', 'bank_0', 'bank_1', 'reedbig_0'], 88, 4, 101, 68, 0.11);
   },
   function maple(D) {
     D.stand('fall', ...GB, { fx: 1 }); D.stand('giant', 14.4, 9.4, { front: 20 }); D.flat('ring', 14.4, 9.9); D.stand('crag_1', 14.6, 4.2); D.stand('leafpile', 13.8, 12.8); D.stand('crag_0', 27.4, 4.6);

@@ -212,10 +212,11 @@ export function levelInfo(xp) {
   return { level, xp, from, to, k: to === null ? 1 : (xp - from) / (to - from) };
 }
 
-/** 在野外有多少血（2 点一颗心）：5 颗，升到 HEART_UP 那几级各多一颗。血量不进存档，只有浏览器用 */
+/** 在野外有多少血（2 点一颗心）：5 颗，升到 HEART_UP 那几级各多一颗（最多 HEART_UP.max 颗额外心）。血量不进存档，只有浏览器用 */
 export function maxHp(st) {
   const lv = levelOf(st && st.xp);
-  return HUNT.hp + 2 * (lv < HEART_UP.from ? 0 : 1 + Math.floor((lv - HEART_UP.from) / HEART_UP.every));
+  const bonus = lv < HEART_UP.from ? 0 : Math.min(HEART_UP.max ?? Infinity, 1 + Math.floor((lv - HEART_UP.from) / HEART_UP.every));
+  return HUNT.hp + 2 * bonus;
 }
 
 /** 吃一份东西：{ hearts 在野外回几颗心, ms 能饱多久 } */

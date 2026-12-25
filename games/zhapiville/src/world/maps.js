@@ -47,13 +47,13 @@ function blob(m, cx, cy, rx, ry, t, wob, rnd) {
   }
 }
 
-/* 河的中线在第几列：镇里弯弯地从北流到南；到了广场，河从石板地东边绕过去（广场的图只到第 59 列，河在它外面，由 outskirts.js 画） */
-export const riverX = (y) => 58 + Math.round(Math.sin(y * 0.21) * 1.2 + Math.sin(y * 0.09 + 1) * 0.8);
-export const PLAZA_RIVER = 64;
+/* 河的中线在第几列：镇里弯弯地从北流到南；到了广场，河从石板地东边绕过去（由 outskirts.js 画） */
+export const riverX = (y) => 94 + Math.round(Math.sin(y * 0.17) * 1.2 + Math.sin(y * 0.08 + 1) * 0.8);
+export const PLAZA_RIVER = 94;
 
-/* ============================== 小城 ============================== */
+/* ============================== 小城（全服共享 · 104×74 · 20 户） ============================== */
 export function buildTown() {
-  const W = 68, H = 54;
+  const W = 104, H = 74;
   const m = blank('town', W, H, T.grass);
   const r = rng(20261220);
 
@@ -62,105 +62,107 @@ export function buildTown() {
     const c = riverX(y);
     m.rect(c - 3, y, c + 3, y, T.sand);
   }
-  blob(m, 57.5, 41, 7.2, 6.2, T.sand, 0.06, 1.3);
+  blob(m, 93.5, 56, 7.2, 6.2, T.sand, 0.06, 1.3);
   for (let y = 0; y < H; y++) { const c = riverX(y); m.rect(c - 2, y, c + 2, y, T.water); }
-  blob(m, 57.5, 41, 6, 5, T.water, 0.08, 1.3);
-  /* 水和沙滩本来就不是草地，不会被撒东西；这里只把桥头和码头前留空 */
-  m.reserve(52, 13, 67, 18); m.reserve(49, 39, 53, 43);
+  blob(m, 93.5, 56, 6, 5, T.water, 0.08, 1.3);
+  /* 桥头和码头前留空 */
+  m.reserve(88, 32, 103, 38); m.reserve(85, 54, 90, 58);
 
-  /* ---- 路 ---- */
+  /* ---- 路：井字形两格宽大道 ---- */
   const road = (x0, y0, x1, y1) => { m.rect(x0, y0, x1, y1, T.dirt); m.reserve(x0, y0, x1, y1); };
-  road(2, 15, 55, 16);            /* 北路，一直通到桥 */
-  road(61, 15, W - 1, 16);        /* 桥东头到野外 */
-  road(2, 33, 53, 34);            /* 中路 */
-  road(2, 50, 53, 51);            /* 南路 */
-  road(14, 15, 15, 51);           /* 西竖路 */
-  road(40, 15, 41, 51);           /* 东竖路 */
-  road(52, 34, 53, 41);           /* 去码头 */
+  road(3, 16, 91, 17);            /* 北大道 */
+  road(3, 34, 91, 35);            /* 中央东西大道（西段至桥西） */
+  road(97, 34, W - 1, 35);        /* 桥东头到野外 */
+  road(3, 51, 91, 52);            /* 南大道 */
+  road(3, 68, 87, 69);            /* 下南大道 */
+  road(46, 0, 47, H - 1);         /* 中央南北大道 */
+  road(28, 16, 29, 69);           /* 西副道 */
+  road(61, 16, 62, 69);           /* 东副道 */
+  road(87, 35, 88, 56);           /* 去码头 */
 
   /* ---- 桥（盖在水上，能走） ---- */
-  for (let x = 55; x <= 61; x++) for (let y = 15; y <= 16; y++) {
+  for (let x = 91; x <= 97; x++) for (let y = 34; y <= 35; y++) {
     if (m.at(x, y) === T.water || m.at(x, y) === T.sand) {
-      m.decals.push({ frame: 'bridge_' + (y === 15 ? 'n_' : 's_') + (x === 55 ? 'l' : x === 61 ? 'r' : 'm'), tx: x, ty: y });
+      m.decals.push({ frame: 'bridge_' + (y === 34 ? 'n_' : 's_') + (x === 91 ? 'l' : x === 97 ? 'r' : 'm'), tx: x, ty: y });
       m.walkOver[y * W + x] = 1;
     }
   }
   /* ---- 码头：从西岸伸进池塘 ---- */
-  m.rect(51, 41, 52, 41, T.dirt);
-  for (let x = 53; x <= 55; x++) { m.decals.push({ frame: x === 55 ? 'dock_h_end' : 'dock_h_m', tx: x, ty: 41 }); m.walkOver[41 * W + x] = 1; }
+  m.rect(87, 56, 88, 56, T.dirt);
+  for (let x = 89; x <= 91; x++) { m.decals.push({ frame: x === 91 ? 'dock_h_end' : 'dock_h_m', tx: x, ty: 56 }); m.walkOver[56 * W + x] = 1; }
 
-  /* ---- 广场 ---- */
-  const PZ = { x0: 18, y0: 19, x1: 37, y1: 31 };
-  /* 圆角矩形：四个角各切掉一点 */
+  /* ---- 中央大广场 ---- */
+  const PZ = { x0: 32, y0: 26, x1: 59, y1: 44 };
   for (let y = PZ.y0; y <= PZ.y1; y++) { const e = Math.min(y - PZ.y0, PZ.y1 - y); const inset = e === 0 ? 3 : e === 1 ? 1 : 0; m.rect(PZ.x0 + inset, y, PZ.x1 - inset, y, T.paving); }
   m.reserve(PZ.x0 - 1, PZ.y0 - 1, PZ.x1 + 1, PZ.y1 + 1);
   /* 广场四面接到路上 */
-  road(26, 17, 29, 18); road(26, 32, 29, 32); road(16, 24, 17, 26); road(38, 24, 39, 26);
-  m.rect(26, 17, 29, 18, T.paving); m.rect(26, 32, 29, 32, T.paving);
+  road(45, 24, 48, 25); road(45, 45, 48, 46); road(30, 34, 31, 36); road(60, 34, 60, 36);
+  m.rect(45, 24, 48, 25, T.paving); m.rect(45, 45, 48, 46, T.paving);
 
-  m.prop('well', 28, 26.2, { kind: 'well' });
-  m.prop('market_board', 28, 21.6, { kind: 'market' });
-  m.prop('station', 21.5, 22.4, { kind: 'station' });
-  m.prop('seed_shop', 34.5, 22.4, { kind: 'seedshop' });
-  m.prop('notice_board', 22.5, 30.2, { kind: 'notice' });
-  m.prop('tram_stop', 33.5, 31, { kind: 'tram' });
-  m.prop('lamp', 19.5, 20.4); m.prop('lamp', 36.5, 20.4); m.prop('lamp', 19.5, 31.2); m.prop('lamp', 36.5, 31.2);
-  m.prop('bench', 23.6, 27.4); m.prop('bench', 32.4, 27.4);
-  m.prop('crate', 24.4, 22.6); m.prop('barrel', 25.3, 22.3); m.prop('crate', 31.3, 22.6);
-  m.spots.push({ kind: 'station', x: px(21.5), y: px(22.9), r: 22 });
-  m.spots.push({ kind: 'seedshop', x: px(34.5) + 8, y: px(22.9), r: 18 }); /* 门在房子右半边 */
-  m.spots.push({ kind: 'market', x: px(28), y: px(22.1), r: 22 });
-  m.spots.push({ kind: 'notice', x: px(22.5), y: px(30.6), r: 14 });
-  m.spots.push({ kind: 'tram', x: px(33.5), y: px(31.4), r: 16 });
-  m.spots.push({ kind: 'well', x: px(28), y: px(26.6), r: 14 });
-  /* 木工台和裁缝台在广场南边，工程告示牌在东边 */
-  m.prop('workbench', 24.5, 30.6, { kind: 'workbench' }); m.spots.push({ kind: 'workbench', x: px(24.5), y: px(31), r: 16 });
-  m.prop('loom', 30.5, 30.6, { kind: 'loom' }); m.spots.push({ kind: 'loom', x: px(30.5), y: px(31), r: 16 });
-  m.prop('project_sign', 35.5, 27.2, { kind: 'project' }); m.spots.push({ kind: 'project', x: px(35.5), y: px(27.6), r: 14 });
+  m.prop('well', 46.5, 35.0, { kind: 'well' });
+  m.prop('market_board', 46.5, 28.2, { kind: 'market' });
+  m.prop('station', 36.5, 28.8, { kind: 'station' });
+  m.prop('seed_shop', 56.5, 28.8, { kind: 'seedshop' });
+  m.prop('notice_board', 36.5, 42.2, { kind: 'notice' });
+  m.prop('tram_stop', 56.5, 42.8, { kind: 'tram' });
+  m.prop('lamp', 33.5, 27.4); m.prop('lamp', 58.5, 27.4); m.prop('lamp', 33.5, 43.2); m.prop('lamp', 58.5, 43.2);
+  m.prop('lamp', 28, 17.2); m.prop('lamp', 45.5, 17.2); m.prop('lamp', 62.5, 17.2); m.prop('lamp', 28, 52.2); m.prop('lamp', 62.5, 52.2);
+  m.prop('bench', 40.5, 35.6); m.prop('bench', 52.5, 35.6);
+  m.prop('crate', 39.4, 29.0); m.prop('barrel', 40.3, 28.7); m.prop('crate', 53.3, 29.0);
+  m.spots.push({ kind: 'station', x: px(36.5), y: px(29.3), r: 22 });
+  m.spots.push({ kind: 'seedshop', x: px(56.5) + 8, y: px(29.3), r: 18 });
+  m.spots.push({ kind: 'market', x: px(46.5), y: px(28.7), r: 22 });
+  m.spots.push({ kind: 'notice', x: px(36.5), y: px(42.6), r: 14 });
+  m.spots.push({ kind: 'tram', x: px(56.5), y: px(43.2), r: 16 });
+  m.spots.push({ kind: 'well', x: px(46.5), y: px(35.4), r: 14 });
+  /* 锻造台和裁缝台在广场南边，工程告示牌在东边 */
+  m.prop('workbench', 41.5, 42.5, { kind: 'workbench' }); m.spots.push({ kind: 'workbench', x: px(41.5), y: px(42.9), r: 16 });
+  m.prop('loom', 51.5, 42.5, { kind: 'loom' }); m.spots.push({ kind: 'loom', x: px(51.5), y: px(42.9), r: 16 });
+  m.prop('project_sign', 58.5, 36.2, { kind: 'project' }); m.spots.push({ kind: 'project', x: px(58.5), y: px(36.6), r: 14 });
   /* 喷泉南边的钟：敲一下，全镇一起玩一局 */
-  m.prop('bell', 28, 29.3, { kind: 'bell' }); m.spots.push({ kind: 'bell', x: px(28), y: px(29.6), r: 15 });
-  /* 工程盖好以后出现的建筑放哪儿（世界按进度往场景里加） */
-  m.projectSites = { clock_tower: { x: px(35.5), y: px(25.4) }, fountain: { x: px(28), y: px(26.2) }, boat: { x: px(57.5), y: px(42.6) } };
+  m.prop('bell', 46.5, 38.4, { kind: 'bell' }); m.spots.push({ kind: 'bell', x: px(46.5), y: px(38.7), r: 15 });
+  /* 工程盖好以后出现的建筑放哪儿 */
+  m.projectSites = { clock_tower: { x: px(58.5), y: px(33.4) }, fountain: { x: px(46.5), y: px(35.0) }, boat: { x: px(93.5), y: px(57.6) } };
 
-  /* ---- 十块地 ---- */
+  /* ---- 二十块住宅地块（北排 6 + 西翼 4 + 东翼 4 + 南排 6） ---- */
   const origins = [
-    [3, 2], [16, 2], [29, 2], [42, 2],       /* 北排 0..3 */
-    [3, 20], [42, 20],                        /* 中间两块 4、5 */
-    [3, 37], [16, 37], [29, 37], [42, 37],   /* 南排 6..9 */
+    [4, 3], [16, 3], [31, 3], [50, 3], [64, 3], [76, 3],      /* 北排 0..5 */
+    [4, 20], [16, 20], [64, 20], [76, 20],                    /* 中北翼 6..9 */
+    [4, 37], [16, 37], [64, 37], [76, 37],                    /* 中南翼 10..13 */
+    [4, 54], [16, 54], [31, 54], [50, 54], [64, 54], [76, 54], /* 南排 14..19 */
   ];
   origins.forEach(([ox, oy], slot) => {
     const farm = { x: ox + 1, y: oy + 5, w: PLOT_W, h: PLOT_H };
     m.rect(farm.x, farm.y, farm.x + PLOT_W - 1, farm.y + PLOT_H - 1, T.dirt);
-    m.rect(ox + 4, oy + 4, ox + 5, oy + 4, T.dirt);                       /* 门口到田里的小路 */
-    m.rect(ox + 4, oy + 11, ox + 5, oy + 12, T.dirt);                     /* 田门到大路 */
-    m.reserve(ox - 1, oy - 1, ox + 10, oy + 12);
+    m.rect(ox + 4, oy + 4, ox + 5, oy + 4, T.dirt);
+    m.rect(ox + 4, oy + 11, ox + 5, oy + 13, T.dirt);
+    m.reserve(ox - 1, oy - 1, ox + 10, oy + 13);
     const house = 'house_' + 'abcde'[slot % 5];
     m.prop(house, ox + 5, oy + 4, { kind: 'house', slot });
     m.prop('stove', ox + 8.5, oy + 4.1, { kind: 'stove', slot });
     m.prop('mailbox', ox + 1.2, oy + 4.2, { kind: 'mailbox', slot });
-    /* 栅栏：左右两条竖的，下面一条横的，中间留门 */
     for (let y = oy + 4; y <= oy + 10; y++) { m.prop('fence_v', ox + 0.5, y + 1.25, { fence: 1 }); m.prop('fence_v', ox + 9.5, y + 1.25, { fence: 1 }); }
     for (let x = ox; x <= ox + 9; x++) { if (x === ox + 4 || x === ox + 5) continue; rail(m, x + 0.5, oy + 11.75, x === ox || x === ox + 6, x === ox + 3 || x === ox + 9); }
     m.prop('plot_sign', ox + 3.4, oy + 12.7, { kind: 'sign', slot });
-    m.prop('nest', ox + 6.7, oy + 12.7, { kind: 'nest', slot });              /* 门右边的窝：里头有颗蛋 */
+    m.prop('nest', ox + 6.7, oy + 12.7, { kind: 'nest', slot });
     const plot = { slot, ox, oy, farm, nest: { x: px(ox + 6.7), y: px(oy + 12.7) }, door: { x: px(ox + 5), y: px(oy + 4) + 6 }, gate: { x: px(ox + 5), y: px(oy + 12) }, sign: { x: px(ox + 3.4), y: px(oy + 12.7) } };
     m.plots.push(plot);
     m.spots.push({ kind: 'door', slot, x: plot.door.x, y: plot.door.y, r: 12 });
     m.spots.push({ kind: 'stove', slot, x: px(ox + 8.5), y: px(oy + 4.5), r: 13 });
-    m.spots.push({ kind: 'mailbox', slot, x: px(ox + 1.2), y: px(oy + 4.5), r: 11 }); /* 自家信箱：镇长的信 */
+    m.spots.push({ kind: 'mailbox', slot, x: px(ox + 1.2), y: px(oy + 4.5), r: 11 });
     m.spots.push({ kind: 'nest', slot, x: plot.nest.x, y: plot.nest.y + 2, r: 12 });
     m.spots.push({ kind: 'sign', slot, x: plot.sign.x, y: plot.sign.y + 4, r: 10 });
   });
 
   /* ---- 去野外的牌坊和出口 ---- */
-  m.prop('gate_wild', 64, 17.2, { kind: 'gate_wild' });
-  m.exits.push({ to: 'wild', x0: px(W - 1) + 4, y0: px(14), x1: px(W), y1: px(18), spawn: { x: px(5), y: px(23) }, dir: 'right' });
+  m.prop('gate_wild', 100, 36.2, { kind: 'gate_wild' });
+  m.exits.push({ to: 'wild', x0: px(W - 1) + 4, y0: px(34), x1: px(W), y1: px(38), spawn: { x: px(5), y: px(23) }, dir: 'right' });
 
   /* ---- 钓鱼点提示 ---- */
-  m.prop('fishing_spot', 56.5, 41.6, { fx: 1 }); m.prop('fishing_spot', 58.5, 21.5, { fx: 1 }); m.prop('fishing_spot', 59, 29.5, { fx: 1 });
-  m.prop('reeds', 54.2, 36.9); m.prop('reeds', 62.2, 44.6); m.prop('reeds', 55.3, 46.3); m.prop('reeds', 61.8, 8.5); m.prop('reeds', 55.5, 26.2);
-  m.prop('lilypad', 58.5, 43.5, { fx: 1 }); m.prop('lilypad', 56.3, 39.2, { fx: 1 }); m.prop('lilypad', 60.2, 41.1, { fx: 1 });
-  m.fishZone = (ty) => (ty >= 35 ? 'pond' : 'river');
+  m.prop('fishing_spot', 92.5, 56.6, { fx: 1 }); m.prop('fishing_spot', 94.5, 24.5, { fx: 1 }); m.prop('fishing_spot', 95, 42.5, { fx: 1 });
+  m.prop('reeds', 90.2, 51.9); m.prop('reeds', 98.2, 59.6); m.prop('reeds', 91.3, 61.3); m.prop('reeds', 97.8, 12.5); m.prop('reeds', 91.5, 29.2);
+  m.prop('lilypad', 94.5, 58.5, { fx: 1 }); m.prop('lilypad', 92.3, 54.2, { fx: 1 }); m.prop('lilypad', 96.2, 56.1, { fx: 1 });
+  m.fishZone = (ty) => (ty >= 49 ? 'pond' : 'river');
 
   /* ---- 树和点缀：先围一圈边，再往空地上撒 ---- */
   const trees = ['tree_oak_a', 'tree_oak_b', 'tree_pine', 'tree_oak_a'];
@@ -168,27 +170,27 @@ export function buildTown() {
   for (let x = 0; x < W; x += 2) { for (const y of [0, H - 2]) if (m.free(x, y) && r() < 0.85) place(trees[(r() * 4) | 0], x + (r() - 0.5) * 0.6, y + (r() - 0.3) * 0.8); }
   for (let y = 2; y < H - 2; y += 2) { if (m.free(0, y) && r() < 0.85) place(trees[(r() * 4) | 0], 0.2, y + (r() - 0.5) * 0.6); if (m.free(W - 1, y) && r() < 0.85) place(trees[(r() * 4) | 0], W - 1.2, y + (r() - 0.5) * 0.6); }
   /* 广场四个角各一棵树，底下一圈花 */
-  for (const [x, y] of [[17, 18.6], [39, 18.6], [17, 33], [39, 33]]) { m.prop(trees[(r() * 2) | 0], x, y); for (let k = 0; k < 4; k++) m.prop('deco_flower_' + 'abc'[(r() * 3) | 0], x - 1.2 + r() * 2.4, y + 0.2 + r() * 0.8, { deco: 1 }); }
-  for (let i = 0; i < 1100; i++) {
+  for (const [x, y] of [[31, 25.6], [60, 25.6], [31, 45], [60, 45]]) { m.prop(trees[(r() * 2) | 0], x, y); for (let k = 0; k < 4; k++) m.prop('deco_flower_' + 'abc'[(r() * 3) | 0], x - 1.2 + r() * 2.4, y + 0.2 + r() * 0.8, { deco: 1 }); }
+  for (let i = 0; i < 1600; i++) {
     const x = 1 + ((r() * (W - 2)) | 0), y = 1 + ((r() * (H - 2)) | 0);
     if (!m.free(x, y) || !m.free(x - 1, y) || !m.free(x + 1, y) || !m.free(x, y - 1)) continue;
     const k = r();
-    if (k < 0.16) place(trees[(r() * 4) | 0], x, y);
-    else if (k < 0.2) place(r() < 0.5 ? 'rock_a' : 'rock_b', x, y);
-    else if (k < 0.3) place('bush', x, y);
-    else if (k < 0.7) m.prop('deco_flower_' + 'abc'[(r() * 3) | 0], x + r(), y + r(), { deco: 1 });
-    else if (k < 0.95) m.prop('deco_grass_' + 'ab'[(r() * 2) | 0], x + r(), y + r(), { deco: 1 });
+    if (k < 0.14) place(trees[(r() * 4) | 0], x, y);
+    else if (k < 0.18) place(r() < 0.5 ? 'rock_a' : 'rock_b', x, y);
+    else if (k < 0.26) place('bush', x, y);
+    else if (k < 0.66) m.prop('deco_flower_' + 'abc'[(r() * 3) | 0], x + r(), y + r(), { deco: 1 });
+    else if (k < 0.94) m.prop('deco_grass_' + 'ab'[(r() * 2) | 0], x + r(), y + r(), { deco: 1 });
     else m.prop('deco_pebble', x + r(), y + r(), { deco: 1 });
   }
   /* 路边和广场边再撒点小花小草，不占位 */
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < 220; i++) {
     const x = (r() * W) | 0, y = (r() * H) | 0;
     if (m.at(x, y) !== T.grass) continue;
     let nearPath = false;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const t = m.at(x + dx, y + dy); if (t === T.dirt || t === T.paving) nearPath = true; }
     if (nearPath) m.prop(r() < 0.5 ? 'deco_grass_a' : 'deco_flower_' + 'abc'[(r() * 3) | 0], x + 0.2 + r() * 0.6, y + 0.3 + r() * 0.6, { deco: 1 });
   }
-  m.spawn = { x: px(28), y: px(29) };
+  m.spawn = { x: px(46.5), y: px(38.0) };
   return openTown(m);
 }
 
@@ -216,7 +218,7 @@ export function buildWild() {
   blob(m, 16, 39, 3.2, 2.2, T.dirt, 0.2, 2); blob(m, 55, 30, 3, 3.4, T.dirt, 0.2, 5);
 
   m.prop('gate_wild', 2.2, 24.2, { kind: 'gate_wild' });
-  m.exits.push({ to: 'town', x0: 0, y0: px(21), x1: 11, y1: px(25), spawn: { x: px(61.4), y: px(16.2) }, dir: 'left' });
+  m.exits.push({ to: 'town', x0: 0, y0: px(21), x1: 11, y1: px(25), spawn: { x: px(97.4), y: px(35.2) }, dir: 'left' });
   /* 东头：通往二级野外（要有野外工具包） */
   m.prop('gate_wild2', 57.6, 28.2, { kind: 'gate_wild' });
   m.exits.push({ to: 'wild2', x0: px(W) - 11, y0: px(24), x1: px(W), y1: px(29), spawn: { x: px(5), y: px(20) }, dir: 'right', need: 'kit2', back: { x: px(54.5), y: px(26.6) } });
@@ -492,9 +494,9 @@ function seal(m, r, side, lo, hi) {
 }
 function openTown(m) {
   const x = ROAD_X, r = rng(20261224);
-  clearBox(m, x, 0, x + 3, 15); clearBox(m, x, 52, x + 3, m.h);
-  m.rect(x + 1, 0, x + 2, 14, T.dirt); m.rect(x + 1, 52, x + 2, m.h - 1, T.dirt);
-  verge(m, r, x + 0.2, 0.5, x + 0.9, 14.6, 16); verge(m, r, x + 3.05, 0.5, x + 3.3, 14.6, 5);
+  clearBox(m, x, 0, x + 3, 16); clearBox(m, x, 70, x + 3, m.h);
+  m.rect(x + 1, 0, x + 2, 15, T.dirt); m.rect(x + 1, 70, x + 2, m.h - 1, T.dirt);
+  verge(m, r, x + 0.2, 0.5, x + 0.9, 15.6, 16); verge(m, r, x + 3.05, 0.5, x + 3.3, 15.6, 5);
   /* 第四项往后的工地（data/village.js）：地方都是空草地，把长在上面的树和花清走就行。随机的次序不动 */
   for (const [k, [tx, ty]] of Object.entries(SITE_AT)) { const s = SITES.find((q) => q.key === k); clearBox(m, s.x, s.y, s.x + s.w, s.y + s.h); m.projectSites[k] = { x: px(tx), y: px(ty) }; }
   return m;
@@ -549,12 +551,12 @@ function openWild3(m) {
    每一段长得不一样（弯法、有没有小溪和木桥、路边有什么），都由 n 定。
    towns 是现在有几个镇：第 n 个镇还没有，外头那一端就拦着“前面还在修路”。 */
 export function buildRoad(n, towns) {
-  const W = 68, H = roadLen(n), r = rng(550000 + n * 977), north = !!(n & 1), shut = n > towns, long = H > 20;
+  const W = 104, H = roadLen(n), r = rng(550000 + n * 977), north = !!(n & 1), shut = n > towns, long = H > 20;
   const m = blank('road', W, H, T.grass);
   m.n = n; m.shut = shut;
-  /* 上头、下头各是什么：地名和河的位置。镇的图都一样，所以河在镇北头总是 59、南头总是 56 */
+  /* 上头、下头各是什么：地名和河的位置。镇的图都一样，所以河在镇北头/南头对准 riverX */
   const inner = n <= 2 ? '广场' : townName('T' + (n - 2)), outer = townName('T' + n);
-  const [cTop, cBot] = north ? [riverX(53), n <= 2 ? PLAZA_RIVER : riverX(0)] : [n <= 2 ? PLAZA_RIVER : riverX(53), riverX(0)];
+  const [cTop, cBot] = north ? [riverX(73), n <= 2 ? PLAZA_RIVER : riverX(0)] : [n <= 2 ? PLAZA_RIVER : riverX(73), riverX(0)];
   const ease = (t) => t * t * (3 - 2 * t), ph = r() * 6;
   const river = []; for (let y = 0; y < H; y++) { const t = (y + 0.5) / H; river.push(Math.round(cTop + (cBot - cTop) * ease(t) + Math.sin(t * Math.PI) * (long ? 1.6 : 0.6) * Math.sin(t * 9 + ph))); }
   for (let y = 0; y < H; y++) m.rect(river[y] - 3, y, river[y] + 3, y, T.sand);

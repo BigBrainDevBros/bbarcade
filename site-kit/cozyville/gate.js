@@ -108,6 +108,13 @@
     if (!gate) {
       gate = el('div', 'cz-gate');
       gate.appendChild(el('div', 'cz-bg'));
+      var sky = el('div', 'cz-sky');
+      var hr = new Date(Date.now() + 8 * 3600e3).getUTCHours();
+      sky.classList.add(hr >= 20 || hr < 5 ? 'night' : hr >= 17 ? 'dusk' : hr < 8 ? 'dawn' : 'day');
+      gate.appendChild(sky);
+      var pts = el('div', 'cz-particles'); pts.setAttribute('aria-hidden', 'true');
+      for (var p = 0; p < 12; p++) { var dot = el('i', 'cz-pt'); dot.style.left = ((p * 8.7 + 4) % 96) + '%'; dot.style.animationDelay = (p * 1.1) + 's'; dot.style.animationDuration = (9 + (p % 4) * 3) + 's'; pts.appendChild(dot); }
+      gate.appendChild(pts);
       gate.appendChild(el('div', 'cz-walker'));
       gate.appendChild(el('p', 'cz-credit', '作者 Luffy · 与 Claude 协作'));
       doc.body.appendChild(gate);
@@ -118,7 +125,15 @@
   }
   function unmount() { if (!gate) return; var g = gate; g.classList.add('out'); outT = setTimeout(function () { outT = null; g.hidden = true; }, 260); }
   /* 标志是一整张画（房子 + 扎啤小镇 + ZHAPIVILLE 木牌，见 tools/zhapiville-logo.py）；标题的字留给读屏，矮屏幕放不下画时才显示出来 */
-  function head(card) { card.classList.add('has-logo'); card.appendChild(el('div', 'cz-logo')); card.appendChild(el('h1', 'cz-title', '扎啤小镇')); }
+  function head(card) {
+    card.classList.add('has-logo');
+    card.appendChild(el('div', 'cz-logo'));
+    card.appendChild(el('h1', 'cz-title', '扎啤小镇'));
+    var d = new Date(Date.now() + 8 * 3600e3), S = ['春', '夏', '秋', '冬'];
+    var dayIdx = Math.floor(d.getTime() / 86400000);
+    card.appendChild(el('p', 'cz-tagline', '真人邻里像素小镇 · 种地、钓鱼、探险'));
+    card.appendChild(el('span', 'cz-pill', S[Math.floor(dayIdx / 7) % 4] + ' ' + ((dayIdx % 7) + 1) + '/7 · ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0')));
+  }
   function home() { var a = el('a', 'cz-home'); a.href = '../'; a.appendChild(icon('home')); a.appendChild(el('span', '', '回游戏厅')); return a; }
 
   /* 登录页。登录或注册成功才兑现。 */
@@ -134,12 +149,25 @@
       var f1 = el('label', 'cz-field'); f1.appendChild(icon('user')); f1.appendChild(user);
       var f2 = el('label', 'cz-field'); f2.appendChild(icon('lock')); f2.appendChild(pass);
       var err = el('p', 'cz-err'); err.setAttribute('role', 'alert');
-      /* 被请来的多半是新人：亮着的、回车按到的是“注册”；平常是“登录” */
-      var fresh = !!inv;
-      var up = el('button', fresh ? 'cz-btn' : 'cz-btn plain'); up.type = fresh ? 'submit' : 'button'; up.appendChild(el('span', '', '注册'));
-      var inn = el('button', fresh ? 'cz-btn plain' : 'cz-btn'); inn.type = fresh ? 'button' : 'submit'; inn.appendChild(icon('door')); var innT = el('span', '', '登录'); inn.appendChild(innT);
-      var btns = el('div', 'cz-btns'); btns.appendChild(up); btns.appendChild(inn);
-      card.appendChild(f1); card.appendChild(f2); card.appendChild(err); card.appendChild(btns); card.appendChild(home());
+      /* 两个标签页切换登录 / 注册，只有一个清晰的主按钮；被请来的默认停在“注册” */
+      var mode = inv ? 'up' : 'in';
+      var tabIn = el('button', 'cz-tab' + (mode === 'in' ? ' on' : ''), '登录'); tabIn.type = 'button'; tabIn.setAttribute('role', 'tab'); tabIn.setAttribute('aria-selected', String(mode === 'in'));
+      var tabUp = el('button', 'cz-tab' + (mode === 'up' ? ' on' : ''), '注册'); tabUp.type = 'button'; tabUp.setAttribute('role', 'tab'); tabUp.setAttribute('aria-selected', String(mode === 'up'));
+      var tabs = el('div', 'cz-tabs'); tabs.setAttribute('role', 'tablist'); tabs.appendChild(tabIn); tabs.appendChild(tabUp);
+      var submitB = el('button', 'cz-btn'); submitB.type = 'submit'; submitB.appendChild(icon('door'));
+      var submitT = el('span', '', mode === 'up' ? '注册并进镇' : '进镇登录'); submitB.appendChild(submitT);
+      var btns = el('div', 'cz-btns one'); btns.appendChild(submitB);
+      function setMode(m) {
+        mode = m;
+        tabIn.classList.toggle('on', m === 'in'); tabIn.setAttribute('aria-selected', String(m === 'in'));
+        tabUp.classList.toggle('on', m === 'up'); tabUp.setAttribute('aria-selected', String(m === 'up'));
+        submitT.textContent = m === 'up' ? '注册并进镇' : '进镇登录';
+        pass.autocomplete = m === 'up' ? 'new-password' : 'current-password';
+        err.textContent = '';
+      }
+      tabIn.addEventListener('click', function () { setMode('in'); });
+      tabUp.addEventListener('click', function () { setMode('up'); });
+      card.appendChild(tabs); card.appendChild(f1); card.appendChild(f2); card.appendChild(err); card.appendChild(btns); card.appendChild(home());
       var busy = false;
       var clear = function () { err.textContent = ''; };
       user.addEventListener('input', clear); pass.addEventListener('input', clear);
@@ -149,10 +177,10 @@
         if (!name) { err.textContent = '先填用户名'; user.focus(); return; }
         if (!pw) { err.textContent = '密码还没填'; pass.focus(); return; }
         if (kind === 'up') { var bad = A.nameError ? A.nameError(name) : ''; if (bad) { err.textContent = bad; user.focus(); return; } }
-        busy = true; up.disabled = inn.disabled = true; err.textContent = '';
-        var label = kind === 'in' ? innT : up.firstChild, was = label.textContent; label.textContent = kind === 'in' ? '正在登录' : '正在注册'; label.classList.add('cz-dots');
+        busy = true; submitB.disabled = tabIn.disabled = tabUp.disabled = true; err.textContent = '';
+        var was = submitT.textContent; submitT.textContent = kind === 'in' ? '正在登录' : '正在注册'; submitT.classList.add('cz-dots');
         Promise.resolve(kind === 'in' ? A.signIn(name, pw) : A.signUp(name, pw)).then(function (r) { return r; }, function () { return { ok: false, error: '没连上，等会儿再试' }; }).then(function (r) {
-          busy = false; up.disabled = inn.disabled = false; label.textContent = was; label.classList.remove('cz-dots');
+          busy = false; submitB.disabled = tabIn.disabled = tabUp.disabled = false; submitT.textContent = was; submitT.classList.remove('cz-dots');
           if (r && r.ok) { pass.value = ''; done(); return; }
           /* 账号文件里“可以先不登录照常玩”那句在这里不成立，换一句 */
           var msg = (r && r.error) || (kind === 'in' ? '没登录上' : '没注册成');
@@ -160,8 +188,7 @@
           err.textContent = msg;
         });
       }
-      card.addEventListener('submit', function (e) { e.preventDefault(); go(fresh ? 'up' : 'in'); });
-      (fresh ? inn : up).addEventListener('click', function () { go(fresh ? 'in' : 'up'); });
+      card.addEventListener('submit', function (e) { e.preventDefault(); go(mode); });
       [user, pass].forEach(function (i) { i.addEventListener('keydown', function (e) { e.stopPropagation(); }); });
       mount(card);
       try { if (!root.matchMedia || !root.matchMedia('(pointer: coarse)').matches) user.focus(); } catch (e) { /* 不管 */ }

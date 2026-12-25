@@ -183,8 +183,8 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       let v; try { v = rules.cellView(s, t.x, t.y, game.now()); } catch (e) { return null; }
       const tool = game.tool;
       if (v.crop && v.crop.ripe) return { text: '收 ' + itemName(v.crop.id), can: true };
-      if (tool === 'hoe' && !v.tilled) return { text: '锄地', can: true };
-      if (tool === 'can' && v.tilled && !v.wet) return { text: '浇水', can: true, hold: hold.count() > 1 };
+      if ((tool === 'hoe' || tool === 'hand') && !v.tilled) return { text: '锄地', can: true };
+      if ((tool === 'can' || (tool === 'hand' && v.crop)) && v.tilled && !v.wet) return { text: '浇水', can: true, hold: hold.count() > 1 };
       if (tool.startsWith('seed_') && v.tilled && !v.crop) return { text: '种 ' + itemName(tool.slice(5)), can: true, hold: hold.count() > 1 };
       if (v.crop) { const m = Math.max(1, Math.ceil(v.crop.msLeft / 60000)); return { text: itemName(v.crop.id) + ' · 还要 ' + (m >= 60 ? Math.floor(m / 60) + ' 小时 ' + (m % 60 ? (m % 60) + ' 分' : '') : m + ' 分钟') + (v.wet ? '' : ' · 该浇水了'), can: false }; }
       if (!v.tilled) return { text: '空地 · 拿锄头来锄', can: false };
@@ -199,7 +199,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     if (t.type === 'peer') return { text: '向 ' + peerName(t.peer) + ' 打招呼', can: true };
     if (t.type === 'mob') return combat.hint(t.mob);
     if (t.type === 'party') return party.hint(t);
-    if (t.type === 'water') return { text: '钓鱼', can: game.tool === 'rod' };
+    if (t.type === 'water') return { text: '钓鱼', can: game.tool === 'rod' || game.tool === 'hand' };
     if (t.type === 'floor') return { text: furnMeta(game.tool).wall ? '挂在这儿' : '摆在这儿', can: true };
     if (t.type === 'furn') {
       const mine = view.home && view.home.mine;
@@ -537,8 +537,8 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     const v = DIRV[player.dir], cx = player.x, cy = player.y - 3;
     const fx = cx + v[0] * 13, fy = cy + v[1] * 13;
     const near = cellAt(fx, fy) || floorAt(fx, fy) || thingAt(fx, fy, 4) || thingAt(cx, cy, -2);
-    if (near || game.tool !== 'rod') return near;
-    /* 拿着鱼竿：面前两格以内有水就算对着水 */
+    if (near || (game.tool !== 'rod' && game.tool !== 'hand')) return near;
+    /* 拿着鱼竿或空手：面前两格以内有水就算对着水 */
     for (const d of [10, 18, 26, 34]) { const w = waterAt(cx + v[0] * d, cy + v[1] * d); if (w) return w; }
     return null;
   }
@@ -548,7 +548,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     const mob = mobTarget(combat.mobAt(wx, wy, Math.max(5, 14 / gfx.view.css))); if (mob) return mob;
     const fun = party.at(wx, wy); if (fun) return fun;
     let tree = null; if (cur !== house) for (const r of out.near()) { const q = xm.treeAt(r, wx - r.dx, wy - r.dy); if (q) { tree = mark({ type: 'spot', spot: q }, r, q.x, q.y); break; } }
-    return cellAt(wx, wy) || floorAt(wx, wy) || thingAt(wx, wy, 6) || thingAt(wx, wy + 14, 4) || tree || (game.tool === 'rod' ? waterAt(wx, wy) : null);
+    return cellAt(wx, wy) || floorAt(wx, wy) || thingAt(wx, wy, 6) || thingAt(wx, wy + 14, 4) || tree || ((game.tool === 'rod' || game.tool === 'hand') ? waterAt(wx, wy) : null);
   }
   const inReach = (t) => Math.hypot(t.wx - player.x, t.wy - (player.y - 3)) <= (t.type === 'water' ? REACH + 16 : t.type === 'floor' ? REACH + 8 : t.type === 'mob' ? REACH - 4 : t.type === 'party' ? t.reach || REACH : REACH);
 
@@ -570,6 +570,8 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       else if (tool === 'hoe') { if (!v.tilled) action = { type: 'till', x: t.x, y: t.y, v: upright(t) }; else return ui.toast(v.crop ? '这格种着' + itemName(v.crop.id) + '，还没熟' : '这格已经锄过了，可以播种', 'info'); }
       else if (tool === 'can') { if (v.tilled && !v.wet) action = { type: 'water', x: t.x, y: t.y }; else if (v.tilled) return ui.toast('还湿着呢', 'info'); else return ui.toast('先用锄头锄一下', 'info'); }
       else if (tool.startsWith('seed_')) { if (!v.tilled) return ui.toast('先用锄头锄一下', 'info'); if (v.crop) return ui.toast('这格已经种了东西', 'info'); action = { type: 'plant', x: t.x, y: t.y, seed: tool }; }
+      else if (tool === 'hand' && !v.tilled) { game.setTool('hoe'); action = { type: 'till', x: t.x, y: t.y, v: upright(t) }; }
+      else if (tool === 'hand' && v.tilled && v.crop && !v.wet) { game.setTool('can'); action = { type: 'water', x: t.x, y: t.y }; }
       else { if (!v.tilled) return ui.toast('拿上锄头才能锄地', 'info'); if (!v.crop) return ui.toast('拿上种子才能播种', 'info'); return ui.toast('还没熟', 'info'); }
       player.play('use', 300);
       const res = await game.act(action);
@@ -600,6 +602,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       return;
     }
     if (t.type === 'water') {
+      if (game.tool === 'hand') game.setTool('rod');
       if (game.tool !== 'rod') return ui.toast('拿上鱼竿才能钓鱼', 'info');
       /* 鱼漂落在面前两格远的水里（那里不是水就落在对着的那格） */
       const v = DIRV[player.dir]; let bx = t.wx + v[0] * 14, by = t.wy + v[1] * 14;
@@ -1058,5 +1061,8 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   wirePresence();
   await refreshMembers();
   buildFarm(); camera(); applyTint(); draw();
+  world.setZoomPreset = (p) => { const next = gfx.setZoomPreset(p); camera(); draw(); return next; };
+  world.cycleZoom = (dir = 1) => { const next = gfx.cycleZoom(dir); camera(); draw(); return next; };
+  world.getZoomPreset = () => gfx.getZoomPreset();
   return world;
 }

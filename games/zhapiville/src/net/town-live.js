@@ -28,7 +28,8 @@ import { askName, peerNames } from './names.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOWN_RE = /^T[1-9][0-9]{0,3}$/;
-const SLOTS = 10;
+const SHARED_TOWN = 'T1';
+const SLOTS = 20;
 const ONLINE_MS = 75000;      // 多久没动静算不在线
 const BEAT_MS = 25000;        // Realtime 通着时多久报一次“我还在”
 const BEAT_SLOW_MS = 5000;    // Realtime 不通时多久把位置写一次库
@@ -157,15 +158,9 @@ export function createLive(opts) {
     if (inv) inviter = await findInviter(inv);   // 查不到人是 null；断网就抛出去，hello 整个重来，邀请不作废
     if (!row) {
       const c = cardOf(state);
-      const towns = realTowns(((await q(db.rpc('cz_towns', { p_week: c.week }))) || []).map((t) => ({ id: String(t.town), pop: t.pop | 0 })).filter((t) => TOWN_RE.test(t.id)));
-      const maxN = towns.reduce((a, t) => Math.max(a, Number(t.id.slice(1)) || 0), 0);
-      // 先去请我来的人那座城；再挑还有空房、人最多的城（真人凑在一起才热闹）；都满了就开一座新城
-      const order = [];
-      if (inviter) order.push(inviter.town);
-      const kept = lodge && lodge.at > 0 && (towns.some((t) => t.id === state.town) || state.town === 'T' + (maxN + 1)) ? state.town : null;   // 借住过的那一间还空着就还是它
-      if (kept && !order.includes(kept)) order.push(kept);
-      for (const t of towns.filter((t) => t.pop < SLOTS).sort((a, b) => b.pop - a.pop || a.id.localeCompare(b.id, undefined, { numeric: true }))) if (!order.includes(t.id)) order.push(t.id);
-      order.push('T' + (maxN + 1), 'T' + (maxN + 2));
+      // 全服玩家统一住进同一座共享小镇（T1，20 户）
+      const order = [SHARED_TOWN];
+      const kept = state.town === SHARED_TOWN ? SHARED_TOWN : null;
       for (const town of order) {
         const used = new Set(((await q(T('cz_players').select('slot').eq('town', town).limit(40))) || []).map((r) => r.slot));
         const free = Array.from({ length: SLOTS }, (_, i) => i).filter((i) => !used.has(i));
@@ -214,7 +209,7 @@ export function createLive(opts) {
     if (!TOWN_RE.test(town)) return [];
     const hit = cache.members.get(town);
     if (hit && Date.now() - hit.at < 3000) return hit.rows;
-    const rows = (await q(T('cz_players').select('uid,name,look,town,slot,plot,week,score,last_week,last_score,scene,seen_at').eq('town', town).limit(20))) || [];
+    const rows = (await q(T('cz_players').select('uid,name,look,town,slot,plot,week,score,last_week,last_score,scene,seen_at').eq('town', town).limit(40))) || [];
     const ids = rows.map((r) => String(r.uid)).filter((id) => id !== uid);
     let helps = [];
     if (ids.length) { try { helps = (await q(T('cz_helps').select('to_uid,from_uid,x,y,at,by_name').in('to_uid', ids).order('at', { ascending: false }).limit(1000))) || []; } catch (e) { helps = []; } }

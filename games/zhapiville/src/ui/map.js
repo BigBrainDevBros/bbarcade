@@ -13,7 +13,7 @@ import { flavour } from '../world/looks.js';
 
 const INK = '#2B2228';
 const NAME = { plaza: '广场', wild: '野外', wild2: '深林', wild3: '雪山' }, NEED = { wild2: 'kit2', wild3: 'kit3' };
-export const ZOOMS = [4, 8, 12, 16];
+export const ZOOMS = [2, 4, 8, 12, 16];
 const MINI = 2, KEEP = 700;                       /* 小地图一格几个像素；最多存几块 */
 /* 小地图上的几个记号：一格 = 2 个 CSS 像素 */
 const ARROW = ['....#....', '...#w#...', '...#w#...', '..#wrw#..', '..#wrw#..', '.#wrrrw#.', '.#wrrrw#.', '#wwwwwww#', '#########'];
@@ -178,8 +178,9 @@ export default function register(ui, game) {
     const l = [], c = getChart(), e = range(), add = (x, y, el, min = 0, o = {}) => { el.hidden = true; l.push({ x, y, el, min, ...o }); return el; };
     const plaque = (key, name, o = {}) => {
       const p = place(key), id = NEED[p.kind], shut = id && O().gear && !O().gear(id), mobs = [...new Set((c.map(key).src.mobs || []).map((m) => m.kind))];
-      const el = h('span', { class: ['tn-mp-name', shut && 'shut', o.mine && 'mine'] }, shut ? uiIcon('lock') : o.mine ? uiIcon('home') : null, h('b', null, name), mobs.length ? h('span', { class: 'tn-mp-mobs' }, mobs.map(mobIcon)) : null);
-      if (shut) { const it = (game.content.ITEMS || {})[id]; tooltip(el, '有了' + ((it && it.name) || '更好的装备') + '才能进去'); el.classList.add('live'); }
+      const el = h('span', { class: ['tn-mp-name', 'live', shut && 'shut', o.mine && 'mine'] }, shut ? uiIcon('lock') : o.mine ? uiIcon('home') : null, h('b', null, name), mobs.length ? h('span', { class: 'tn-mp-mobs' }, mobs.map(mobIcon)) : null);
+      el.addEventListener('click', (ev) => { ev.stopPropagation(); flyTo(p.x + p.w / 2, p.y + p.h / 2); });
+      if (shut) { const it = (game.content.ITEMS || {})[id]; tooltip(el, '有了' + ((it && it.name) || '更好的装备') + '才能进去'); }
       add(p.x + p.w / 2, p.y + (o.top || 0), el);
     };
     const spot = (key, kind, ico, name, up) => { const m = c.map(key), s = m && m.src.spots.find((q) => q.kind === kind); if (!s) return; const el = h('span', { class: 'tn-mp-pin live' }, anyIcon(ico)); tooltip(el, name); add(m.p.x + s.x / 16, m.p.y + s.y / 16 - up, el, 12); };
@@ -258,9 +259,20 @@ export default function register(ui, game) {
     const plus = btn('plus', '近一点', () => zoom(1)), minus = btn('minus', '远一点', () => zoom(-1));
     const homeBtn = btn('home', '看看我的家', () => { const q = home(); if (q) flyTo(q.x, q.y); }), meBtn = btn('user', '回到我这儿', () => { const q = me(); if (q) flyTo(q.x, q.y); }, 'tn-mp-find');
     const tools = h('div', { class: 'tn-mp-tools' }, meBtn, homeBtn, h('span', { class: 'tn-mp-gap' }), plus, minus);
+    const myT = 'T' + myTown();
+    const jumpTargets = [
+      ['我的家', () => { const q = home(); if (q) flyTo(q.x, q.y); }],
+      ['广场', () => { const p = place('plaza'); if (p) flyTo(p.x + p.w / 2, p.y + p.h / 2); }],
+      ['野外', () => { const p = place('wild:' + myT); if (p) flyTo(p.x + p.w / 2, p.y + p.h / 2); }],
+      ['深林', () => { const p = place('wild2:' + myT); if (p) flyTo(p.x + p.w / 2, p.y + p.h / 2); }],
+      ['雪山', () => { const p = place('wild3:' + myT); if (p) flyTo(p.x + p.w / 2, p.y + p.h / 2); }]
+    ];
+    const jumps = h('div', { class: 'tn-mp-jumps', role: 'toolbar', 'aria-label': '快速定位' },
+      ...jumpTargets.map(([label, fn]) => h('button', { type: 'button', class: 'tn-mp-jump', onClick: fn }, label))
+    );
     const b = { cv, g: cv.getContext('2d'), box, pins, plus, minus, meBtn, v: { x: m.x, y: m.y, z: lastZ }, to: { z: lastZ }, S: lastZ <= 4 ? 2 : 4, vx: 0, vy: 0, drag: null, anim: null, fly: null, w: 0, h: 0, r: 0, last: now(), seen: 0, dirty: true, miss: [], list: [], range: range(), lost: null };
     plus.disabled = lastZ === ZOOMS[ZOOMS.length - 1]; minus.disabled = lastZ === ZOOMS[0];
-    const panel = openPanel({ name: 'map', title: '地图', icon: 'map', cls: 'tn-mp', coins: false, render(body) { body.append(h('div', { class: 'tn-mp-frame' }, box, tools)); }, onClose() { big = null; held.clear(); people.clear(); mm.sig = ''; } });
+    const panel = openPanel({ name: 'map', title: '世界地图', icon: 'map', cls: 'tn-mp', coins: false, render(body) { body.append(h('div', { class: 'tn-mp-frame' }, box, jumps, tools)); }, onClose() { big = null; held.clear(); people.clear(); mm.sig = ''; } });
     const gap = panel.head.querySelector('.tn-pgap'); if (gap) gap.after(h('span', { class: 'tn-mp-how', 'aria-hidden': 'true' }, h('span', null, uiIcon('hand'), '拖着看'), h('span', null, h('kbd', { class: 'tn-mm-key' }, 'M'), '收起来')));
     big = b; b.list = pinsOf(towns()); b.list.sort((p, q) => (p.z || 1) - (q.z || 1)); b.list.forEach((p) => pins.appendChild(p.el)); walkers();
 

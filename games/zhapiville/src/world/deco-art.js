@@ -565,7 +565,7 @@ export function twinkle(img, deco, step) {
 
 /* ---------------- 往地图里摆 ---------------- */
 /* 圣诞树放哪儿（世界像素，脚底）：小城广场西半边、水井左边那块空地；广场图里放在大厅门口两边 */
-export const TREE_SPOTS = { town: [{ frame: 'xmas_tree', tx: 20.25, ty: 27.6 }], plaza: [{ frame: 'xmas_tree_s', tx: 20.6, ty: 13.4 }, { frame: 'xmas_tree_s', tx: 29.4, ty: 13.4 }] };
+export const TREE_SPOTS = { town: [{ frame: 'xmas_tree', tx: 46.5, ty: 32.0 }], plaza: [{ frame: 'xmas_tree_s', tx: 20.6, ty: 13.4 }, { frame: 'xmas_tree_s', tx: 29.4, ty: 13.4 }] };
 
 /**
  * 往 map.props 里加牌子和（圣诞时的）装饰。返回 { texts, homes, glows }：
@@ -595,11 +595,15 @@ export function decorateMap(map, deco) {
       const hp = { frame: 'home_sign_30', x: p.x - 30, y: p.y + 8, nofoot: true, homeSign: true, slot: p.slot };
       add.push(hp); homes.push({ slot: p.slot, prop: hp, houseX: p.x, y: p.y + 8 });
     }
+    /* 全年黄昏与夜晚的暖光（街灯、屋窗、灶台、交易厅） */
+    if (p.frame === 'market_hall') glows.push({ x: p.x, y: p.y - 38, r: 70, k: 0.55 });
+    else if (p.frame === 'lamp') glows.push({ x: p.x, y: p.y - 30, r: 34, k: 0.8 });
+    else if (p.frame === 'stove') glows.push({ x: p.x, y: p.y - 12, r: 24, k: 0.5 });
+    else if (/^house_|seed_shop|station/.test(p.frame)) glows.push({ x: p.x, y: p.y - 26, r: 40, k: 0.45 });
     if (deco.xmas) {
       for (const k of ['lights_', 'wreath_']) if (deco.frames[k + p.frame]) add.push({ frame: k + p.frame, x: p.x, y: p.y + 1, nofoot: true });
-      if (p.frame === 'market_hall') { add.push({ frame: 'wreath_hall_l', x: p.x, y: p.y + 1, nofoot: true }, { frame: 'wreath_hall_r', x: p.x, y: p.y + 1, nofoot: true }); glows.push({ x: p.x, y: p.y - 38, r: 70, k: 0.55 }); }
-      if (p.frame === 'lamp') { add.push({ frame: 'bow_lamp', x: p.x, y: p.y + 1, nofoot: true }); glows.push({ x: p.x, y: p.y - 30, r: 34, k: 0.8 }); }
-      if (/^house_|seed_shop|station/.test(p.frame)) glows.push({ x: p.x, y: p.y - 26, r: 40, k: 0.45 });
+      if (p.frame === 'market_hall') add.push({ frame: 'wreath_hall_l', x: p.x, y: p.y + 1, nofoot: true }, { frame: 'wreath_hall_r', x: p.x, y: p.y + 1, nofoot: true });
+      if (p.frame === 'lamp') add.push({ frame: 'bow_lamp', x: p.x, y: p.y + 1, nofoot: true });
     }
   }
   if (deco.xmas) for (const t of TREE_SPOTS[map.id] || []) {
