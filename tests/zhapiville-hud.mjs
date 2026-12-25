@@ -128,11 +128,14 @@ for (const n of ['account', 'bag', 'cook', 'craft', 'crafts', 'fest', 'friends',
 section('给别的面板留的位子');
 await shut();
 ui.open('menu'); await go(400); const n1 = $$('.tn-m-cell').length; await shut();
-ok(!pages.some((p) => p.panels.includes('mayor') || p.panels.includes('bonds')), '镇长、交情还没有人写：不画空标签');
-ui.registerPanel('mayor', () => core.openPanel({ name: 'mayor', title: '镇长', icon: 'pix:horn', render(b) { b.textContent = '镇长'; } }));
-ui.book.open('town'); await go(400);
-ok($$('.tn-bk-subs .tn-tab').map((t) => t.textContent).join() === '留言板,镇长,工程,活动,比赛', '写了镇长的面板，标签自己就出来');
-ui.open('menu'); await go(400); ok($('[data-key="menu:mayor"]') && $$('.tn-m-cell').length === n1 + 1, '菜单里也自己多一格');
+const has0 = ui.book.pages().find((p) => p.id === 'town').panels.join();
+ui.registerPanel('zz', () => core.openPanel({ name: 'zz', title: '新的', icon: 'pix:horn', render(b) { b.textContent = '新的'; } }));
+let on = false; ui.book.sub('town', { panel: 'zz', label: '新的', icon: 'pix:horn', order: 60, show: () => on });
+ok(ui.book.pages().find((p) => p.id === 'town').panels.join() === has0, '还没轮到它：不画空标签');
+on = true; ui.book.open('town'); await go(400);
+ok($$('.tn-bk-subs .tn-tab').map((t) => t.textContent).join() === '留言板,工程,活动,比赛,新的', '轮到了，标签自己就出来');
+ui.open('menu'); await go(400); ok($('[data-key="menu:zz"]') && $$('.tn-m-cell').length === n1 + 1, '菜单里也自己多一格');
+on = false;
 
 section('怎么玩：一页到底');
 await shut(); ui.open('help'); await go(400); const n0 = $$('.tn-hp-chip').length; press($('[data-key="help:fish"]')); await go(400);

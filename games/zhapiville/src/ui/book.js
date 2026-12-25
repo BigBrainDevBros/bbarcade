@@ -4,7 +4,7 @@
      背包   bag                              （B）
      手艺   crafts                           （点左上角的等级也是它）
      邻居   friends · bonds 交情 · invite 邀请
-     小镇   notice 留言板 · mayor 镇长 · project 工程 · fest 活动 · rank 比赛
+     小镇   notice 留言板 · mayor 村长 · project 工程 · fest 活动 · rank 比赛
      信箱   mail
      菜单   menu 全部一格一格摆着 · sound 声音按键 · account 账号 · help 怎么玩   （Esc）
 
@@ -32,7 +32,7 @@ export function createBook(ui, game) {
   sub('near', { panel: 'invite', label: '邀请', icon: 'pix:invite', order: 30, show: () => canInvite(game), need: () => alone });
   page('town', '小镇', 'pix:village');
   sub('town', { panel: 'notice', label: '留言板', icon: 'pix:board', order: 10 });
-  sub('town', { panel: 'mayor', label: '镇长', icon: 'pix:horn', order: 20 });
+  sub('town', { panel: 'mayor', label: '村长', icon: 'pix:horn', order: 20 });
   sub('town', { panel: 'project', label: '工程', icon: 'project', order: 30 });
   sub('town', { panel: 'fest', label: '活动', icon: 'gift', order: 40 });
   sub('town', { panel: 'rank', label: '比赛', icon: 'trophy', order: 50 });
