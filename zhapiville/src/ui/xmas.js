@@ -19,7 +19,7 @@ const GIFTS = {
 const ease = (u) => 1 - Math.pow(1 - Math.max(0, Math.min(1, u)), 3);
 const back = (u) => { u = Math.max(0, Math.min(1, u)); const c = 1.9; return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); };
 
-export function xmasCss() { useCss('tn-x-css', new URL('./panels-xmas.css?v=bc2cce41783a', import.meta.url).href); }
+export function xmasCss() { useCss('tn-x-css', new URL('./panels-xmas.css?v=bd34a578ca6a', import.meta.url).href); }
 
 export default function register(ui, game) {
   xmasCss();

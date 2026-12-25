@@ -52,7 +52,7 @@ function dawn() {
 }
 
 export default function register(ui, game) {
-  useCss('tn-today-css', new URL('./panels-today.css?v=bc2cce41783a', import.meta.url).href);
+  useCss('tn-today-css', new URL('./panels-today.css?v=bd34a578ca6a', import.meta.url).href);
   const G = game.rules, T = G.time, was = read(), s0 = game.state || {};
   const fresh = () => !!(ui.lessons && ui.lessons.fresh());
   const go = (want) => {
@@ -127,7 +127,7 @@ export default function register(ui, game) {
 
   // ================================================================ 你不在的时候
   const seenAt = Number(was.seen) || 0, now0 = game.now(), day0 = T.dayIndex(now0);
-  const away = !(s0.xp > 0) ? false : seenAt ? now0 - seenAt >= AWAY_MS || T.dayIndex(seenAt) !== day0 : Number.isInteger(s0.staminaDay) && s0.staminaDay < day0;
+  const away = !(s0.xp > 0) ? false : seenAt ? now0 - seenAt >= AWAY_MS || T.dayIndex(seenAt) !== day0 : (game.rules.playedDay(s0) ?? day0) < day0;
   const got = { helped: {}, sold: [], book: [] };
   const hear = (evs) => { for (const e of evs || []) { if (e.type === 'helped' && e.n) got.helped[e.by || '邻居'] = (got.helped[e.by || '邻居'] || 0) + e.n; else if (e.type === 'market_sold') got.sold.push(e); } };
   const row = h('div', { class: 'tn-y-row' }), shut = h('button', { type: 'button', class: 'tn-y-x', 'aria-label': '收起来' }, uiIcon('close'));

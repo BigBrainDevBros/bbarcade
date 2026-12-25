@@ -71,6 +71,8 @@
 .tn-mp-peer .tn-mp-face { left: -17px; width: 34px; height: 32px; box-shadow: inset 0 0 0 2px #2B2228, inset 0 0 0 4px #6BB1DC; }
 .tn-mp-peer .tn-ava { --as: 1.5px; }
 .tn-mp-peer b { position: absolute; top: 3px; font-size: 13px; }
+.tn-mp-bike { filter: drop-shadow(1px 0 0 #FFF4DF) drop-shadow(-1px 0 0 #FFF4DF) drop-shadow(0 1px 0 #FFF4DF) drop-shadow(0 -1px 0 #FFF4DF); }
+.tn-mp-bike canvas { image-rendering: pixelated; }
 .tn-mp-flag { width: 28px !important; height: 32px !important; margin: -32px 0 0 -4px; image-rendering: pixelated; animation: tn-mp-bob 1.2s steps(2) infinite; }
 
 .tn-mp-tools { position: absolute; right: calc(5 * var(--f) + 4 * var(--u)); bottom: calc(5 * var(--f) + 4 * var(--u)); display: grid; gap: calc(1 * var(--u)); }

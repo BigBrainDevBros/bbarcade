@@ -11,7 +11,7 @@ const COUNT = [480, 800, 1500];      /* 量一条要多久：普通 / 大 / 巨�
 const HOLD = [1300, 2000, 7000];     /* 量完以后多留多久（点一下马上关） */
 const RARE = { uncommon: '少见', rare: '稀有', legend: '很稀有' };
 /** 开始钓的时候就先把图和样式备好，免得钓上来那一下才去下载 */
-export function loadCatchArt() { useCss('tn-x-css', new URL('./panels-xmas.css?v=bc2cce41783a', import.meta.url).href); return Promise.all([sheet2d('fish'), sheet2d('xmas')]); }
+export function loadCatchArt() { useCss('tn-x-css', new URL('./panels-xmas.css?v=bd34a578ca6a', import.meta.url).href); return Promise.all([sheet2d('fish'), sheet2d('xmas')]); }
 
 /* 刻度隔几厘米一格：格子之间别挤 */
 function tickOf(top) { for (const s of [1, 2, 5, 10, 20, 50]) if ((RULER / top) * s >= 5) return s; return 100; }

@@ -3,10 +3,10 @@
    生长不靠定时器：作物记着“到 at 这一刻已经长了 grown 毫秒”，读的时候按湿 / 干两种速度补算到 now。
    浇水、种下这些会改变速度的时刻先“结算”一次（把 grown 推到 now，at = now），
    所以 [at, now] 这段里 wetUntil 一定是同一个值，积分只有“先湿后干”一种形状，好算也好重放。 */
-import { CROPS, ITEMS, STAMINA, WATER, MASTERY, CRAFT_UP, SMALL_XP, GEAR } from '../data/content.js';
-import { season } from './time.js';
+import { CROPS, ITEMS, PLOT, WATER, MASTERY, CRAFT_UP, SMALL_XP, GEAR } from '../data/content.js';
+import { inSeason, headStart } from './village.js';
 import { next } from './rng.js';
-import { deny, needCell, give, take, count, spend, addXp, stat, has, masters, craftStars, hasGear, perkSum, bumpContest } from './core.js';
+import { deny, needCell, give, take, count, addXp, addXpDaily, xpDayMut, stat, has, masters, craftStars, hasGear, perkSum, bumpContest } from './core.js';
 
 /** 把作物的生长推到 now 时会是多少毫秒（不改东西） */
 export function grownAt(cell, now) {
@@ -56,11 +56,11 @@ export function cellView(state, x, y, now) {
   return { tilled: !!cell.tilled, wet: (cell.wetUntil || 0) > now, crop: cropInfo(cell, now) };
 }
 
-/** 这一季能不能种这个种子 */
-export function plantable(seedId, now) {
+/** 这一季能不能种这个种子（传了 st，镇上有温室的冬天也能种夏天的） */
+export function plantable(seedId, now, st) {
   if (typeof seedId !== 'string' || !seedId.startsWith('seed_')) return false;
   const id = seedId.slice(5);
-  return has(CROPS, id) && CROPS[id].seasons.includes(season(now));
+  return has(CROPS, id) && inSeason(CROPS[id], now, st);
 }
 
 function cellOf(st, a) {
@@ -70,12 +70,25 @@ function cellOf(st, a) {
   return { key, cell: has(st.plot.cells, key) ? st.plot.cells[key] : null };
 }
 
+/** 这一下锄头会锄到哪几格：平常就对着的那格；有好锄头是一排三格（v = 竖着的一排），出了自己的地、锄过了的跳过。界面画框也用它 */
+export function tillCells(st, x, y, v) {
+  const r = hasGear(st, 'hoe2') ? GEAR.hoe2.row : 0, cells = (st && st.plot && st.plot.cells) || {}, out = [];
+  for (let i = -r; i <= r; i++) {
+    const cx = v ? x : x + i, cy = v ? y + i : y, key = cx + ',' + cy;
+    if (cx < 0 || cy < 0 || cx >= PLOT.w || cy >= PLOT.h || (has(cells, key) && cells[key] && cells[key].tilled)) continue;
+    out.push({ x: cx, y: cy });
+  }
+  return out;
+}
+
+/** till { x, y, v? }：v = 人横着站，那一排就竖着锄（只有好锄头用得上） */
 export function till(st, a, now, ev) {
-  const { key, cell } = cellOf(st, a);
+  const { cell } = cellOf(st, a);
   if (cell && cell.tilled) deny('already_tilled');
-  spend(st, hasGear(st, 'hoe2') ? 0 : STAMINA.till, now, ev); // 好锄头：锄地不耗体力
-  st.plot.cells[key] = { tilled: true, wetUntil: 0, crop: null };
-  ev.push({ type: 'till', x: a.x, y: a.y });
+  for (const c of tillCells(st, a.x, a.y, a.v === true)) {
+    st.plot.cells[c.x + ',' + c.y] = { tilled: true, wetUntil: 0, crop: null };
+    ev.push({ type: 'till', x: c.x, y: c.y });
+  }
 }
 
 export function plant(st, a, now, ev) {
@@ -85,13 +98,12 @@ export function plant(st, a, now, ev) {
   if (ITEMS[seed].cat !== 'seed') deny('not_seed');
   if (!cell || !cell.tilled) deny('not_tilled');
   if (cell.crop) deny('occupied');
-  if (!plantable(seed, now)) deny('not_in_season');
+  if (!plantable(seed, now, st)) deny('not_in_season');
   if (!canPlant(st, ITEMS[seed].crop)) deny('need_craft', '要精通种地才能种这个');
   if (count(st, seed) < 1) deny('not_enough', '没有这种种子了');
-  spend(st, STAMINA.plant, now, ev);
   take(st, seed, 1, ev);
-  cell.crop = { id: ITEMS[seed].crop, plantedAt: now, at: now, grown: 0, harvests: 0 };
-  addXp(st, SMALL_XP.plant, ev);
+  cell.crop = { id: ITEMS[seed].crop, plantedAt: now, at: now, grown: headStart(st, CROPS[ITEMS[seed].crop].growMs, now), harvests: 0 };
+  addXpDaily(st, 'plant', SMALL_XP.plant, now, ev);
   ev.push({ type: 'plant', x: a.x, y: a.y, id: cell.crop.id });
 }
 
@@ -131,10 +143,9 @@ export function water(st, a, now, ev) {
   const { cell } = cellOf(st, a);
   if (!cell || !cell.tilled) deny('not_tilled');
   if ((cell.wetUntil || 0) > now) deny('already_wet');
-  spend(st, STAMINA.water, now, ev);
   settle(cell, now); // 先按“干”的速度结算到现在，再变湿
   cell.wetUntil = now + wetMsFor(st);
-  addXp(st, SMALL_XP.water, ev);
+  addXpDaily(st, 'water', SMALL_XP.water, now, ev);
   ev.push({ type: 'water', x: a.x, y: a.y });
 }
 
@@ -145,14 +156,14 @@ export function harvest(st, a, now, ev) {
   if (!info) deny('no_crop');
   if (!info.ripe) deny('not_ripe');
   const def = CROPS[cell.crop.id];
-  spend(st, STAMINA.harvest, now, ev);
   const n = def.yield + (next(st) < def.bonus + (masters(st, 'farm') ? MASTERY.farmBonus : 0) + craftStars(st, 'farm') * CRAFT_UP.farm ? 1 : 0);
   give(st, cell.crop.id, n, ev);
   ev.push({ type: 'crop', x: a.x, y: a.y, id: cell.crop.id, n });
   stat(st, 'harvested', n);
   bumpContest(st, 'harvest', n, now);
   addXp(st, def.xp, ev);
-  if (def.regrow && def.seasons.includes(season(now))) {
+  const t = xpDayMut(st, now); if (t.plant > 0) t.plant--;     // 好好种到收的不算在“来回种”里头
+  if (def.regrow && inSeason(def, now, st)) {
     // 番茄：回到阶段 3 开头再长一茬，水分保留
     cell.crop.grown = Math.floor(def.growMs * def.regrow);
     cell.crop.at = now;
@@ -167,7 +178,6 @@ export function harvest(st, a, now, ev) {
 export function clear(st, a, now, ev) {
   const { key, cell } = cellOf(st, a);
   if (!cell || (!cell.crop && !cell.tilled)) deny('nothing_here');
-  spend(st, STAMINA.clear, now, ev);
   if (cell.crop) {
     // 铲掉作物，地还是锄过的
     st.plot.cells[key] = { tilled: true, wetUntil: cell.wetUntil || 0, crop: null };

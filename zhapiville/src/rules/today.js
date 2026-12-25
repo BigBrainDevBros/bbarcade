@@ -28,6 +28,12 @@ export function todayView(st, now) {
   return t.ids.map((id) => { const d = TODAY.pool[id], done = t.done.includes(id); return { id, icon: d.icon, name: d.name, have: done ? d.n : Math.min(d.n, t.got[id] || 0), need: d.n, done }; });
 }
 
+/** 上一次动过手是哪天（没有就是 null）：每天头一个动作都会记下 today.day；staminaDay 是以前的存档里的 */
+export function playedDay(st) {
+  const l = [st && st.today && st.today.day, st && st.staminaDay, st && Number.isFinite(st.createdAt) ? dayIndex(st.createdAt) : null].filter(Number.isInteger);
+  return l.length ? Math.max(...l) : null;
+}
+
 /** 动作成功以后调一次：看这次的事件，把今天的小事往前推 */
 export function trackTodayMut(st, now, ev) {
   if (!ev.length) return;
@@ -46,7 +52,7 @@ export function trackTodayMut(st, now, ev) {
     t.done.push(id);
     ev.push({ type: 'today', id, done: t.done.length, of: t.ids.length });
     try { coinsMut(st, TODAY.coins, ev); } catch (e) { /* 铜板满了就不加 */ }
-    ev.tired = false; addXp(st, TODAY.xp, ev);
+    addXp(st, TODAY.xp, ev);
     warmMut(st, PET.task, now, ev);
     if (t.done.length === t.ids.length) stat(st, 'fullDays', 1);
   }

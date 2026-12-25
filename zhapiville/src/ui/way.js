@@ -4,7 +4,7 @@
      收起来以后只剩一枚小路牌，按它或者按 G 又回来。体验日那七件小事做到哪儿了，在镇长的信里看（小信封就在旁边）。
      今天的三件小事、你不在的时候（today.js）点哪张画，也借这张卡带过去：ui.way.go(目标)。
    - 到了地方：快捷栏上该拿的那一格亮起来；打开面板，要点的那一行亮起来。
-   - 剑：快捷栏右边一枚小剑。镇里、路上是收着的（带一个牌坊），走进野外就亮，按 E 挥；镇里点它 = 带去打小怪的地方。
+   - 剑：快捷栏右边一枚小剑。镇里、路上是收着的（带一个牌坊），走进野外就亮，按左键挥；镇里点它 = 带去打小怪的地方。
    外头是连着的一张大地图：点卡片以后一直跟着光带走到底，中间走过几个地方都不停；自己按了方向键就听自己的。
    只在本地记两件事：localStorage['town.guide.v2'] = { off, skip: { 目标: 跳过的那天 }, sword: { 说过几回 } }。不往存档里写。 */
 import { h, anyIcon, uiIcon, itemIcon, useCss, sfx, tooltip, currentPanel, isOpen, bindKey, itemName, uiRoot } from './core.js';
@@ -24,7 +24,7 @@ function read() { try { const v = JSON.parse(localStorage.getItem(KEY)); return 
 function write(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* 隐私模式：这一局记得就行 */ } }
 
 export default function register(ui, game) {
-  useCss('tn-way-css', new URL('./panels-way.css?v=bc2cce41783a', import.meta.url).href);
+  useCss('tn-way-css', new URL('./panels-way.css?v=bd34a578ca6a', import.meta.url).href);
   const R = game.rules, C = game.content;
   const save = read(); save.skip = save.skip || {}; save.sword = save.sword || {};
   const guide = () => (game.world && game.world.guide) || null;
@@ -209,15 +209,15 @@ export default function register(ui, game) {
     const got = id && !sKey.startsWith(id + '|'); sKey = k;
     sB.hidden = !id; if (!id) return;
     sIco.textContent = ''; sIco.appendChild(itemIcon(id));
-    sMark.textContent = ''; sMark.appendChild(wild ? h('kbd', { class: 'tn-key' }, 'E') : uiIcon('pix:gate'));
+    sMark.textContent = ''; sMark.appendChild(uiIcon(wild ? 'pix:mouse' : 'pix:gate'));
     sB.classList.toggle('lit', wild);
-    sB.setAttribute('aria-label', itemName(id) + (wild ? '，按 E 挥' : '，到了野外自动拿着'));
+    sB.setAttribute('aria-label', itemName(id) + (wild ? '，按鼠标左键挥' : '，到了野外自动拿着'));
     sB.classList.remove('pop'); void sB.offsetWidth; sB.classList.add('pop');
     /* 头几回说一句：镇里刚有剑说一次，走进野外说三次 */
     const w = wild ? 'out' : id, n = save.sword[w] || 0;
     if (save.off || (wild ? n >= 3 : n >= 1 || !got)) { say(null); return; }
     save.sword[w] = n + 1; write(save);
-    say(wild ? [h('kbd', { class: 'tn-key' }, 'E'), '挥剑'] : [uiIcon('pix:gate'), '到野外自动拿着']);
+    say(wild ? [uiIcon('pix:mouse'), '挥剑'] : [uiIcon('pix:gate'), '到野外自动拿着']);
   }
   function say(kids) {
     clearTimeout(sayT); sSay.textContent = ''; sSay.hidden = !kids; if (!kids) return;
@@ -225,7 +225,7 @@ export default function register(ui, game) {
     sayT = setTimeout(() => { sSay.hidden = true; }, 7000);
   }
   letGo(sB);
-  tooltip(sB, () => { const id = R.weaponOf(game.state); return !id ? '' : itemName(id) + (out() ? '：对着小怪按 E' : '：到了野外自动拿着，按 E 挥'); });
+  tooltip(sB, () => { const id = R.weaponOf(game.state); return !id ? '' : itemName(id) + (out() ? '：对着小怪按左键' : '：到了野外自动拿着，按左键挥'); });
   sB.addEventListener('click', () => {
     sfx('click'); say(null);
     if (save.off) toggle(false);

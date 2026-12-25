@@ -40,7 +40,7 @@ function fallbackUI(game) {
   box.style.cssText = 'position:absolute;left:12px;top:12px;padding:8px 12px;background:#FFF4DF;box-shadow:0 0 0 3px #2B2228;font:700 13px/1.6 system-ui;white-space:pre';
   root.appendChild(box);
   const tools = ['hand', 'hoe', 'can', 'rod', 'seed_turnip'];
-  const draw = () => { const s = game.state; if (!s) return; box.textContent = '体力 ' + game.rules.staminaNow(s, game.now()) + '   铜板 ' + s.coins + '\n手里：' + game.tool + '（数字键 1-5 换）\n' + Object.entries(s.inv || {}).map(([k, v]) => k + '×' + v).join('  '); };
+  const draw = () => { const s = game.state; if (!s) return; box.textContent = '铜板 ' + s.coins + '\n手里：' + game.tool + '（数字键 1-5 换）\n' + Object.entries(s.inv || {}).map(([k, v]) => k + '×' + v).join('  '); };
   game.on('state', draw); game.on('tool', draw); draw();
   window.addEventListener('keydown', (e) => { const i = '12345'.indexOf(e.key); if (i >= 0) game.setTool(tools[i]); });
   const toastBox = document.createElement('div');

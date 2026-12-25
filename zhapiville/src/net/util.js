@@ -66,6 +66,7 @@ export const NET_MSG = {
   not_signed_in: '先登录',
   no_auth: '账号服务没加载出来',
   server: '服务器出错了，再试一次',
+  no_key: '先领到房子再来',
 };
 
 /** 单价上下限（交易行） */

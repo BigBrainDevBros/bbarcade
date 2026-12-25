@@ -64,7 +64,7 @@ export function uiRoot() {
 // ---------------------------------------------------------------------------
 // 图集
 // ---------------------------------------------------------------------------
-const SHEETS = { items: 'items', icons: 'ui_icons', props: 'props', terrain: 'terrain', xmas: 'xmas', shoes: 'shoes', pets: 'pets', party: 'party' };
+const SHEETS = { items: 'items', icons: 'ui_icons', props: 'props', terrain: 'terrain', xmas: 'xmas', shoes: 'shoes', pets: 'pets', party: 'party', lux: 'lux', village: 'village' };
 const sheetData = {};        // key → { url, w, h, frames }
 let sheetsPromise = null;
 
@@ -121,7 +121,7 @@ function paintFrame(el, key, frame, scale) {
   let sh = sheetData[key], f = sh && sh.frames[frame];
   // 圣诞礼物、大鱼和巨型鱼的图标在另一张图里（xmas.png）
   // 跑鞋在 shoes.png 里
-  if (!f && key === 'items') for (const k of ['xmas', 'shoes', 'pets', 'party']) if (sheetData[k] && sheetData[k].frames[frame]) { sh = sheetData[k]; f = sh.frames[frame]; break; }
+  if (!f && key === 'items') for (const k of ['xmas', 'shoes', 'pets', 'party', 'lux']) if (sheetData[k] && sheetData[k].frames[frame]) { sh = sheetData[k]; f = sh.frames[frame]; break; }
   el.classList.remove('tn-missing');
   if ((!f || !sh.url) && frame === 'icon_hand') {
     // 图集里没有手：用就地画的那只
@@ -151,10 +151,15 @@ export function itemIcon(id, scale) { return id === 'hand' ? iconEl('icons', 'ic
 /** 界面图标：'bag' 'coin' 'close' …（帧名 icon_<名>）；'pix:dice' 这种是 pix.js 里就地画的 */
 export function uiIcon(name, scale) {
   if (typeof name === 'string' && name.startsWith('pix:')) { const p = pix(name.slice(4), 'tn-uiico'); if (scale) p.style.setProperty('--s', scale); return p; }
+  if (typeof name === 'string' && name.startsWith('lux:')) return iconEl('lux', 'ic_' + name.slice(4), scale, 'tn-uiico');   // 皇冠、掉价箭头
   return iconEl('icons', 'icon_' + name, scale, 'tn-uiico');
 }
 /** 场景物件的整张图（props.png 里的帧，比如 'clock_tower' 'tram' 'stall_a'），按帧的真实大小 × scale */
 export function propIcon(frame, scale) { return iconEl('props', frame, scale, 'tn-prop'); }
+/** 村庄成长的图（village.png：新房子、等级牌、活动的小图标和画） */
+export function vilIcon(frame, scale) { return iconEl('village', frame, scale, 'tn-prop'); }
+/** 图集里一帧多大：{ w, h }；还没读到是 null */
+export function frameSize(sheet, frame) { const sh = sheetData[sheet]; return (sh && sh.frames[frame]) || null; }
 /** 图集里的一帧单独抠成一张小图（dataURL），给要横向平铺的东西用（比如铁轨）。读不到就兑现成 '' */
 const frameURLs = new Map();
 export function frameURL(sheet, frame) {
@@ -176,6 +181,7 @@ export function anyIcon(spec, scale) {
   const s = String(spec || '');
   if (s.startsWith('item:')) return itemIcon(s.slice(5), scale);
   if (s.startsWith('prop:')) return propIcon(s.slice(5), scale);
+  if (s.startsWith('vil:')) return vilIcon(s.slice(4), scale);
   return uiIcon(s.startsWith('ui:') ? s.slice(3) : s, scale);
 }
 
@@ -338,6 +344,8 @@ export function tabs(o) {
 export function badge(text, kind) { return h('span', { class: ['tn-badge', kind && 'tn-badge-' + kind] }, text); }
 export function divider() { return h('div', { class: 'tn-divider' }); }
 
+/** 今天是哪一季第几天：'冬 4/7'。T = 规则里的 time */
+export const dayText = (T, now) => (SEASON_ZH[T.season(now)] || '') + ' ' + (T.seasonDay(now) + 1) + '/7';
 /** 空状态 / 加载中 / 出错（B 的交易行要用） */
 export function emptyState(text, icon = 'search') { return h('div', { class: 'tn-empty' }, uiIcon(icon, Math.max(2, px())), h('p', null, text)); }
 export function loadingState(text = '正在翻账本…') { return h('div', { class: 'tn-empty tn-loadingbox' }, h('i', { class: 'tn-dots' }, h('i'), h('i'), h('i')), h('p', null, text)); }
@@ -516,7 +524,11 @@ export function closePanel(quiet) {
 }
 
 /** 按名字打开（index.js 的 ui.open 就是它）。没注册的面板显示“还在装修” */
+/** 这个面板现在能不能开：fn(name) 返回 true = 先不开（它自己说一句为什么）。新人还没领到房子时用（ui/keys.js） */
+let doorman = null;
+export function setDoorman(fn) { doorman = fn; }
 export function openByName(name, params) {
+  if (doorman && doorman(name)) return null;
   const fn = registry.get(name);
   if (!fn) return openPanel({ name, title: PLACEHOLDER_TITLE[name] || '这里', icon: 'lock', width: 220, render(b) { b.appendChild(emptyState('还在装修，过几天再来', 'lock')); } });
   try { return fn(params || {}); } catch (e) {

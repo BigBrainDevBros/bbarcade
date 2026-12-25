@@ -1,0 +1,101 @@
+/* 无人小店、野外售票亭。尺寸规矩和 ui.css 一样：1 美术像素 = --u，动画都用 steps()。
+   店里是深红丝绒配金边，和别的纸色面板一眼就分得开。--lxf 是金框那张 9 宫格（lux.js 从图集里抠出来放上的）。 */
+.tn-lx-panel { --velvet: #3A1226; --velvet2: #4F1A33; --velvet3: #6E2443; --gild: #E8A63A; --gild2: #A8641F; --gilt: #FFE2A8; }
+.tn-lx { display: grid; grid-template-columns: calc(124 * var(--u)) minmax(0, 1fr); gap: calc(4 * var(--u)); padding: calc(1 * var(--u)) 0 calc(4 * var(--u)); align-items: start; }
+
+/* ---------------------------------------------------------------- 左：台子 */
+.tn-lx-left { display: grid; gap: calc(3 * var(--u)); min-width: 0; }
+.tn-lx-frame { border: calc(6 * var(--u)) solid var(--gild); border-image: var(--lxf, none) 8 / calc(8 * var(--u)) stretch; background: var(--velvet); image-rendering: pixelated; line-height: 0; }
+.tn-lx-stage { position: relative; width: calc(112 * var(--u)); height: calc(84 * var(--u)); overflow: hidden; }
+.tn-lx-cv { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+/* 东西放大三倍站在台面上：台面在第 64 行 */
+.tn-lx-thing { position: absolute; left: calc(32 * var(--u)); top: calc(18 * var(--u)); width: calc(48 * var(--u)); height: calc(48 * var(--u)); }
+.tn-lx-thing .tn-ico { --s: calc(3 * var(--px)); }
+.tn-lx-thing.in { animation: tn-lx-in 160ms steps(4) both; }
+@keyframes tn-lx-in { 0% { transform: translateY(calc(-10 * var(--u))); opacity: 0; } 70% { transform: translateY(calc(1 * var(--u))); opacity: 1; } 100% { transform: none; } }
+.tn-lx-thing.win { animation: tn-lx-win 900ms steps(18) both; }
+@keyframes tn-lx-win { 0% { transform: none; filter: brightness(2.6) saturate(.4); } 22% { transform: translateY(calc(-14 * var(--u))); filter: brightness(1.5); } 46% { transform: none; filter: none; } 60% { transform: translateY(calc(-5 * var(--u))); } 76%, 100% { transform: none; } }
+.tn-lx-title { display: grid; gap: calc(1 * var(--u)); justify-items: center; min-height: calc(17 * var(--u)); align-content: center; }
+.tn-lx-name { font-size: 20px; font-weight: 800; line-height: 1.1; }
+.tn-lx-note { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); font-size: 13px; line-height: 1; color: var(--bad); }
+.tn-lx-note:empty { display: none; }
+.tn-lx-note .tn-ico { --s: 1; }
+
+.tn-lx-buy { display: grid; gap: calc(3 * var(--u)); align-content: start; min-height: calc(62 * var(--u)); }
+.tn-lx-sum { display: flex; justify-content: center; }
+.tn-lx-sum .tn-coins { font-size: 28px; line-height: 1; gap: calc(2 * var(--u)); }
+.tn-lx-sum .tn-coins .tn-ico { --s: var(--px); }
+.tn-lx-sum.no b { color: var(--muted); }
+.tn-lx-line { display: flex; align-items: center; min-height: calc(16 * var(--u)); padding: 0 calc(2 * var(--u)); }
+.tn-lx-own { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); color: var(--muted); font-size: 15px; }
+.tn-lx-own .tn-ico { --s: calc(var(--px) - 1); }
+#ui .tn-lx-go, #ui .tn-lx-yes { width: 100%; font-size: 18px; }
+.tn-lx-short { display: flex; align-items: center; justify-content: center; gap: calc(2 * var(--u)); min-height: calc(20 * var(--u)); font-size: 15px; color: var(--bad); border: var(--u) dashed var(--bad); }
+.tn-lx-short .tn-coins b { color: var(--bad); }
+/* 第二步：账单 */
+.tn-lx-sure { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: calc(3 * var(--u)); padding: 0 calc(3 * var(--u)); min-height: calc(39 * var(--u)); }
+.tn-lx-x { position: relative; display: inline-grid; justify-items: center; font-size: 16px; line-height: 1; gap: calc(1 * var(--u)); }
+.tn-lx-from { display: grid; justify-items: end; gap: calc(1 * var(--u)); font-size: 17px; line-height: 1.05; }
+.tn-lx-minus { color: var(--bad); font-weight: 800; font-size: 20px; }
+.tn-lx-rule { width: 100%; height: var(--u); background: var(--gild2); }
+.tn-lx-two { display: grid; grid-template-columns: auto 1fr; gap: calc(2 * var(--u)); }
+.tn-lx-two .tn-btn:first-child { min-width: calc(24 * var(--u)); }
+.tn-lx-got { display: flex; align-items: center; justify-content: center; gap: calc(2 * var(--u)); min-height: calc(39 * var(--u)); font-size: 30px; font-weight: 800; color: var(--good); animation: tn-lx-in 200ms steps(4) both; }
+
+/* ---------------------------------------------------------------- 右：货架 */
+.tn-lx-right { display: grid; gap: calc(3 * var(--u)); min-width: 0; }
+.tn-lx-bar { display: flex; align-items: center; gap: calc(2 * var(--u)); justify-content: space-between; }
+.tn-lx-tabs { display: flex; gap: calc(1 * var(--u)); }
+#ui .tn-lx-tab { display: grid; place-items: center; width: calc(17 * var(--u)); height: calc(18 * var(--u)); padding: 0; border: 0; background: none; box-shadow: inset 0 calc(-1 * var(--u)) 0 var(--paper2); }
+.tn-lx-tab .tn-ico { --s: calc(var(--px) - 1); }
+#ui .tn-lx-tab:hover:not(.on) { background: var(--paper2); }
+#ui .tn-lx-tab.on { background: var(--velvet3); box-shadow: inset 0 calc(-2 * var(--u)) 0 var(--gild); }
+.tn-lx-search { position: relative; flex: 0 1 calc(62 * var(--u)); min-width: 0; }
+.tn-lx-search > .tn-ico { position: absolute; left: calc(3 * var(--u)); top: 50%; transform: translateY(-50%); --s: calc(var(--px) - 1); pointer-events: none; }
+#ui .tn-lx-find { width: 100%; padding-left: calc(12 * var(--u)); font-size: 15px; }
+.tn-lx-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: calc(34 * var(--u)); gap: calc(2 * var(--u)); min-height: calc(142 * var(--u)); align-content: start; padding: calc(4 * var(--u)); background: var(--velvet); box-shadow: inset 0 0 0 var(--u) var(--gild2), inset 0 0 0 calc(2 * var(--u)) var(--velvet2); }
+.tn-lx-none { grid-column: 1 / -1; align-self: center; }
+.tn-lx-none .tn-empty { color: var(--gilt); }
+#ui .tn-lx-cell { position: relative; display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: center; gap: 0; min-width: 0; padding: calc(2 * var(--u)) 0 calc(2 * var(--u)); border: 0; background: var(--velvet2); color: var(--gilt); box-shadow: inset 0 var(--u) 0 var(--velvet3); }
+.tn-lx-cell .tn-ico { --s: var(--px); }
+.tn-lx-p { font-size: 14px; font-weight: 800; line-height: 1; }
+#ui .tn-lx-cell.t1 .tn-lx-p { color: #FFD166; }
+/* 稀罕的一格镶金线 */
+#ui .tn-lx-cell.t2 { background: var(--velvet3); box-shadow: inset 0 0 0 var(--u) var(--gild); }
+#ui .tn-lx-cell.t2 .tn-lx-p { color: #FFD166; }
+#ui .tn-lx-cell.far .tn-lx-p { color: #C98B96; }
+#ui .tn-lx-cell:hover { filter: brightness(1.18); }
+#ui .tn-lx-cell:hover .tn-ico { transform: translateY(calc(-1 * var(--u))); }
+#ui .tn-lx-cell.on { background: var(--cream); box-shadow: 0 0 0 var(--u) var(--ink), 0 0 0 calc(2 * var(--u)) var(--gild); color: var(--orange2); z-index: 1; }
+#ui .tn-lx-cell.on .tn-lx-p { color: var(--orange2); }
+.tn-lx-pager { display: flex; align-items: center; justify-content: center; gap: calc(3 * var(--u)); min-height: calc(14 * var(--u)); }
+#ui .tn-lx-turn { display: grid; place-items: center; width: calc(16 * var(--u)); height: calc(14 * var(--u)); padding: 0; border: 0; background: none; }
+.tn-lx-turn .tn-ico { --s: calc(var(--px) - 1); }
+#ui .tn-lx-turn:disabled { opacity: .25; }
+#ui .tn-lx-turn:hover:not(:disabled) { background: var(--paper2); }
+.tn-lx-dots { display: inline-flex; gap: 0; }
+#ui .tn-lx-dots button { width: calc(7 * var(--u)); height: calc(14 * var(--u)); padding: 0; border: 0; background: linear-gradient(var(--paper2), var(--paper2)) center / calc(3 * var(--u)) calc(3 * var(--u)) no-repeat; }
+#ui .tn-lx-dots button.on { background: linear-gradient(var(--orange), var(--orange)) center / calc(5 * var(--u)) calc(5 * var(--u)) no-repeat; }
+/* 矮窗口：整张面板小一号，买的按钮不用滚就够得着 */
+@media (max-height: 740px) { #ui .tn-lx-panel { --px: 2; --u: 2px; } }
+@media (max-width: 719px) { .tn-lx { grid-template-columns: 1fr; justify-items: center; } .tn-lx-right { width: 100%; } }
+
+/* ================================================================ 门票 */
+.tn-tk { display: grid; justify-items: center; gap: calc(4 * var(--u)); padding: calc(3 * var(--u)) 0 calc(5 * var(--u)); }
+.tn-tk-card { position: relative; width: calc(122 * var(--s2) * 1px); height: calc(60 * var(--s2) * 1px); --s2: calc(var(--px) + 1); }
+.tn-tk-cv { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.tn-tk-stub { position: absolute; left: 73%; right: 4%; top: 8%; bottom: 8%; display: grid; place-items: center; align-content: center; gap: calc(3 * var(--u)); text-align: center; }
+.tn-tk-to { font-size: 20px; font-weight: 800; line-height: 1.1; }
+.tn-tk-day { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); font-size: 13px; color: var(--muted); line-height: 1; white-space: nowrap; }
+.tn-tk-day .tn-ico { --s: 1; }
+.tn-tk-fee { font-size: 18px; line-height: 1; }
+.tn-tk-stamp { position: absolute; right: 1%; top: 50%; width: calc(30 * var(--s2) * 1px); height: calc(30 * var(--s2) * 1px); margin-top: calc(-15 * var(--s2) * 1px); image-rendering: pixelated; transform: rotate(-12deg); opacity: .88; pointer-events: none; }
+.tn-tk-stamp.hit { animation: tn-tk-hit 260ms steps(5) both; }
+@keyframes tn-tk-hit { 0% { transform: rotate(-12deg) scale(2.4); opacity: 0; } 60% { transform: rotate(-12deg) scale(.92); opacity: 1; } 100% { transform: rotate(-12deg) scale(1); opacity: .88; } }
+.tn-tk-card.hit { animation: tn-tk-shake 180ms steps(3) 160ms both; }
+@keyframes tn-tk-shake { 0%, 100% { transform: none; } 50% { transform: translateY(calc(2 * var(--u))); } }
+.tn-tk-card.off .tn-tk-cv { filter: grayscale(1) opacity(.55); }
+.tn-tk-row { display: flex; align-items: center; justify-content: center; gap: calc(3 * var(--u)); min-height: calc(20 * var(--u)); font-size: 16px; }
+.tn-tk-row .tn-btn { min-width: calc(56 * var(--u)); }
+.tn-tk-row .tn-lx-short { border: 0; }
+@media (prefers-reduced-motion: reduce) { .tn-lx-thing, .tn-lx-got, .tn-tk-stamp, .tn-tk-card { animation: none !important; } }

@@ -26,7 +26,7 @@ export default function register(ui, game) {
   const chat = game.backend && game.backend.chat;
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   if (!chat || !chat.on || coarse) return;      // 本机试玩没有别人；手机上先不放
-  useCss('tn-ch-css', new URL('./panels-chat.css?v=bc2cce41783a', import.meta.url).href);
+  useCss('tn-ch-css', new URL('./panels-chat.css?v=bd34a578ca6a', import.meta.url).href);
   const townName = (id) => { try { return game.content.townName(id); } catch (e) { return ''; } };
 
   let open = false, room = 'all', flying = null, failed = null, listing = false, later = null, coolT = null, peekT = null, tickAt = 0, thinT = null;
@@ -75,6 +75,7 @@ export default function register(ui, game) {
   /* ---------- 开和关 ---------- */
   function show(v, to) {
     if (v === open) { if (v) input.focus(); return; }
+    if (v && game.backend && game.backend.lodge && game.backend.lodge.view()) { toast('先领到房子再来', 'info'); return; }   // 新手教学做完才有门牌
     open = v;
     box.hidden = !v; btn.hidden = v; hidePeek();
     if (v) {

@@ -1,12 +1,13 @@
-/* 灶台：每个配方一张卡（成品图标、名字、补多少力气、原料够不够、做几份）。
+/* 灶台：每个配方一张卡（成品图标、名字、能回几颗心、饱多久、原料够不够、做几份）。
    做得了的排前面；做不了的灰着排后面，缺的原料标红。
    没精通做饭时，高级菜（规则 canCook().locked）上锁排在最后，写“要精通做饭”，带一个去选专精的按钮。 */
 import { h, openPanel, itemIcon, uiIcon, button, stepper, badge, itemName, tooltip, divider } from './core.js';
 import { cssV2, trialLine } from './info.js';
+import { cookText, foodBadge } from './full.js';
 
 function useCss() {
   if (document.getElementById('tn-b-css')) return;
-  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=bc2cce41783a', import.meta.url).href }));
+  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=bd34a578ca6a', import.meta.url).href }));
 }
 
 export default function register(ui, game) {
@@ -42,14 +43,9 @@ export default function register(ui, game) {
     const short = (id) => game.rules.canCook(s, id).missing.reduce((a, m) => a + m.n, 0);
     no.sort((a, b) => short(a) - short(b));
 
-    const T = game.rules.time || {};
-    const day = T.dayIndex ? T.dayIndex(now) : -1;
-    const fed = s.fed && s.fed.day === day ? s.fed.n : 0;
-    const left = Math.max(0, ((C.STAMINA && C.STAMINA.eatCapPerDay) || 120) - fed);
     const tl = trialLine(game, '今天所有菜都会做，挑一道试试。');
     if (tl) body.appendChild(tl);
-    body.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('stamina'),
-      left > 0 ? '吃了补力气，经验又是满的。做好的菜在背包里。' : '今天吃饱了，做好的菜明天再吃。'));
+    body.appendChild(h('p', { class: 'tn-hint-line' }, uiIcon('pix:full'), cookText(game)));
 
     if (ok.length) {
       const grid = h('div', { class: 'tn-grid2' });
@@ -112,7 +108,7 @@ export default function register(ui, game) {
     return h('div', { class: ['tn-card', 'tn-shopcard', 'tn-b-recipe', !can && 'off', locked && 'tn-v-locked-card'], dataset: { key: 'cook:' + id } },
       h('div', { class: 'tn-inset' }, itemIcon(id), locked ? h('span', { class: 'tn-v-cardlock' }, uiIcon('lock')) : null),
       h('div', { class: 'tn-info' },
-        h('div', { class: 'tn-row' }, h('span', { class: 'tn-name' }, r.name), h('span', { class: 'tn-gap' }), badge('+' + r.stamina + ' 力气')),
+        h('div', { class: 'tn-row' }, h('span', { class: 'tn-name' }, r.name), h('span', { class: 'tn-gap' }), foodBadge(game, id)),
         ins,
       ),
       can ? h('div', { class: 'tn-buy' }, st, btn) : null, // 材料不够看红色的数字，没解锁看锁，不再摆按不动的大按钮

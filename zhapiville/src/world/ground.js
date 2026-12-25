@@ -29,6 +29,8 @@ export class Ground {
   /** 这个物件现在画哪一帧 */
   frameFor(p) {
     const { art, frameOf } = this; let name = frameOf ? frameOf(p) || p.frame : p.frame;
+    /* 换皮：这个镇有自己的画就用自己的（looks.js） */
+    const tag = p.tag || (this.map && this.map.tag); if (tag && art.has(name + tag)) return art.frame(name + tag);
     if (art.has(name)) return art.frame(name);
     /* 新的牌坊还没画好时先用一级野外那个顶着 */
     if (name === 'gate_wild2' || name === 'gate_wild3') name = 'gate_wild';
@@ -50,11 +52,12 @@ export class Ground {
       }
     };
     for (const p of map.props.concat(this.extra)) {
-      if (p.fx || p.deco || p.flat || p.hidden || p.nofoot) continue;
+      if ((p.fx && !p.foot) || p.deco || p.flat || p.hidden || p.nofoot) continue;   /* 会动的东西（瀑布、水车）写了脚下多大的也挡路 */
       if (p.kind === 'gate_wild') { add(p.x - 22, p.y - 5, p.x - 14, p.y); add(p.x + 14, p.y - 5, p.x + 22, p.y); continue; }
       const foot = p.foot || FOOT_OVERRIDE[p.frame] || (art.has(p.frame) ? art.frame(p.frame).foot : null);
       if (!foot) continue;
-      add(p.x - foot[0] / 2, p.y - foot[1], p.x + foot[0] / 2, p.y);
+      const fx = p.x + (foot[2] || 0);          /* 第三个数：不对称的（栅栏头尾），中心往右挪一点 */
+      add(fx - foot[0] / 2, p.y - foot[1], fx + foot[0] / 2, p.y);
     }
     /* 格子能不能走（寻路用）：水不行；被物件占了一大块的也不行 */
     for (let ty = 0; ty < map.h; ty++) for (let tx = 0; tx < map.w; tx++) {

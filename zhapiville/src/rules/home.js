@@ -1,9 +1,9 @@
 /* 城里的事：做饭、吃东西、种子铺、收购站、改外观、改名。 */
-import { RECIPES, TAGS, ITEMS, STAMINA, LOOK, LIMITS, MASTERY, CRAFT_UP, WARDROBE_FREE } from '../data/content.js';
-import { dayIndex } from './time.js';
+import { RECIPES, TAGS, ITEMS, FOOD, LOOK, LIMITS, MASTERY, CRAFT_UP, WARDROBE_FREE } from '../data/content.js';
 import { plantable } from './farm.js';
+import { stationQuote, stationMarkMut } from './station.js';
 import {
-  deny, needQty, needItem, count, give, take, coinsMut, staminaNow, staminaMax, addXp, stat, has, masters, craftStars, extraMut, bumpContest,
+  deny, needQty, needItem, count, give, take, coinsMut, foodOf, fullView, addXp, stat, has, masters, craftStars, extraMut, bumpContest,
 } from './core.js';
 
 /** 没精通做饭时只会这几道 */
@@ -56,23 +56,17 @@ export function cook(st, a, now, ev) {
   ev.push(more ? { type: 'cook', id: a.recipe, n: n + more, more } : { type: 'cook', id: a.recipe, n });
 }
 
+/** eat { item }：吃饱了，一阵子经验多一点；在野外还回几颗心。随时能吃 */
 export function eat(st, a, now, ev) {
   const id = needItem(a.item);
   const food = ITEMS[id];
-  if (food.cat !== 'food' || !food.stamina) deny('not_food');
+  if (food.cat !== 'food' || !food.fill) deny('not_food');
   if (count(st, id) < 1) deny('not_enough');
-  const cur = staminaNow(st, now), max = staminaMax(st);
-  if (cur >= max) deny('stamina_full');
-  const day = dayIndex(now);
-  const fed = st.fed && st.fed.day === day ? st.fed.n : 0;
-  if (fed >= STAMINA.eatCapPerDay) deny('full_today');
-  const gain = Math.min(food.stamina, max - cur, STAMINA.eatCapPerDay - fed);
   take(st, id, 1, ev);
-  st.stamina = cur + gain;
-  st.staminaDay = day;
-  st.fed = { day, n: fed + gain };
-  ev.push({ type: 'stamina', n: gain });
-  ev.push({ type: 'eat', id });
+  // 再吃一份：接着往后延，攒到顶为止，不叠加
+  const f = fullView(st, now), { hearts, ms } = foodOf(id);
+  st.full = { from: now, until: Math.min(now + FOOD.maxMs, (f ? f.until : now) + ms) };
+  ev.push({ type: 'eat', id, hearts });   // 回心在浏览器里演（world/combat.js）
 }
 
 export function shopBuy(st, a, now, ev) {
@@ -81,7 +75,7 @@ export function shopBuy(st, a, now, ev) {
   const it = ITEMS[id];
   // 种子铺只卖种子，而且只卖当季的
   if (it.cat !== 'seed' || !it.buy) deny('not_sold_here');
-  if (!plantable(id, now)) deny('not_in_season', '这季不卖这个种子');
+  if (!plantable(id, now, st)) deny('not_in_season', '这季不卖这个种子');
   if ((st.coins || 0) < it.buy * n) deny('no_coins');
   give(st, id, n, ev);
   coinsMut(st, -it.buy * n, ev);
@@ -94,9 +88,11 @@ export function stationSell(st, a, now, ev) {
   const it = ITEMS[id];
   if (!it.sell) deny('cant_sell');
   take(st, id, n, ev);
-  coinsMut(st, it.sell * n, ev);
+  const { coins } = stationQuote(st, id, n, now);   // 同一样东西今天卖多了就便宜（rules/station.js）
+  coinsMut(st, coins, ev);
+  stationMarkMut(st, id, n, now);
   stat(st, 'sold', n);
-  ev.push({ type: 'sell', id, n, coins: it.sell * n });
+  ev.push({ type: 'sell', id, n, coins });
 }
 
 /** 解锁了的衣服：人人都有的 + 穿过的 */

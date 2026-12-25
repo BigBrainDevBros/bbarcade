@@ -1,0 +1,37 @@
+/* 新人顶上那把钥匙（keys.js）、拿到钥匙的那一段（keyscene.js）。皮肤和尺寸用 ui.css 那一套：1 美术像素 = --u */
+.tn-k-card { position: absolute; left: 50%; top: calc(6 * var(--u) + env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: calc(5 * var(--u)); padding: 0 calc(3 * var(--u)) calc(1 * var(--u)) calc(2 * var(--u)); background: none; color: var(--text); font: inherit; font-weight: 800; line-height: 1; cursor: pointer; pointer-events: auto; white-space: nowrap;
+  border-style: solid; border-color: transparent; border-width: calc(4 * var(--u)); border-image: url(../../assets/ui/card.png) 8 fill / calc(8 * var(--u)) stretch; image-rendering: pixelated; }
+.tn-k-card[hidden], .tn-story-on .tn-k-card { display: none; }
+/* 到了一个新地方、工程修好了，顶上要放牌子：钥匙先让几秒 */
+:has(> .tn-pl:not([hidden])) .tn-k-card, :has(> .tn-g-ban) .tn-k-card { visibility: hidden; }
+.tn-k-card:focus { outline: none; } .tn-k-card:focus-visible { outline: calc(1 * var(--u)) solid var(--orange); outline-offset: calc(1 * var(--u)); }
+.tn-k-key { display: block; width: calc(54 * var(--u)); height: calc(21 * var(--u)); object-fit: contain; image-rendering: pixelated; }
+.tn-k-body { display: flex; flex-direction: column; align-items: flex-start; gap: calc(3 * var(--u)); }
+.tn-k-text { font-size: 15px; font-weight: 800; }
+.tn-k-pips { display: flex; gap: calc(4 * var(--u)); }
+.tn-k-pips i { position: relative; display: block; width: calc(16 * var(--u)); height: calc(12 * var(--u)); }
+.tn-k-pips i > .tn-ico { position: absolute; }
+.tn-k-pips i > .tn-ico:first-child { left: calc(2 * var(--u)); top: 0; --s: calc(var(--u) * .75 / 1px); opacity: .42; filter: grayscale(.75); }
+.tn-k-pips i > .tn-ico:last-child { right: calc(-2 * var(--u)); bottom: calc(-2 * var(--u)); visibility: hidden; }
+.tn-k-pips i.ok > .tn-ico:first-child { opacity: 1; filter: none; }
+.tn-k-pips i.ok > .tn-ico:last-child { visibility: visible; }
+.tn-k-card.pop .tn-k-key { animation: tn-k-pop 480ms steps(6) both; }
+@keyframes tn-k-pop { 0% { transform: scale(1); } 30% { transform: scale(1.35) rotate(-6deg); } 60% { transform: scale(1.2) rotate(5deg); } 100% { transform: none; } }
+.tn-k-card.ready .tn-k-key { animation: tn-k-shake 900ms steps(6) infinite; }
+@keyframes tn-k-shake { 0%, 50%, 100% { transform: none; } 12% { transform: rotate(-7deg); } 25% { transform: rotate(6deg); } 37% { transform: rotate(-4deg); } }
+
+/* ---------------------------------------------------------------- 拿到钥匙 */
+.tn-kd { position: fixed; inset: 0; z-index: 70; overflow: hidden; background: #0B0F22; font-family: var(--ui-font); color: var(--text); font-size: 15px; font-weight: 700; user-select: none; -webkit-user-select: none; outline: none; cursor: pointer; }
+.tn-kd [hidden] { display: none !important; }
+.tn-kd.go { animation: tn-kd-go 480ms steps(6) both; }
+@keyframes tn-kd-go { to { opacity: 0; } }
+.tn-kd-cv { position: absolute; left: 0; top: 0; display: block; image-rendering: pixelated; }
+.tn-kd-say { position: absolute; left: 0; right: 0; top: calc(var(--sy, 20) * var(--ck)); margin: 0; text-align: center; font-size: calc(13 * var(--ck)); line-height: 1.2; font-weight: 800; letter-spacing: .08em; color: #FFF0A8; opacity: 0;
+  text-shadow: var(--ck) 0 0 #2B2228, calc(-1 * var(--ck)) 0 0 #2B2228, 0 var(--ck) 0 #2B2228, 0 calc(-1 * var(--ck)) 0 #2B2228, var(--ck) var(--ck) 0 #2B2228, calc(-1 * var(--ck)) var(--ck) 0 #2B2228, 0 calc(2 * var(--ck)) 0 #2B2228; }
+.tn-kd-say.on { opacity: 1; animation: tn-kd-in 300ms steps(4) both; }
+@keyframes tn-kd-in { from { opacity: 0; transform: translateY(calc(6 * var(--ck))); } }
+.tn-kd-board { position: absolute; width: calc(168 * var(--ck)); height: calc(84 * var(--ck)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(4 * var(--ck)); padding-top: calc(4 * var(--ck)); box-sizing: border-box; text-align: center; white-space: nowrap; animation: tn-kd-in 240ms steps(4) both; }
+.tn-kd-name { font-size: calc(var(--fs, 20) * var(--ck)); line-height: 1.1; font-weight: 800; color: #FFF8E6; text-shadow: 0 var(--ck) 0 #5C3A26, var(--ck) 0 0 #5C3A26, calc(-1 * var(--ck)) 0 0 #5C3A26, 0 calc(-1 * var(--ck)) 0 #5C3A26; }
+.tn-kd-addr { font-size: calc(11 * var(--ck)); line-height: 1.1; font-weight: 800; color: #432A20; }
+.tn-kd-go { position: absolute; display: flex; justify-content: center; animation: tn-kd-in 240ms steps(4) both; }
+.tn-kd-go .tn-btn { min-height: calc(20 * var(--u)); font-size: 18px; padding: 0 calc(7 * var(--u)); }

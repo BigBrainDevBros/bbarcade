@@ -15,11 +15,13 @@
      listings() / list / buy / cancel / takeSales   交易行
      （list、buy、cancel、give、rent 都是 (参数, 操作号)，返回真正做成的结果；openOps / ackOps 见 ops.js，没联网时没有）
      stalls(now) / rent(...)      广场摊位
+     tickets(day) / ticket(...)   去别的镇野外的门票；tickets 返回 null = 库里还没有这张表
      gifts(town) / give(...)      小城工程的捐献
      wildTaken(...) / wildTake(...)   二三级野外：今天被采走的节点
      notes(town) / postNote / removeNote   留言板
      invited()                    → 我请来的人
      xmas                         { claim(now), got() }  圣诞礼物，见 xmas.js
+     post                         { list, put, sent, mark, textOk }  信箱里的字条，见 post.js；没联网时没有，信箱就是“还没开张”
      presence                     { join, move, watch, update, leave, onPeers }：站在哪儿、画面边上还听哪几个地方，见 town-live.js
      fun(town, 收, 通没通)          敲钟玩一局的广播频道，见 fun.js；没联网时没有，那一局就自己玩
      skew()                       服务器的钟比本机快多少毫秒
@@ -69,6 +71,8 @@ export function createSolo({ store }) {
     async takeSales() { return []; },
     async stalls() { return []; },
     async rent() { return { ok: true }; },
+    async tickets() { return null; },         // 没联网时没有别的镇，这两个只是占个位
+    async ticket({ town, day }) { return { ok: true, town, day }; },
     async gifts() { return null; },           // null = 没有公共账本，工程只记自己捐的
     async give() { return { ok: true }; },
     async wildTaken() { return []; },

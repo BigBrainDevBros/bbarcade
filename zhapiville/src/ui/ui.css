@@ -220,16 +220,9 @@
 .tn-status { position: absolute; left: calc(4 * var(--u)); top: calc(4 * var(--u)); border-width: calc(4 * var(--u)) calc(5 * var(--u)); padding: 0; display: grid; gap: calc(2 * var(--u)); pointer-events: none; }
 .tn-status.flash { animation: tn-flash 600ms steps(4) 2; }
 .tn-status .tn-row { gap: calc(2 * var(--u)); font-size: 15px; font-weight: 800; line-height: 1; }
-.tn-st-n { min-width: 4.4em; color: var(--text); }
 .tn-st-coins { color: var(--orange2); }
 .tn-st-day { color: var(--text); }
 .tn-st-time { color: var(--muted); margin-left: auto; padding-left: calc(3 * var(--u)); }
-.tn-bar { position: relative; width: calc(48 * var(--u)); height: calc(12 * var(--u)); flex: none;
-  border-style: solid; border-color: transparent; border-width: calc(4 * var(--u)); border-image: url(../../assets/ui/bar.png) 4 fill / calc(4 * var(--u)) stretch; image-rendering: pixelated; }
-.tn-bar > i { position: absolute; left: calc(-2 * var(--u)); top: calc(-2 * var(--u)); bottom: calc(-2 * var(--u)); width: 0; max-width: calc(100% + 4 * var(--u));
-  background: url(../../assets/ui/bar_fill_stamina.png) 0 0 / calc(4 * var(--u)) calc(8 * var(--u)) repeat-x; image-rendering: pixelated; transition: width 240ms steps(6); }
-.tn-bar.low > i { background-image: url(../../assets/ui/bar_fill_time.png); }
-.tn-bar.empty > i { display: none; }
 
 /* 右上角按钮 */
 .tn-topright { position: absolute; right: calc(4 * var(--u)); top: calc(4 * var(--u)); display: flex; gap: calc(2 * var(--u)); }
@@ -254,7 +247,8 @@
 .tn-hint.off { visibility: hidden; }
 .tn-hint.no { color: var(--muted); }
 .tn-hint-hold { display: inline-flex; align-items: center; gap: calc(1.5 * var(--u)); margin-left: calc(1 * var(--u)); padding-left: calc(3 * var(--u)); border-left: calc(1 * var(--u)) solid rgba(255, 244, 223, .22); }
-.tn-hint-hold .tn-ico { --s: calc(var(--px) - 1); }
+.tn-hint-hold .tn-ico, .tn-hint-m .tn-ico { --s: calc(var(--px) - 1); }
+.tn-hint-m { display: inline-flex; margin-left: calc(1 * var(--u)); }
 .tn-key { display: inline-grid; place-items: center; min-width: calc(16px * (var(--px) - 1)); height: calc(16px * (var(--px) - 1)); border-width: calc(3px * (var(--px) - 1)) calc(4px * (var(--px) - 1)); border-image-width: calc(8px * (var(--px) - 1)); font-size: 12px; font-weight: 800; line-height: 1; padding: 0; }
 
 /* 触屏交互按钮 */
@@ -263,12 +257,11 @@
 .tn-touch .tn-touch-k { position: absolute; left: calc(1 * var(--u)); top: calc(1 * var(--u)); }
 .tn-touch:disabled .tn-ico { opacity: .45; }
 .tn-coarse .tn-touch { display: grid; }
-.tn-coarse .tn-hint .tn-key, .tn-coarse .tn-hint-hold { display: none; }
+.tn-coarse .tn-hint .tn-key, .tn-coarse .tn-hint-hold, .tn-coarse .tn-hint-m { display: none; }
 
 @media (max-width: 719px) {
   .tn-status { border-width: calc(3 * var(--u)) calc(4 * var(--u)); }
   .tn-status .tn-row { font-size: 13px; }
-  .tn-bar { width: calc(36 * var(--u)); }
   .tn-topright { flex-wrap: wrap; justify-content: flex-end; max-width: calc(60 * var(--u)); }
   .tn-touch { bottom: calc(38 * var(--u)); }
 }

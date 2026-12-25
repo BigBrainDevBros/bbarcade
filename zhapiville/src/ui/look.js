@@ -7,7 +7,7 @@ import { h, openPanel, uiIcon, itemIcon, button, tooltip, sfx, currentPanel, ite
 
 function useCss() {
   if (document.getElementById('tn-b-css')) return;
-  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=bc2cce41783a', import.meta.url).href }));
+  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=bd34a578ca6a', import.meta.url).href }));
 }
 
 const ROWS = [

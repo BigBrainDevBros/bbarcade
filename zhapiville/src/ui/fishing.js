@@ -1,6 +1,6 @@
 /* 钓鱼小游戏：ui.fishing(spot) → Promise<void>。画面下方一个小浮层（别挡住画面中间的主角）。
    流程：
-   1. fish_start；失败（体力不够等）就结束（game.act 自己会 toast）。
+   1. fish_start；失败（上一竿还没完等）就结束（game.act 自己会 toast）。
    2. 等咬钩：浮层里的小鱼漂一浮一沉，到 state.fishing.biteAt。这期间收竿 = 太早，照样调 fish_finish，规则判跑了。
    3. 咬钩：鱼漂一沉、大感叹号、bite 音效，出现时机条：游标来回跑，按 E / 空格 / 点一下，离绿区中心越近 quality 越高。
       规则里咬钩后 minGameMs 内交上来的分数会打折，所以按下以后“收线”一小会儿，凑够时间再交。
@@ -12,7 +12,7 @@ import { showCatch, loadCatchArt } from './fishcard.js';
 
 function useCss() {
   if (document.getElementById('tn-b-css')) return;
-  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=bc2cce41783a', import.meta.url).href }));
+  document.head.appendChild(h('link', { id: 'tn-b-css', rel: 'stylesheet', href: new URL('./panels-b.css?v=bd34a578ca6a', import.meta.url).href }));
 }
 
 // fx 图集（鱼漂、水花、感叹号）：运行时读 JSON，读不到就用纯色小方块顶着

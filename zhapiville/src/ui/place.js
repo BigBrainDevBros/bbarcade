@@ -115,7 +115,7 @@ export function paintPlace(g, P, T, key, t, hour) {
 }
 
 export default function register(ui, game) {
-  useCss('tn-place-css', new URL('./panels-place.css?v=bc2cce41783a', import.meta.url).href);
+  useCss('tn-place-css', new URL('./panels-place.css?v=bd34a578ca6a', import.meta.url).href);
   const still = reduceMotion(), teller = createTeller();
   let P = null, T = null, box = null, cv = null, name = null, key = '', t0 = 0, timer = 0, bye = 0, out = 0;
   const where = () => { const w = game.world || {}; return w.place || (w.scene === 'town' ? 'town:' + ((w.view && w.view.town) || (game.state && game.state.town) || 'T1') : w.scene || ''); };
@@ -132,7 +132,7 @@ export default function register(ui, game) {
   function show(k) {
     if (!box) build();
     clearInterval(timer); clearTimeout(bye); clearTimeout(out); key = k; t0 = performance.now();
-    name.textContent = ''; if (k === 'town:' + (game.state && game.state.town)) name.append(uiIcon('home')); name.append(h('b', null, nameOf(k)));
+    name.textContent = ''; if (k === 'town:' + (game.state && game.state.town)) name.append(uiIcon('home')); name.append(h('b', null, nameOf(k))); if (kindOf(k) === 'town' && ui.villageBadge) name.append(ui.villageBadge(k.slice(5)));
     box.classList.remove('out', 'in'); box.hidden = false; void box.offsetWidth; box.classList.add('in');
     paint(); if (!still) timer = setInterval(paint, 125);
     bye = setTimeout(hide, SHOW);
