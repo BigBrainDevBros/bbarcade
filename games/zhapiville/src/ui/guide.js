@@ -2,7 +2,7 @@
    - 新号第一次进来不弹任何面板：长相按账号随手配一身（以后在衣柜里改），信不自己打开，左上角的小信封会跳一跳。
    - 镇长的信（面板 'letter'，也可以 ui.letter() / game.ui.letter()）：体验日里每门手艺一件小事，做完一件亮下一件；
      全做完或者体验日过完，请玩家选两门手艺（打开选专精）。体验日过完、老号没有体验日时，信里讲精通是干什么的。
-   - 左上角状态卡下面一张小卡：体验日里写现在这一件，点开就是信；体验日以后缩成一个小信封，随时能再打开。
+   - 左上角状态卡下面一张小卡：体验日里写现在这一件，点开就是信；体验日以后没看过才留一个小信封，看过就收起来（翻页签上的信箱还能再打开）。
      指路（way.js）开着的时候它一直是小信封，现在做哪一件由指路的小卡说；玩家把指路收起来才换回这张卡。
    - 自家门口的信箱（world 里按 E）也打开这封信。
    步骤、礼包都在 content.js 的 TRIAL 里（规则也用同一份）：加一门手艺只要在那儿加一条。
@@ -160,6 +160,7 @@ export default function register(ui, game) {
     card.classList.toggle('mini', !on);
     card.classList.remove('ok');
     card.classList.toggle('new', !save.seen);
+    card.hidden = !on && !!save.seen && !trialOn(game);      /* 看过了就收起来；想再看：翻页签上的信箱，或者家门口的信箱 */
     tag.textContent = ''; text.textContent = ''; pips.textContent = '';
     if (!on) { card.classList.remove('all'); card.setAttribute('aria-label', '镇长的信'); return; }
     const i = curIndex(), done = doneIds();
@@ -181,7 +182,7 @@ export default function register(ui, game) {
     if (!st) return;
     if (wayOn()) { sfx('coin'); return; }   /* 打勾由指路的小卡来 */
     mount();
-    card.classList.remove('mini', 'all'); card.classList.add('ok');
+    card.hidden = false; card.classList.remove('mini', 'all'); card.classList.add('ok');
     tag.textContent = '做到了';
     text.textContent = st.title;
     card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');

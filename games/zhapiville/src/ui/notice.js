@@ -1,35 +1,23 @@
-/* 留言板：小镇公告（今天是哪一季第几天、离换季还有几天、这一季能种什么）+ 两页：
-   - 留言：最近 30 条（小头像、名字、多久以前、一句话；自己的能删），上面能贴一条（60 字，一分钟一条）。game.backend.notes.*
-   - 同城的人：住在这座城的玩家（都是真人；小头像、名字、住几号地、在不在线）。game.backend.town.members() → [我, …别的玩家]
-     城里只有自己时照实说，并给一个“邀请朋友”的按钮。
-   都是异步的：加载中 / 出错都有样子。 */
-import { h, openPanel, itemIcon, uiIcon, badge, button, iconButton, tabs, tooltip, loadingState, errorState, emptyState, SEASON_ZH, dayText, currentPanel, avatar, agoText, errText, sfx } from './core.js';
+/* 留言板：小镇公告（今天是哪一季第几天、离换季还有几天、这一季能种什么）+ 留言：
+   最近 30 条（小头像、名字、多久以前、一句话；自己的能删），上面能贴一条（60 字，一分钟一条）。game.backend.notes.*
+   异步的：加载中 / 出错都有样子。同镇的人在邻居那一页（social.js）。 */
+import { h, openPanel, itemIcon, uiIcon, badge, button, iconButton, tooltip, loadingState, errorState, emptyState, SEASON_ZH, dayText, currentPanel, avatar, agoText, errText, sfx } from './core.js';
 import { cssV2 } from './info.js';
 import { textField } from './social.js';
-import { aloneBox } from './invite.js';
 
 const NEXT = { spring: 'summer', summer: 'autumn', autumn: 'winter', winter: 'spring' };
 
 export default function register(ui, game) {
   cssV2();
-  const st = { status: 'idle', rows: [], err: '' };
   const nt = { status: 'idle', rows: [], text: '', busy: false };
-  let tab = 'notes';
 
   ui.registerPanel('notice', (params = {}) => {
-    if (params.tab) tab = params.tab;
+    if (params.tab === 'people') return ui.open('friends');      /* 同镇的人在邻居那一页（social.js） */
     const p = openPanel({ name: 'notice', title: '留言板', icon: 'pix:board', width: 260, cls: 'tn-b-notice', render });
-    load(); loadNotes();
+    loadNotes();
     return p;
   });
 
-  async function load() {
-    if (st.status !== 'ok') st.status = 'loading';
-    rerender();
-    try { st.rows = (await game.backend.town.members()) || []; st.status = 'ok'; }
-    catch (e) { st.status = 'err'; st.err = (e && e.message) || ''; }
-    rerender();
-  }
   async function loadNotes() {
     if (nt.status !== 'ok') { nt.status = 'loading'; rerender(); }
     try { nt.rows = (await game.backend.notes.list()) || []; nt.status = 'ok'; }
@@ -75,16 +63,7 @@ export default function register(ui, game) {
     ));
     body.appendChild(h('p', { class: 'tn-hint-line tn-b-rule' }, uiIcon('clock'), '每天凌晨 4 点换新的小事 · 一周换一季'));
 
-    // ---------------- 两页
-    const online = st.status === 'ok' ? st.rows.filter((m) => m.online).length : null;
-    const t = tabs({
-      items: [{ id: 'notes', label: '留言', icon: 'note' }, { id: 'people', label: '同镇的人', icon: 'friends' }],
-      value: tab, onChange: (id) => { tab = id; rerender(); },
-    });
-    if (st.status === 'ok') t.lastElementChild.appendChild(h('span', { class: 'tn-b-tabn tn-num' }, online + '/' + st.rows.length));
-    const box = h('div', { class: 'tn-b-tabbox tn-v-noticebox' });
-    body.append(h('div', { class: 'tn-v-tabs' }, t), box);
-    if (tab === 'notes') renderNotes(box, now); else renderPeople(box);
+    renderNotes(body, now);
   }
 
   // ---------------- 留言
@@ -123,40 +102,5 @@ export default function register(ui, game) {
     try { r = await game.backend.notes.remove(n.id); } catch (e) { r = { ok: false, error: { msg: '没连上，等会儿再试' } }; }
     if (r && r.ok) { ui.toast('撕掉了', 'info'); nt.rows = nt.rows.filter((x) => x !== n); rerender(); }
     else ui.toast(errText(r, '没撕掉'), 'bad');
-  }
-
-  // ---------------- 同城的人
-  function renderPeople(box) {
-    if (st.status === 'loading' || st.status === 'idle') { box.appendChild(loadingState('正在挨家敲门…')); return; }
-    if (st.status === 'err') { box.appendChild(errorState('没问到同镇的人，等会儿再试', () => load())); return; }
-    const me = game.state.uid;
-    const rows = st.rows.slice().sort((a, b) => (b.uid === me) - (a.uid === me) || (b.online ? 1 : 0) - (a.online ? 1 : 0) || a.slot - b.slot);
-    if (rows.length) {
-      const grid = h('div', { class: 'tn-b-people' });
-      for (const m of rows) grid.appendChild(person(m, m.uid === me || m.me));
-      box.appendChild(grid);
-    }
-    // 城里只有自己（别的人都是真人玩家，没人就是没人）：照实说，给个邀请按钮
-    if (!rows.some((m) => m.uid !== me && !m.me)) box.appendChild(aloneBox(game));
-  }
-
-  function person(m, isMe) {
-    const look = isMe ? game.state.look : m.look;
-    const name = isMe ? game.state.name : m.name;
-    const crops = m.plot && m.plot.cells ? Object.values(m.plot.cells).filter((c) => c && c.crop).length : 0;
-    return h('div', { class: ['tn-card', 'tn-b-person', !m.online && !isMe && 'away'] },
-      h('div', { class: 'tn-inset tn-b-avabox' }, avatar(look, { class: 'tn-b-ava' })),
-      h('div', { class: 'tn-col' },
-        h('div', { class: 'tn-row' }, h('span', { class: 'tn-name' }, name), isMe ? badge('我') : null),
-        h('span', { class: 'tn-muted tn-small tn-row' }, (m.slot + 1) + ' 号地', crops ? h('span', { class: 'tn-b-crops' }, itemIcon(mainCrop(m)), crops + ' 格') : null),
-      ),
-      h('span', { class: ['tn-b-on', (m.online || isMe) && 'yes'], title: m.online || isMe ? '在线' : '不在' }, h('i'), m.online || isMe ? '在线' : '不在'),
-    );
-  }
-  // 地里种得最多的那样（显示一个小图标）
-  function mainCrop(m) {
-    const n = {};
-    for (const c of Object.values(m.plot.cells)) if (c && c.crop) n[c.crop.id] = (n[c.crop.id] || 0) + 1;
-    return Object.keys(n).sort((a, b) => n[b] - n[a])[0];
   }
 }

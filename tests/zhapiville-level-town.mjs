@@ -90,7 +90,7 @@ export default async function town({ GAME, modules, ok, section, mk, C, R, NOW }
   game.state.xp = C.LEVELS[14]; game.emit('state', game.state); await go(400); game.ui.close(); await go(400); press(row); await go(400);
   const twice = go1('fish'); press(twice); press(twice); await go(900);
   ok(game.state.learned.join() === 'fish' && R.upPoints(game.state).left === 1 && big('fish') === '1级' && game.state.crafts.join() === 'farm,wood', '点钓鱼：0 级到 1 级，原来两门不动；手快连点两下只花一次');
-  ok($('.tn-v-craftsb').querySelectorAll('.tn-lv-cic').length === 3 && $('.tn-v-craftsb').textContent.startsWith('121'), '左上角的小徽章多了一枚，角上写着各几级');
+  ok($('.tn-v-craftsb').style.display === '' && $('.tn-v-craftsb').querySelectorAll('.tn-v-cfan > *').length === 3 && $('.tn-v-craftsb').textContent.startsWith('升级手艺'), '左上角的小条：还能再升一次，画着现在会的三门');
   press($('.tn-lv-swap button')); await go(400);
   const kept = $('[data-key="craft:fish"]'); ok(kept && kept.disabled && doc.querySelectorAll('.tn-v-ccard.on').length === 2, '换手艺：学会的那门不占位子，点不了');
   press([...doc.querySelectorAll('.tn-v-foot button')][0]); await go(300); ok(card('fish'), '不换了：回到每门几级');

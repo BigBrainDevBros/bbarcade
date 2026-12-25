@@ -1,0 +1,68 @@
+/* 翻页签（book.js）：常去的面板都一样大，左边一排签像书脊边上伸出来的纸条，翻页时框子不跳。
+   也管「怎么玩」的目录格子（help.js），和到处用的小红点。 */
+#ui .tn-panel.tn-book { width: calc(322 * var(--u)); max-width: calc(100vw - 42 * var(--u)); height: calc(232 * var(--u)); margin-left: calc(34 * var(--u)); position: relative; }
+#ui .tn-panel.tn-book.still { animation: none; }
+.tn-book > .tn-pbody { flex: 1 1 auto; }
+
+.tn-bk-rail { position: absolute; right: calc(100% + 5 * var(--u)); top: calc(4 * var(--u)); display: grid; justify-items: end; gap: calc(1 * var(--u)); }
+.tn-bk-tab { position: relative; display: grid; grid-template-rows: calc(16 * var(--u)) auto; justify-items: center; align-items: center; gap: calc(1 * var(--u)); width: calc(32 * var(--u)); height: calc(32 * var(--u)); padding: calc(1 * var(--u)) calc(2 * var(--u)) 0 0; color: var(--text); background: none; cursor: pointer;
+  border-style: solid; border-color: transparent; border-image: url(../../assets/ui/card.png) 8 fill / calc(8 * var(--u)) stretch; border-width: calc(2 * var(--u)); image-rendering: pixelated; }
+.tn-bk-ico { line-height: 0; }
+.tn-bk-ico .tn-ico { --s: var(--px); }
+.tn-bk-tab b { font-size: 14px; font-weight: 800; line-height: 1; }
+.tn-bk-tab:hover { border-image-source: url(../../assets/ui/inset.png); }
+.tn-bk-tab:active > * { transform: translateY(var(--u)); }
+.tn-bk-tab.on { width: calc(36 * var(--u)); border-image-source: url(../../assets/ui/button.png); }
+.tn-bk-dot { position: absolute; right: calc(-1 * var(--u)); top: calc(-1 * var(--u)); width: calc(5 * var(--u)); height: calc(5 * var(--u)); background: var(--bad); outline: var(--u) solid var(--ink); outline-offset: calc(-1 * var(--u)); pointer-events: none; }
+.tn-bk-dot[hidden] { display: none; }
+
+/* 矮窗口：签子收矮一点，六张都露得出来 */
+@media (max-height: 660px) {
+  .tn-bk-tab { grid-template-rows: calc(13 * var(--u)) auto; height: calc(26 * var(--u)); gap: 0; }
+  .tn-bk-ico .tn-ico { --s: calc(var(--px) - 1); }
+}
+
+/* 一页里有几张：标签就摆在标题的位置，不再另占一行 */
+.tn-bk-head { align-items: flex-end; padding-bottom: 0; }
+.tn-bk-head > .tn-picon, .tn-bk-head > .tn-ptitle { display: none; }
+.tn-bk-head > .tn-pcoins, .tn-bk-head > .tn-pclose { align-self: flex-start; }
+.tn-bk-subs.tn-tabs { margin: 0; }
+.tn-bk-subs .tn-tab { position: relative; }
+.tn-bk-head + .tn-divider { margin-top: 0; }
+
+/* 菜单：一格一个大图标 */
+.tn-m-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(3 * var(--u)); }
+.tn-m-cell { position: relative; display: grid; justify-items: center; align-content: center; gap: calc(3 * var(--u)); height: calc(58 * var(--u)); color: var(--text); cursor: pointer; }
+.tn-m-ico { line-height: 0; transition: transform 90ms steps(2); }
+.tn-m-ico .tn-ico { --s: calc(var(--px) + 1); }
+.tn-m-cell b { font-size: 17px; font-weight: 800; line-height: 1; }
+.tn-m-cell:hover, .tn-m-cell:focus-visible { border-image-source: url(../../assets/ui/button.png); }
+.tn-m-cell:hover .tn-m-ico { transform: translateY(calc(-1 * var(--u))); }
+.tn-m-cell:active > * { transform: translateY(var(--u)); }
+@media (max-height: 660px) { .tn-m-cell { height: calc(46 * var(--u)); } }
+.tn-m-key { position: absolute; left: calc(3 * var(--u)); top: calc(2 * var(--u)); font: inherit; font-size: 14px; font-weight: 800; color: var(--muted); }
+
+/* 怎么玩：上面一张大画，下面目录 */
+.tn-hp-top { min-height: calc(122 * var(--u)); display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; }
+.tn-hp-top .tn-v-page { min-height: calc(112 * var(--u)); }
+.tn-hp-top .tn-v-psteps { gap: calc(2 * var(--u)); }
+.tn-hp-top .tn-v-ptitle { margin-bottom: calc(1 * var(--u)); }
+.tn-hp-index { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(1 * var(--u)) calc(2 * var(--u)); padding-top: calc(3 * var(--u)); border-top: var(--u) solid #DCC59A; }
+.tn-hp-chip { display: flex; align-items: center; gap: calc(2 * var(--u)); min-width: 0; height: calc(16 * var(--u)); padding: 0 calc(1 * var(--u)); text-align: left; color: var(--text); background: none; cursor: pointer; border-style: solid; border-color: transparent; border-width: calc(1 * var(--u)) calc(2 * var(--u)); image-rendering: pixelated; }
+.tn-hp-chip b { font-size: 14px; font-weight: 800; line-height: 1; white-space: nowrap; }
+.tn-hp-ico { display: grid; place-items: center; flex: none; width: calc(11 * var(--u)); height: calc(11 * var(--u)); line-height: 0; }
+.tn-hp-ico .tn-ico { --s: calc(var(--px) - 1); }
+.tn-hp-chip:hover, .tn-hp-chip:focus-visible { border-image: url(../../assets/ui/inset.png) 8 fill / calc(8 * var(--u)) stretch; }
+.tn-hp-chip.on { border-image: url(../../assets/ui/button.png) 8 fill / calc(8 * var(--u)) stretch; }
+
+@media (max-width: 719px) {
+  #ui .tn-panel.tn-book { width: 100%; max-width: 100%; margin: calc(26 * var(--u)) 0 0; height: auto; max-height: calc(100dvh - 32 * var(--u)); }
+  .tn-bk-rail { right: auto; left: 0; top: auto; bottom: calc(100% + 5 * var(--u)); display: flex; align-items: flex-end; }
+  .tn-bk-tab, .tn-bk-tab.on { width: calc(27 * var(--u)); height: calc(26 * var(--u)); padding: 0; grid-template-rows: calc(12 * var(--u)) auto; }
+  .tn-bk-tab b { font-size: 11px; }
+  .tn-bk-subs .tn-tab { white-space: nowrap; font-size: 13px; padding-left: calc(3 * var(--u)); padding-right: calc(3 * var(--u)); }
+  .tn-bk-subs .tn-tab .tn-ico { display: none; }
+  .tn-hp-index { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tn-v-vols { grid-template-columns: 1fr; }
+  .tn-m-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

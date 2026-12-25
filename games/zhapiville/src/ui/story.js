@@ -87,6 +87,7 @@ export default function register(ui, game) {
   }
   ui.registerPanel('mail', () => openPanel({ name: 'mail', title: '信箱', icon: 'pix:letter', width: 322, live: true, coins: false, cls: 'tn-m-panel', render: rack }));
   /** 信箱：有没看过的信就直接拆开那一封，再是邻居塞的字条，都看过了就看格子 */
+  ui.mailNew = () => { try { return !!(view().unread || (ui.post && ui.post.unread())); } catch (e) { return false; } };
   ui.mail = () => { const u = view().unread; return u ? ui.open('story', { id: u }) : ui.post && ui.post.unread() ? ui.post.open() : ui.open('mail'); };
 
   // ================================================================ 一封信

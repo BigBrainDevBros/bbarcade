@@ -15,6 +15,9 @@
    keys：新人离拿到钥匙还差几步（顶上一把一段一段变金的钥匙），做完了放一段拿到钥匙（keyscene.js 演）；早就有房子的人看不见它。
    place：走进另一个地方时顶上正中的地名牌，自己走，不是面板。
    map：右上角的小地图（不是面板），按 M 打开的大地图（是面板）；画在 world/chart.js。
+   settings：菜单里的「声音按键」那一页。
+   menu：右上角三道杠打开的那张，一格一个大图标。
+   村长（面板名 mayor）和交情（面板名 bonds）的位置在 book.js 里留好了：谁用这两个名字 registerPanel，翻页签上就自己多出来。
    village：村庄成长。左上角今天活动的小图标、活动的画（fest 面板）、集市棚换东西（swap 面板）、修好一项时的横幅、留言板上那一行。
    不是面板的共用文件（info.js、fishcard.js、sheet2d.js、letter.js、opening.js）不登记，谁用谁 import。 */
-export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite', 'xmas', 'chat', 'pet', 'party', 'lux', 'toll', 'today', 'way', 'lessons', 'story', 'post', 'keys', 'place', 'map', 'village'];
+export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'settings', 'menu', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite', 'xmas', 'chat', 'pet', 'party', 'lux', 'toll', 'today', 'way', 'lessons', 'story', 'post', 'keys', 'place', 'map', 'village'];

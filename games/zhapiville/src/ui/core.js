@@ -456,7 +456,11 @@ export function hold() { busy++; notify(); let done = false; return () => { if (
  *  - live：true 时状态一变就重画（render 会被再调一次；滚动位置保留）
  *  - 返回 panel：{ name, el, body, head, rerender(), close(), setTitle(t) }
  */
+/** 面板开出来以后再给它穿一层（ui/book.js 的翻页签）：fn(panel, 换下来的那个面板的名字) */
+let dress = null;
+export function setDress(fn) { dress = fn; }
 export function openPanel(o) {
+  const was = current ? current.name : null;
   closePanel(true);
   const root = uiRoot();
   if (!overlayEl) {
@@ -492,6 +496,7 @@ export function openPanel(o) {
   };
   function drawCoins() { if (coinEl && G && G.state) { coinEl.textContent = ''; coinEl.appendChild(coins(G.state.coins)); } }
   current = panel;
+  if (dress) { try { dress(panel, was); } catch (e) { console.error('[ui] 翻页签', e); } }
   panel.rerender();
   if (G && G.on) {
     panel.unsub.push(G.on('state', () => { if (o.live) panel.rerender(); else drawCoins(); }));
@@ -538,7 +543,7 @@ export function openByName(name, params) {
   }
 }
 const PLACEHOLDER_TITLE = { market: '交易行', cook: '灶台', look: '换衣服', notice: '留言板', neighbors: '同镇的人', account: '账号', help: '怎么玩', bag: '背包', seedshop: '种子铺', station: '收购站',
-  crafts: '选手艺', craft: '工作台', letter: '镇长的信', tram: '电车站', stall: '摊位', project: '小镇工程', rank: '节日比赛', friends: '好友', guestbook: '留言本', invite: '邀请朋友' };
+  crafts: '选手艺', craft: '工作台', letter: '镇长的信', tram: '电车站', stall: '摊位', project: '小镇工程', rank: '节日比赛', friends: '邻居', guestbook: '留言本', invite: '邀请朋友' };
 
 // ---------------------------------------------------------------------------
 // 键盘：Esc 关、B / Tab 背包、数字键给快捷栏；面板开着时 E / 空格 / 回车不穿到世界

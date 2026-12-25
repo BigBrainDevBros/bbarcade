@@ -1,10 +1,11 @@
 /* 好友和留言本。
-   - 'friends'：好友名单（头像、名字、哪座城、在不在线、删），按名字加；一条“邀请朋友”的入口；下面一排同城的人，点头像就能加。
+   - 'friends'（翻页签上叫「邻居」）：一人一行，头像、名字、住哪、在不在线，右边直接去串门；好友在上，同镇的人在下，点加号就成好友。
      城里别的人都是真人玩家：没人的时候名单就是空的，话照实说。
+     每一行名字后面能再挂一小块：ui.people.extra((人) => 元素 | null)，人 = { uid, name, look, town, online, slot?, friend }。
    - 'guestbook'（参数 { uid }）：这家主人是谁、留言列表；别人家能写一句（40 字，一天一条），自己家只能看。 */
-import { h, openPanel, uiIcon, button, iconButton, divider, tooltip, sfx, currentPanel, loadingState, errorState, emptyState, avatar, agoText, errText } from './core.js';
+import { h, openPanel, uiIcon, itemIcon, button, iconButton, divider, tooltip, sfx, currentPanel, loadingState, errorState, emptyState, avatar, agoText, errText } from './core.js';
 import { cssV2 } from './info.js';
-import { inviteIcon, inviteButton, livePeople, canInvite } from './invite.js';
+import { aloneBox, canInvite } from './invite.js';
 
 export default function register(ui, game) {
   cssV2();
@@ -32,7 +33,7 @@ function registerFriends(ui, game) {
 
   ui.registerPanel('friends', () => {
     st.err = '';
-    const p = openPanel({ name: 'friends', title: '好友', icon: 'friends', width: 250, cls: 'tn-v-friends', render });
+    const p = openPanel({ name: 'friends', title: '邻居', icon: 'friends', width: 250, cls: 'tn-v-friends', render });
     load();
     return p;
   });
@@ -54,59 +55,43 @@ function registerFriends(ui, game) {
     const errEl = h('p', { class: 'tn-b-ferr tn-bad tn-small', role: 'alert' }, st.err);
     body.appendChild(h('div', { class: 'tn-v-addrow' }, h('span', { class: 'tn-v-fieldwrap' }, uiIcon('search'), field), addB));
     body.appendChild(errEl);
-    // ---------------- 朋友还没来小城：发邀请链接（登录了才有）
-    const invB = inviteButton(game, { small: true, label: '发邀请链接' });
-    if (invB) body.appendChild(h('div', { class: 'tn-card tn-v-invbar' }, inviteIcon(), h('span', { class: 'tn-v-invbart' }, '朋友还没来扎啤小镇？'), invB));
-
     if (st.status === 'loading' || st.status === 'idle') { body.appendChild(loadingState('正在翻通讯录…')); return; }
     if (st.status === 'err') { body.appendChild(errorState('没拿到好友名单，等会儿再试', () => load())); return; }
 
-    // ---------------- 名单
-    const on = st.list.filter((f) => f.online).length;
-    body.appendChild(h('div', { class: 'tn-shop-sub' }, uiIcon('friends'), '我的好友', h('span', { class: 'tn-num' }, st.list.length + ' / ' + max + (st.list.length ? ' · ' + on + ' 在线' : '')), divider()));
-    // 同城的人（不算自己）：都是真人玩家，可能一个都没有
-    const me = game.state.uid;
-    const others = st.people.filter((m) => m && m.uid !== me && !m.me);
-    if (!st.list.length) {
-      body.appendChild(emptyState(!livePeople(game) ? '现在是单机试玩，镇上只有你。在 bbarcade.fun 登录，才遇得到别的玩家。'
-        : others.length ? '还没有好友。输朋友在镇上的名字，或者点下面同镇玩家的头像加一个。'
-          : '还没有好友。输朋友在镇上的名字就能加；朋友还没来，就发个邀请链接。', 'friends'));
-    } else {
-      const rows = st.list.slice().sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0));
-      const grid = h('div', { class: 'tn-v-flist' });
-      for (const f of rows) grid.appendChild(friendRow(f));
-      body.appendChild(grid);
-    }
-
-    // ---------------- 同城的人：点头像就加
-    const ids = new Set(st.list.map((f) => f.uid));
-    const cand = others.filter((m) => !ids.has(m.uid));
-    if (cand.length) {
-      const here = others.filter((m) => m.online).length;
-      body.appendChild(h('div', { class: 'tn-shop-sub' }, uiIcon('home'), '同镇的人', h('span', { class: 'tn-num' }, others.length + ' 位' + (here ? ' · ' + here + ' 在线' : '')), divider()));
-      const strip = h('div', { class: 'tn-v-cands' });
-      for (const m of cand) {
-        const b = h('button', { type: 'button', class: 'tn-v-cand', dataset: { key: 'cand:' + m.uid }, 'aria-label': '加' + m.name + '为好友' },
-          h('span', { class: 'tn-slot tn-v-candava' }, avatar(m.look), h('span', { class: 'tn-v-candplus' }, uiIcon('plus'))), h('span', { class: 'tn-v-candname' }, m.name));
-        tooltip(b, '加' + m.name + '为好友');
-        b.addEventListener('click', () => add(m.name));
-        strip.appendChild(b);
-      }
-      body.appendChild(strip);
-    }
+    // 同镇的人（不算自己）：都是真人玩家，可能一个都没有
+    const me = game.state.uid, mine = new Set(st.list.map((f) => f.uid));
+    const around = st.people.filter((m) => m && m.uid !== me && !m.me), near = around.filter((m) => !mine.has(m.uid));
+    const slot = new Map(around.map((m) => [m.uid, m]));
+    if (st.list.length) section(body, 'friends', '好友', st.list, max, (f) => ({ ...(slot.get(f.uid) || {}), ...f, friend: true }));
+    if (near.length) section(body, 'home', '同镇的人', near, 0, (m) => ({ ...m, town: game.state.town, friend: false }));
+    if (!st.list.length && !near.length) body.appendChild(aloneBox(game));
+  }
+  function section(body, icon, title, rows, max, as) {
+    const on = rows.filter((f) => f.online).length;
+    body.appendChild(h('div', { class: 'tn-shop-sub' }, uiIcon(icon), title, h('span', { class: 'tn-num' }, rows.length + (max ? ' / ' + max : '') + (on ? ' · ' + on + ' 在线' : '')), divider()));
+    body.appendChild(h('div', { class: 'tn-v-flist' }, rows.map(as).sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0)).map(row)));
   }
 
-  function friendRow(f) {
-    const C = game.content;
-    const del = iconButton({ icon: 'close', title: '不再关注', class: 'tn-v-del', onClick: () => remove(f) });
-    return h('div', { class: ['tn-card', 'tn-b-person', 'tn-v-friend', !f.online && 'away'], dataset: { key: 'f:' + f.uid } },
-      h('div', { class: 'tn-inset tn-b-avabox' }, avatar(f.look, { class: 'tn-b-ava' })),
+  const extras = [];
+  ui.people = { extra(fn) { extras.push(fn); } };
+  function row(m) {
+    const C = game.content, same = m.town === game.state.town, n = m.plot && m.plot.cells ? Object.values(m.plot.cells).filter((c) => c && c.crop) : [];
+    const more = extras.map((f) => { try { return f(m); } catch (e) { return null; } }).filter(Boolean);
+    return h('div', { class: ['tn-card', 'tn-b-person', 'tn-v-friend', !m.online && 'away'], dataset: { key: (m.friend ? 'f:' : 'm:') + m.uid } },
+      h('div', { class: 'tn-inset tn-b-avabox' }, avatar(m.look, { class: 'tn-b-ava' })),
       h('div', { class: 'tn-col' },
-        h('span', { class: 'tn-name' }, f.name),
-        h('span', { class: 'tn-muted tn-small tn-row' }, uiIcon(f.town === game.state.town ? 'home' : 'tram'), (C.townName ? C.townName(f.town) : f.town) + (f.town === game.state.town ? ' · 同镇' : ''))),
-      h('span', { class: ['tn-b-on', f.online && 'yes'] }, h('i'), f.online ? '在线' : '不在'),
-      iconButton({ icon: 'home', title: '去这家串门', class: 'tn-v-visit', onClick: () => { const w = game.world; if (!w || !w.travel) return; if (game.ui && game.ui.close) game.ui.close(); w.travel({ to: 'home', uid: f.uid, town: f.town }); } }),
-      del);
+        h('span', { class: 'tn-row' }, h('span', { class: 'tn-name' }, m.name), more),
+        h('span', { class: 'tn-muted tn-small tn-row' }, uiIcon(same ? 'home' : 'tram'), same ? (m.slot >= 0 ? (m.slot + 1) + ' 号地' : '同镇') : C.townName ? C.townName(m.town) : m.town,
+          n.length ? h('span', { class: 'tn-b-crops' }, itemIcon(mainCrop(n)), n.length + ' 格') : null)),
+      h('span', { class: ['tn-b-on', m.online && 'yes'] }, h('i'), m.online ? '在线' : '不在'),
+      iconButton({ icon: 'home', title: '去 ' + m.name + ' 家串门', class: 'tn-v-visit', onClick: () => { const w = game.world; if (!w || !w.travel) return; ui.close(); w.travel({ to: 'home', uid: m.uid, town: m.town }); } }),
+      m.friend ? iconButton({ icon: 'close', title: '不再关注', class: 'tn-v-del', onClick: () => remove(m) })
+        : iconButton({ icon: 'plus', title: '加 ' + m.name + ' 为好友', class: 'tn-v-visit tn-v-addp', onClick: () => add(m.name) }));
+  }
+  /** 地里种得最多的那样（显示一个小图标） */
+  function mainCrop(cells) {
+    const n = {}; for (const c of cells) n[c.crop.id] = (n[c.crop.id] || 0) + 1;
+    return Object.keys(n).sort((a, b) => n[b] - n[a])[0];
   }
 
   async function add(name) {
@@ -121,7 +106,7 @@ function registerFriends(ui, game) {
     else {
       // 没有叫这个名字的玩家：多半是朋友还没来小城，顺手指一下邀请
       const none = r && r.error && r.error.code === 'no_user';
-      st.err = none ? '没找到叫这个名字的玩家。' + (canInvite(game) ? '朋友还没来的话，发个邀请链接。' : '') : errText(r, '没加上');
+      st.err = none ? '没找到叫这个名字的玩家。' + (canInvite(game) ? '朋友还没来的话，上面有邀请。' : '') : errText(r, '没加上');
       sfx('bad'); rerender();
     }
   }
