@@ -166,6 +166,7 @@ export function moment(c) {
     : { key: 'open', pic: 'craft', keys: [], text: '挑两门最喜欢的手艺', open: s.panel };
   if (s.scene && s.scene !== c.scene) {
     const out = s.scene !== 'town', home = c.scene === 'home';
+    if (s.scene === 'home') return { key: 'go:home', pic: 'follow', keys: [], text: i.tram ? (i.near ? '坐电车回镇里' : '跟着光走，去电车站') : '跟着光走，回自己家' };
     return { key: 'go:' + s.scene, pic: out ? 'leave' : 'follow', keys: [], text: home ? '跟着光走，先出屋' : i.tram ? (i.near ? '坐电车回镇里' : '跟着光走，去电车站') : out ? '跟着光走，去' + (WILD_NAME[s.scene] || '野外') : '跟着光走，回镇里' };
   }
   /* 头一回：怎么走路就在这一步里教，按键收了就是会了 */

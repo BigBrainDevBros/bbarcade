@@ -14,6 +14,8 @@ export function createLooksArt({ base, snow = false }) {
     a.image = c; a.texture.image = c; a.texture.needsUpdate = true;
   }
   return {
+    /** 和哪个镇都没关系、但也要盖雪的一套（分区的墙、栏杆、院子栅栏：district）。取不到就用老图顶着，过一会儿不再要 */
+    sheet(name) { return loadAtlas(base, name).then((a) => { if (a.missing) return; if (snow) { try { whiten(a); } catch (e) { console.warn('[looks] 雪没盖上：' + e.message); } } put(a); }); },
     /** 第 n 个镇要用到了。同一套只取一次；没取到的下回再要时重来 */
     need(n) {
       const k = lookNo(n); let p = asked.get(k); if (p) return p;

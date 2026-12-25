@@ -4,7 +4,7 @@
 import json, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'zv-story-art'))
 from common import *
-V = 'v=xc5'
+V = 'v=bt1'
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../games/zhapiville/assets')
 EDGE = '#6E4F30'
 INKB = '#5468A6'                                    # 邮戳的油墨

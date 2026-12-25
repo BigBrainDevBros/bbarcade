@@ -11,7 +11,7 @@ export const TILE = 16;
 /* 竖着大约看到几格 */
 export const VIEW_TILES = 16.5;
 /* 图片的版本号：换了图就改一下，浏览器缓存的老图不会和新的 json 对不上 */
-export const ASSET_V = 'xc5';
+export const ASSET_V = 'bt1';
 export const Z = { water: -50, sand: -40, dirt: -30, grass: -20, forest: -17, snow: -14, paving: -10, decal: -5, ground: -2, shadow: -1, fx: 5, top: 9 };
 export const zOf = (footY) => footY * 0.001;
 

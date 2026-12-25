@@ -4,7 +4,7 @@ import json, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'zv-party-art'))
 from common import *
 import store, toll, ui
-V = 'v=xc5'      # 换过图就改这里（和 engine/gfx.js 的 ASSET_V 一样）
+V = 'v=bt1'      # 换过图就改这里（和 engine/gfx.js 的 ASSET_V 一样）
 fr = []
 def add(n, p, **m): fr.append((n, p, m))
 def two(n, fn, **m): add(n, fn(False), **m); add(n + '_w', fn(True), **m)

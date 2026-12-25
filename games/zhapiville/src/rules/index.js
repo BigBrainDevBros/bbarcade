@@ -24,7 +24,7 @@ import { xmasOf, xmasPhase, xmasGiveMut, xmasMarkMut, goodXmas } from './xmas.js
 import { fishKind, fishMarks, fishGrade } from './fishsize.js';
 import { hunt, faint, parseMob, allMobs, mobView, weaponOf, hitDamage, huntQuota } from './hunt.js';
 import { shoesOf, runOf } from './shoes.js';
-import { newPet, goodPet, petView, eggPat, eggHatch, eggBuy, petOut, petGift } from './pet.js';
+import { newPet, goodPet, petView, eggPat, eggHatch, eggBuy, petOut, petGift, petFeed, petFood } from './pet.js';
 import { goodToday, todayView, trackTodayMut, playedDay } from './today.js';
 import { goodParty, partyView, partyEnd } from './party.js';
 import { stationQuote } from './station.js';
@@ -54,7 +54,7 @@ export { shoesOf, runOf };
 // 鱼的大小、圣诞礼物
 export { fishKind, fishMarks, fishGrade, xmasOf, xmasPhase };
 // 蛋和小动物、今天的小事、敲钟玩一局
-export { playedDay, petView, todayView, partyView, storyView };
+export { playedDay, petView, petFood, todayView, partyView, storyView };
 // 收购站今天的价（越卖越便宜）、无人小店、去别的镇野外的门票
 export { stationQuote, luxSells, luxPrice, luxTier, FARE, ticketOn, abroad };
 // 村庄等级、小活动
@@ -80,7 +80,7 @@ const ACTIONS = {
   // 打怪
   hunt: huntIn, faint,
   // 蛋和小动物、敲钟
-  egg_pat: eggPat, egg_hatch: eggHatch, egg_buy: eggBuy, pet_out: petOut, pet_gift: petGift,
+  egg_pat: eggPat, egg_hatch: eggHatch, egg_buy: eggBuy, pet_out: petOut, pet_gift: petGift, pet_feed: petFeed,
   party_end: partyEnd, story_read: storyRead,
   lux_buy: luxBuy,
   // 面包房、集市棚、流星夜许愿

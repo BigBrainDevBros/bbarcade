@@ -26,6 +26,7 @@ for k in 'hlr': put('planter_' + k, town.planter(k), 1)
 put('tub', town.tub(), 2); [put('banner_%d' % k, town.banner(k), 1) for k in range(3)]; put('bunting', town.bunting()); put('crates', town.crates(), 1)
 put('prail_h', town.rail('h')); put('prail_v', town.rail('v')); [put('bed_f%d' % k, town.bed(k)) for k in range(3)]
 put('wall_h', town.wall('h'), 1); put('wall_v', town.wall('v'), 1); put('wall_post', town.wallpost(), 2); [put('tree_r%d' % k, town.tree_round(k), 3) for k in range(3)]
+[put('tree_r%d~%d' % (k, l), town.tree_round(k, g), 3) for l, g in town.LEAF.items() for k in range(3)]
 # 公共地上的摆件：直接用面板那边画好的，挑的时候看见什么，地上就是什么
 hall = json.load(open(D + '/hall.json'))['frames']; him = Image.open(D + '/hall.png').convert('RGBA')
 FOOT = dict(flowers=[20, 7], topiary=[12, 6], fountain=[22, 9], statue=[18, 8], arbor=[22, 7], picnic=[22, 9], swing=[22, 5], lantern=[6, 4], windmill=[12, 6], chess=[22, 8], birdbath=[10, 5], empty=None)

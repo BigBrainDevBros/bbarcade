@@ -14,7 +14,7 @@ const KEY = 'town.guide.v2';
 const PLACE = {
   station: ['ui:coin', '收购站'], market: ['ui:market', '交易行'], seedshop: ['ui:sprout', '种子铺'], stove: ['ui:cook', '灶台'], workbench: ['ui:craft_smith', '锻造台'],
   loom: ['ui:craft_tailor', '裁缝台'], door: ['ui:home', '自己家'], tram: ['ui:tram', '电车站'], project: ['ui:project', '小镇工程'], xmas_tree: ['ui:gift', '圣诞树下'],
-  nest: ['pix:nest', '门口的窝'], bell: ['pix:bell', '喷泉边的钟'],
+  nest: ['pix:nest', '家里的窝'], bell: ['pix:bell', '喷泉边的钟'],
 };
 const WILD = { wild: ['pix:gate', '野外'], wild2: ['item:kit2', '深林'], wild3: ['item:kit3', '雪山'] };
 const STRIDE = 1200, AHEAD = 260;   // 替他走的时候：隔多久（毫秒）往前接一截、一截多长（像素）

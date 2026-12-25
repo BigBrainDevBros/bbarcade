@@ -72,6 +72,10 @@ function block(S, o) {
     if (p.kind === 'house') { if (p.side === 'r') continue; const l = f.slice(-1); add((p.side ? 'd' : 'h') + k + l, p.side ? x + 3 : x, y + 2); }
     else if (/^tree_|^giant/.test(f)) add('t' + k + '_' + (f === 'tree_pine' ? 2 : f === 'tree_oak_b' ? 1 : 0), x, y + 1);
     else if (/^(deco_flower|flower_patch)/.test(f)) { g.fillStyle = FLOWER[(p.x | 0) % 3]; g.fillRect(Math.round(x), Math.round(y) - 1, 1, 1); }
+    else if (f === 'wall_h') { list.push({ y, draw: () => { g.fillStyle = '#7E8A8C'; g.fillRect(Math.round(x) - 2, Math.round(y) - 1, 4, 1); g.fillStyle = '#E4E1D6'; g.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 1); g.fillStyle = '#58A052'; g.fillRect(Math.round(x) - 2, Math.round(y) - 3, 4, 1); } }); }
+    else if (f === 'wall_v') { g.fillStyle = '#C9C8BE'; g.fillRect(Math.round(x), Math.round(y) - 2, 1, 2); }
+    else if (/^prail_/.test(f)) { g.fillStyle = '#2F6B52'; if (f === 'prail_h') g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 1); else g.fillRect(Math.round(x), Math.round(y) - 2, 1, 2); }
+    else if (/^(bed_|planter_)/.test(f)) { const w = f[0] === 'b' ? 4 : 2, n = p.x | 0; g.fillStyle = f[0] === 'b' ? '#D5D2C6' : '#B4593F'; g.fillRect(Math.round(x) - w / 2, Math.round(y) - 1, w, 1); g.fillStyle = '#58A052'; g.fillRect(Math.round(x) - w / 2, Math.round(y) - 2, w, 1); g.fillStyle = FLOWER[n % 3]; g.fillRect(Math.round(x) - w / 2 + n % w, Math.round(y) - 2, 1, 1); }
     else if (/^bush/.test(f)) { g.fillStyle = '#48914A'; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 2); }
     else if (/^bridge/.test(f)) add('b_bridge', x, y);
     else if (PLACES[f]) add(PLACES[f], x + (NUDGE[f] || 0), y + 1);

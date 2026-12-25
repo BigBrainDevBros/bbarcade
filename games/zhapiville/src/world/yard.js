@@ -8,5 +8,5 @@ export function applyYard(region, slot, yard, mine = false) {
   const y = cleanYard(yard), all = region.yards || (region.yards = new Map()), old = all.get(slot); if (old && old.fence === y.fence && old.shut === y.shut && old.mine === mine) return false;
   all.set(slot, { fence: y.fence, shut: y.shut, mine });
   for (const p of region.map.props) if (p.yard === slot) { p.style = y.fence; if (p.gate) p.shut = y.shut; }
-  region.touchProps(); return true;
+  if (region.touchYards) region.touchYards(); region.touchProps(); return true;
 }

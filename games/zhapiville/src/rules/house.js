@@ -1,8 +1,9 @@
-/* 家：9×6 的房间里摆家具。最上一排是墙（挂画、窗帘只能挂那儿，别的家具不能放那儿）；门在下边正中，不能挡。 */
+/* 家：17×9 的房间里摆家具。最上一排是墙（挂画、窗帘只能挂那儿，别的家具不能放那儿），柱子、壁炉那几列挂不了；
+   门在下边正中，不能挡；右下角是宠物角，留给小动物。 */
 import { HOME, FURNITURE, HOME_START, ITEMS } from '../data/content.js';
 import { deny, count, give, take, has } from './core.js';
 
-const MAX_ITEMS = 40;
+const MAX_ITEMS = 60;
 
 export function defaultHome() { return { items: HOME_START.map((i) => ({ ...i })) }; }
 
@@ -12,6 +13,9 @@ export function placeError(items, id, x, y, skip = -1) {
   const f = FURNITURE[id];
   if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x + f.w > HOME.w || y + f.h > HOME.h) return 'bad_spot_home';
   if (f.wall ? y !== 0 : y < 1) return 'bad_spot_home';
+  if (f.wall && HOME.nohang.some((c) => c >= x && c < x + f.w)) return 'bad_spot_home';
+  const k = HOME.keep;
+  if (!f.wall && x < k.x + k.w && k.x < x + f.w && y < k.y + k.h && k.y < y + f.h) return 'pet_corner';
   // 门口那格谁都不能占
   if (!f.wall && HOME.door.x >= x && HOME.door.x < x + f.w && HOME.door.y >= y && HOME.door.y < y + f.h) return 'bad_spot_home';
   for (let i = 0; i < items.length; i++) {

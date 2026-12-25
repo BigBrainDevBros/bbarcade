@@ -43,7 +43,7 @@ export function goals(st, now, env = {}) {
   const trial = rules.trialOn(st, now);
   const crafts = Array.isArray(st.crafts) ? st.crafts : [];
   const mine = rules.ownCrafts(st);                        /* 会的手艺：免费选的两门，加上花升级机会学会的 */
-  const inTown = !env.scene || env.scene === 'town';
+  const inTown = !env.scene || env.scene === 'town', about = inTown || env.scene === 'home';      /* about：在镇上，或者在屋里 */
   const stats = st.stats || {}, weapon = rules.weaponOf(st);
   const out = [];
   const add = (tier, id, icon, title, parts, step) => { if (step) out.push({ tier, id, icon, title, parts: (parts || []).slice(0, 5), step }); };
@@ -100,7 +100,8 @@ export function goals(st, now, env = {}) {
     return { scene: SCENE_OF[lv], mobs: list.filter((f) => f.level === lv).map((f) => f.kind), icon: it(weapon || id) };
   }
   const fishStep = () => ({ scene: 'town', water: true, tool: 'rod', icon: 'item:rod' });
-  const nest = (icon) => ({ scene: 'town', spot: 'nest', own: true, icon });
+  /* 窝在自己屋里；还没拿到钥匙的新玩家，先放在院门口 */
+  const nest = (icon) => (rules.lodging && rules.lodging(st) ? { scene: 'town', spot: 'nest', own: true, icon } : { scene: 'home', spot: 'nest', icon });
   const bellStep = () => ({ scene: 'town', spot: 'bell', icon: 'pix:bell' });
   /** id（或标签 fish）去哪儿弄一个。弄不到就 null（没解锁、季节不对、还在长） */
   function source(id, depth = 0) {
@@ -175,7 +176,7 @@ export function goals(st, now, env = {}) {
 
   // ================================================================ 0 蛋热够了：没有比破壳更要紧的；叼回来的东西也别放着
   if (pet.egg && pet.egg.ready) add(0, 'hatch', 'pix:egg', '蛋要破壳了', [], nest('pix:egg'));
-  if (pet.gift && inTown) add(1, 'petgift', 'ui:gift', '它叼回来的', [{ icon: it(pet.gift.id), n: pet.gift.n }], nest('ui:gift'));
+  if (pet.gift && about) add(1, 'petgift', 'ui:gift', '它叼回来的', [{ icon: it(pet.gift.id), n: pet.gift.n }], nest('ui:gift'));
 
   // ================================================================ 0 体验日：七件小事
   const xmas = (tier = 0) => add(tier, 'xmas', 'ui:gift', '拆圣诞礼物', [], env.xmas ? { scene: 'town', spot: 'xmas_tree', icon: 'ui:gift' } : null);
@@ -224,7 +225,7 @@ export function goals(st, now, env = {}) {
   }
 
   // ================================================================ 2 摸摸蛋、地里的活、卖东西（人在镇上才提）
-  if (pet.canPat && inTown) add(trial ? 1 : 2, 'pat', 'pix:egg', '摸摸蛋', [], nest('pix:egg'));
+  if (pet.canPat && about) add(trial ? 1 : 2, 'pat', 'pix:egg', '摸摸蛋', [], nest('pix:egg'));
   if (!trial || !t || (t.done || []).includes('farm')) {
     const T = inTown ? 2 : 4;
     if (field.ripe.length) add(T, 'harvest', it(field.ripe[0][2]), '收庄稼', tally(field.ripe), cellsAt(field.ripe, null, it(field.ripe[0][2])));

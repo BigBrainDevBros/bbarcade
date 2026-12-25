@@ -35,10 +35,10 @@ function registerSeedShop(ui, game) {
     for (const id of on) grid.appendChild(card(id));
     body.appendChild(grid);
 
-    /* 好蛋：放进门口的窝，暖够了就破壳 */
+    /* 好蛋：放进家里的窝，暖够了就破壳 */
     const eggs = Object.keys(C.EGGS || {}).filter((k) => C.EGGS[k].coins);
     if (eggs.length) {
-      body.appendChild(h('div', { class: 'tn-shop-sub' }, petIcon('item_egg_star', 16, { half: true }), '放进门口的窝里孵', divider()));
+      body.appendChild(h('div', { class: 'tn-shop-sub' }, petIcon('item_egg_star', 16, { half: true }), '放进家里的窝里孵', divider()));
       const eg = h('div', { class: 'tn-pt-eggs' });
       for (const k of eggs) eg.appendChild(eggCard(k));
       body.appendChild(eg);

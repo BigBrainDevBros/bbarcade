@@ -4,6 +4,7 @@
    图上的房子还叫 house_a…（挡路、花环、彩灯都照旧），只是换上 house_a_l~k / house_a_r~k 这张皮（tools/zv-looks-art 的 duos）。 */
 import { T, PLOT_W, PLOT_H, blank, rng, px, blob, rail, clearBox, verge } from './maps.js';
 import { streetCount, townPlan } from './atlas.js';
+import { fenceYard, streetPrecinct } from './precinct.js';
 import { firstSlot, streetLookOf } from '../data/homes.js';
 
 const W = 68, H = 54;
@@ -22,8 +23,7 @@ export function putPlot(m, slot, ox, oy, form, skin, tag) {
   m.reserve(ox - 1, oy - 1, ox + 10, oy + 12);
   const house = m.prop('house_' + skin, ox + dx, oy + 4, { kind: 'house', slot }); if (form) { house.tag = '_' + form + tag; house.side = form; }
   m.prop('stove', ox + st, oy + 4.1, { kind: 'stove', slot }); m.prop('mailbox', ox + box, oy + 4.2, { kind: 'mailbox', slot });
-  for (let y = oy + 4; y <= oy + 10; y++) { if (form !== 'r') m.prop('fence_v', ox + 0.5, y + 1.25, { fence: 1 }); m.prop('fence_v', ox + 9.5, y + 1.25, { fence: 1 }); }
-  for (let x = form === 'r' ? ox + 1 : ox; x <= ox + 9; x++) { if (x === ox + 4 || x === ox + 5) continue; rail(m, x + 0.5, oy + 11.75, (x === ox) || x === ox + 6, x === ox + 3 || (x === ox + 9 && form !== 'l')); }
+  fenceYard(m, rail, slot, ox, oy, form);
   m.prop('plot_sign', ox + 3.4, oy + 12.7, { kind: 'sign', slot }); m.prop('nest', ox + 6.7, oy + 12.7, { kind: 'nest', slot });
   const plot = { slot, ox, oy, farm, form, nest: { x: px(ox + 6.7), y: px(oy + 12.7) }, door: { x: px(ox + dx), y: px(oy + 4) + 6 }, gate: { x: px(ox + 5), y: px(oy + 12) }, sign: { x: px(ox + 3.4), y: px(oy + 12.7) } };
   m.plots.push(plot);
@@ -44,21 +44,21 @@ export function buildStreet(s, plan = 'mix') {
   const all = P.one.map(([x, y]) => [x, y, '']).concat(P.duo.flatMap(([x, y]) => [[x, y, 'l'], [x + 9, y, 'r']])).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
   let c = s; all.forEach(([x, y, f], i) => { if (f !== 'r') c++; putPlot(m, firstSlot(s) + i, x, y, f, 'abcde'[(c * 3 + (y > 30 ? 1 : 0)) % 5], tag); });
 
-  if (P.green) green(m, r, own, road, tag); else brook(m, 48);
-  /* 边上一圈树，空地上撒点树和花 */
+  const hall = P.green && s === 1; if (P.green) green(m, r, own, road, tag, hall); else brook(m, 48);
+  /* 空地上撒点树和花；边上砌矮墙，不再围一圈树（precinct.js） */
   const trees = ['tree_oak_a', 'tree_oak_b', 'tree_pine', 'tree_oak_a'], put = (f, x, y) => { m.prop(f, x + 0.5, y + 0.9); m.reserve(x - 1, y - 1, x + 1, y); };
-  for (let x = 0; x < W; x += 2) for (const y of [0, H - 2]) if (m.free(x, y) && r() < 0.9) put(trees[(r() * 4) | 0], x + (r() - 0.5) * 0.6, y + (r() - 0.3) * 0.8);
-  if (!open) for (let y = 2; y < H - 2; y += 2) if (m.free(0, y)) put(trees[(r() * 4) | 0], 0.2, y + (r() - 0.5) * 0.6);
+  m.reserve(0, 0, W - 1, 2); m.reserve(0, H - 2, W - 1, H - 1); m.reserve(0, 0, 1, H - 1);
   for (let i = 0; i < 900; i++) {
     const x = 1 + ((r() * (W - 2)) | 0), y = 1 + ((r() * (H - 2)) | 0); if (!m.free(x, y) || !m.free(x - 1, y) || !m.free(x + 1, y) || !m.free(x, y - 1)) continue;
     const q = r();
-    if (q < 0.2) put(trees[(r() * 4) | 0], x, y); else if (q < 0.24) put(r() < 0.5 ? 'rock_a' : 'rock_b', x, y); else if (q < 0.33) put('bush', x, y);
+    if (q < 0.035) put(trees[(r() * 4) | 0], x, y); else if (q < 0.05) put(r() < 0.5 ? 'rock_a' : 'rock_b', x, y); else if (q < 0.1) put('bush', x, y);
     else m.prop(q < 0.72 ? 'deco_flower_' + 'abc'[(r() * 3) | 0] : 'deco_grass_' + 'ab'[(r() * 2) | 0], x + r(), y + r(), { deco: 1 });
   }
   /* 路灯：每条横路隔一段一盏，立在路南边 */
   for (const [y, xs] of [[17, [3.5, 18, 32, 47, 61]], [35, [4, 18, 33, 48, 62]]]) for (const x of xs) { if (m.at(Math.floor(x), y) !== T.grass) continue; clearBox(m, x - 1, y - 1, x + 1, y + 1.2); m.prop('lamp', x, y + 0.75); }
   for (const y of [15, 33, 50]) { verge(m, r, 2, y - 0.6, W - 1, y - 0.1, 30); verge(m, r, 2, y + 2.1, W - 1, y + 2.6, 30); }
   for (const p of m.props) if (/^tree_oak/.test(p.frame) && r() < 0.5) { const x = p.x / 16 + (r() - 0.5) * 0.8, y = p.y / 16 + 0.35; if (m.at(Math.floor(x), Math.floor(y)) === T.grass) m.prop('litter_' + ((r() * 2) | 0) + tag, x, y, { deco: 1, look: 1, alt: 'deco_pebble' }); }
+  streetPrecinct(m, townPlan(), { open, park: !!P.green, hall });
   m.spawn = { x: px(34), y: px(34) };
   return m;
 }
@@ -66,13 +66,15 @@ export function buildStreet(s, plan = 'mix') {
 /* 镇里那条小溪往西流过来的一截 */
 function brook(m, x0) { for (let x = x0; x < W; x++) { m.set(x, 36, T.water); if (x > W - 3 || Math.sin(x * 0.6 + 1) < 0.7) m.set(x, 35, T.water); } m.reserve(x0 - 1, 35, W - 1, 36); }
 /* 街心的公共草地（x 17..50，y 18..32）：正中一棵大树、一圈石板和长椅；东边一口塘，水从镇里那条小溪引过来；西边一片花 */
-function green(m, r, own, road, tag) {
+function green(m, r, own, road, tag, hall) {
   for (let y = 20; y <= 30; y++) { const e = Math.min(y - 20, 30 - y), n = e === 0 ? 4 : e === 1 ? 2 : e === 2 ? 1 : 0; m.rect(27 + n, y, 40 - n, y, T.paving); m.reserve(26 + n, y, 41 - n, y); }
-  for (let y = 23; y <= 26; y++) m.rect(31, y, 36, y, T.grass); m.rect(32, 22, 35, 22, T.grass); m.rect(32, 27, 35, 27, T.grass);
+  if (hall) { m.rect(29, 18, 38, 24, T.paving); m.reserve(29, 18, 38, 25); }      /* 镇公所坐北朝南，门前是广场 */
+  else { for (let y = 23; y <= 26; y++) m.rect(31, y, 36, y, T.grass); m.rect(32, 22, 35, 22, T.grass); m.rect(32, 27, 35, 27, T.grass); }
   road(33, 17, 34, 19, T.paving); road(33, 31, 34, 32, T.paving); road(20, 24, 26, 25); m.rect(17, 23, 20, 26, T.dirt); m.rect(18, 22, 19, 27, T.dirt); m.reserve(16, 21, 21, 28); road(41, 24, 42, 25);
-  own('ring', 34, 26.4, null, { flat: 1, nofoot: true, alt: 'deco_pebble' }); own('giant', 34, 26, [22, 9], { alt: 'tree_oak_a' }); m.reserve(31, 21, 36, 27);
-  for (const [x, y] of [[29.4, 23], [38.6, 23], [29.4, 29], [38.6, 29]]) m.prop('bench', x, y);
-  for (const [x, y] of [[29, 20.9], [39, 20.9], [28.6, 31.3], [39.4, 31.3]]) m.prop('lamp', x, y);
+  if (hall) { m.prop('town_hall', 34, 24.4, { kind: 'hall', foot: [100, 26], alt: 'market_hall' }); m.spots.push({ kind: 'hall', x: px(34), y: px(24.9), r: 20 }); }
+  else { own('ring', 34, 26.4, null, { flat: 1, nofoot: true, alt: 'deco_pebble' }); own('giant', 34, 26, [22, 9], { alt: 'tree_oak_a' }); m.reserve(31, 21, 36, 27); }
+  for (const [x, y] of hall ? [[29.4, 29.2], [38.6, 29.2]] : [[29.4, 23], [38.6, 23], [29.4, 29], [38.6, 29]]) m.prop('bench', x, y);
+  for (const [x, y] of hall ? [[28.6, 31.3], [39.4, 31.3]] : [[29, 20.9], [39, 20.9], [28.6, 31.3], [39.4, 31.3]]) m.prop('lamp', x, y);
   /* 塘和引水的渠 */
   blob(m, 46.3, 25.2, 5.1, 5, T.sand, 0.06, 1.3); blob(m, 46.3, 25.2, 4, 3.9, T.water, 0.08, 1.3); m.reserve(41, 19, 51, 31);
   for (let y = 28; y <= 36; y++) { m.set(46, y, T.water); m.set(47, y, T.water); }

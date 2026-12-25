@@ -6,7 +6,7 @@
 import sys, os, json
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.dont_write_bytecode = True
 from bike import *
-V = 'v=xc5'      # 换过图就改这里（和 engine/gfx.js 的 ASSET_V 一样）
+V = 'v=bt1'      # 换过图就改这里（和 engine/gfx.js 的 ASSET_V 一样）
 fr = []
 def cut(n, c):
     """切掉空边，记住原点在哪儿"""

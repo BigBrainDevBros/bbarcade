@@ -16,4 +16,5 @@ begin
 end;
 $$;
 drop function if exists public.bb_rename(text), public.bb_name_kept(text, uuid), public.bb_name_local(text);
+drop function if exists public.bb_name_good(text), public.bb_name_key(text), public.bb_name_trim(text);
 commit;

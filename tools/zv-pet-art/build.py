@@ -11,7 +11,7 @@ from px import *
 from pets_art import *
 from eggs_art import *
 from big import big, bignest
-V = 'v=xc5'      # 换过图就改这里（和 engine/gfx.js 的 ASSET_V 一样）
+V = 'v=bt1'      # 换过图就改这里（和 engine/gfx.js 的 ASSET_V 一样）
 fr, anims = [], {}
 def add(n, p, **m): fr.append((n, p, m))
 def cut(p, gx, gy):

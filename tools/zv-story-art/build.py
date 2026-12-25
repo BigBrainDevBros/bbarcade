@@ -6,7 +6,7 @@ from common import *
 import intro as A
 try: import mail as M
 except ImportError: M = None
-V = 'v=xc5'      # 换过图就改这里（和 engine/gfx.js 的 ASSET_V 一样）
+V = 'v=bt1'      # 换过图就改这里（和 engine/gfx.js 的 ASSET_V 一样）
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../games/zhapiville/assets')
 def save(name, fr, width, colors):
     im, js = pack(fr, width); solid = all(px[3] in (0, 255) for px in im.getdata())

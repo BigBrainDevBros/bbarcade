@@ -228,10 +228,13 @@ def wall(kind):
     return p, dict(ax=16, ay=22, foot=[32, 7])
 def wallpost():
     p = Px(16, 34); bricks(p, 3, 10, 10, 21, 7, 4); p.rect(2, 7, 12, 3, ST0); p.rect(2, 9, 12, 1, ST3); p.outline(INK); q = Px(16, 34); q.ell(8, 4.5, 3.4, 3.4, ST1, lambda u, v: ST0 if u + v < 0 else ST2); q.outline(INK); p.paste(q, 0, 0); return _shade(p, 2, 14), dict(ax=8, ay=32, foot=[12, 8])
-def tree_round(k):
+# 换季的叶子：枫林红、杏花粉、桃源桃红。街的样子是第几种就叫 tree_r0~几，游戏自己会挑
+LEAF = {1: ['#FFC46B', '#F08A3C', '#D9602B', '#A53E22'], 3: ['#FFF3F4', '#FBD3DA', '#EDA9B8', '#C97F95'], 7: ['#FFE0DC', '#FBB4B8', '#EE8597', '#C25E78']}
+
+def tree_round(k, GR=GR):
     """镇里的行道树：修得圆圆的，比林子里的树小一圈，底下一圈砖"""
     p = Px(36, 50); p.ell(18, 45, 9, 3.4, ST2, lambda u, v: ST0 if v < -.2 else ST2); p.ell(18, 45, 6.6, 2, '#7A5237'); p.outline(INK); p.rect(16, 30, 4, 15, WOODD); p.rect(16, 30, 2, 15, WOOD); p.rect(15, 30, 1, 14, INK); p.rect(20, 30, 1, 14, INK)
     b = Px(36, 50); leaf_ball(b, 18, 18, 14, 13.6, 4 + k, GR[:4]); b.ell(13, 12, 5.5, 4.4, GR[0], lambda u, v: GR[0] if h2(u * 9, v * 9) % 4 else GR[1]); b.ell(24, 25, 5, 3.6, GR[2]); b.outline(INK); p.paste(b, 0, 0)
     if k:
-        for i in range(9): x = 7 + h2(i, 3) % 22; y = 9 + h2(i, 8) % 18; b.on(x, y) and flower(p, x, y, '#FFD0DA' if k == 1 else '#FFF6C2')
+        for i in range(9): x = 7 + h2(i, 3) % 22; y = 9 + h2(i, 8) % 18; b.on(x, y) and flower(p, x, y, '#F7A8BE' if k == 1 else '#FFF6C2')
     return _shade(p, 9, 27, 49), dict(ax=18, ay=47, foot=[10, 6])

@@ -12,7 +12,14 @@ export class Scene extends Ground {
     this.buildProps(); this.buildCollision();
   }
   buildFloor() {
-    const { map, art } = this, b = (this.terrain = new QuadBatch(art.byName.terrain.texture, map.decals.length + 4, 'cut')); b.begin();
+    const { map, art } = this;
+    /* 整间画成一张的：直接贴那一张 */
+    if (map.shell && art.has(map.shell)) {
+      const f = art.frame(map.shell), b = (this.terrain = new QuadBatch(f.atlas.texture, 1, 'cut')); b.begin(); b.add(f, 0, 0, Z.decal, { noAnchor: true }); b.end(); this.group.add(b.mesh);
+      const m = new QuadBatch(art.byName.terrain.texture, 8, 'cut'); m.begin(); for (const d of map.decals) if (d.over) m.add(art.frame(d.frame), d.tx * TILE, d.ty * TILE, Z.decal + 0.1, { noAnchor: true }); m.end(); this.group.add(m.mesh);   /* 门垫铺在上头 */
+      return;
+    }
+    const b = (this.terrain = new QuadBatch(art.byName.terrain.texture, map.decals.length + 4, 'cut')); b.begin();
     for (const d of map.decals) b.add(art.frame(d.frame), d.tx * TILE, d.ty * TILE, Z.decal, { noAnchor: true });
     b.end(); this.group.add(b.mesh);
   }

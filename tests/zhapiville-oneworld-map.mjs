@@ -30,6 +30,7 @@ console.log('老地图一格不挪');
 let old = null;
 try { old = await data(execFileSync('git', ['-C', ROOT, 'show', '7b065f7:games/zhapiville/src/world/maps.js'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).replace(cut, 'const TILE = 16;')); } catch (e) { console.log('  - 没有 git 里的老地图，跳过'); }
 if (old) for (const [kind, fn] of Object.entries(KIND)) {
+  if (kind === 'home') continue;      /* 屋里 12-25 整个做大了，老家具还在不在原处由 zhapiville-homes.mjs 看着 */
   const a = old[fn](), b = maps[fn](), J = JSON.stringify, D = atlas.exists(atlas.keyOf(kind, 'T1'), 5) ? atlas.doors(atlas.keyOf(kind, 'T1'), 5) : [];
   /* 广场后来添的无人小店（Luffy 12-24 要的）不算：摆在哪儿由 zhapiville-eve-shop.mjs 看着 */
   b.props = b.props.filter((p) => !/^lux_/.test(p.frame)); b.spots = b.spots.filter((p) => p.kind !== 'lux');

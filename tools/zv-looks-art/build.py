@@ -5,7 +5,7 @@
 import json, os
 from common import *
 import trees, parts, marks
-V = 'v=xc5'      # 换过图就改这里（和 engine/gfx.js 的 ASSET_V 一样）
+V = 'v=bt1'      # 换过图就改这里（和 engine/gfx.js 的 ASSET_V 一样）
 A = os.path.join(GAME, 'assets', 'looks'); os.makedirs(A, exist_ok=True)
 FPS = dict(duck=1.4, fall=9, swing=2.2, pennants=2.4, steam=3, egreta=.8, egretb=.9, air_fly=7, spout=1.6, wheel=5, sailboat=1.6, sails=9, chimes=2.6)
 SEQ = dict(swing=[0, 1, 2, 1], spout=[0, 1, 0, 1, 0, 1, 2, 3])

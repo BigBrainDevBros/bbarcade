@@ -353,7 +353,9 @@ export const CLOTHES = {
 export const WARDROBE_FREE = { shirt: [0, 1, 2], pants: [0, 1, 2], hat: [] };
 
 // 家具：w×h 占几格；wall 挂墙（只能放最上一排）；flat 贴地（可以和别的叠）；fixed 收不回背包
-export const HOME = { w: 9, h: 6, door: { x: 4, y: 5 } };
+// HOME：地板多大、门口是哪格。以前是 9×6，往右往下扩的，老存档里家具的位置原样还能用
+//   keep 宠物角（狗窝、蛋窝、饭盆），不能摆家具；nohang 柱子和壁炉占着的那几列墙，不能挂东西；win 哪几列是窗
+export const HOME = { w: 17, h: 9, door: { x: 8, y: 8 }, keep: { x: 13, y: 6, w: 4, h: 3 }, nohang: [9, 11, 12, 13, 14], win: [2, 6, 10, 15] };
 export const FURNITURE = {
   f_bed:      { name: '床',     w: 2, h: 1, fixed: true },
   f_wardrobe: { name: '衣柜',   w: 1, h: 1, fixed: true },
@@ -530,7 +532,7 @@ export function townName(id) {
 }
 
 // ---------------------------------------------------------------------------
-// 蛋和小动物：自家门口有个窝。每天摸一下蛋、做完当天的小事，蛋就热一点，热够了就破壳（规则见 rules/pet.js）。
+// 蛋和小动物：家里有个窝。每天摸一下蛋、做完当天的小事，蛋就热一点，热够了就破壳（规则见 rules/pet.js）。
 //   哪天没来也不会少，只是不涨。孵出来的可以带着走，别人也看得见；它每天早上会叼一样东西回来。
 // ---------------------------------------------------------------------------
 export const PETS = {

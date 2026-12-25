@@ -35,9 +35,9 @@ const LINE = new Set([T.water, T.sand, T.dirt, T.paving]);          /* 这几种
 const dyed = new Map(), FURROW = rgb('#C39A68'), INK = [0x4A, 0x30, 0x30], LEAF = rgb('#386F57'), SHADE = 0.8;
 
 /* 太碎的东西不上地图：地图是用来认路的 */
-const SKIP = /^(deco_|litter_|lotus_|rice|petals|steam|duck|egret|cones|bank_|bed_|basket|shoots|boards_|chimes|pennants|sails|mooring|ring|wash|grass_tuft|lilypad|reed|cattail|fence_post|home_sign|sign_)/;
-const BIG = /^(tree_|house_|gate_|market_|station|seed_shop|lux_shop|well|bell|tram_stop|plaza_statue|stall_|rock_big|xmas_tree|fence_|ledge_|hedge|balus|canefence|steps|bridge_|arch|giant|fall|crag_|pagoda|pavilion|kiosk|spires|nesttree|hut|teahouse|grotto|wheel|mill|sailboat|footbridge|barricade|loom|workbench)/;
-const HOUSE = /^(house_|market_hall|station|seed_shop|lux_shop)/;
+const SKIP = /^(deco_|litter_|lotus_|rice|petals|steam|duck|egret|cones|bank_|bed_|basket|shoots|boards_|chimes|pennants|sails|mooring|ring|wash|grass_tuft|lilypad|reed|cattail|fence_post|home_sign|sign_|wall_post|prail_v|planter|tub|crates|bunting|banner|pillar|ygate)/;
+const BIG = /^(tree_|house_|gate_|market_|station|seed_shop|lux_shop|well|bell|tram_stop|plaza_statue|stall_|rock_big|xmas_tree|fence_|ledge_|hedge|balus|canefence|steps|bridge_|arch|giant|fall|crag_|pagoda|pavilion|kiosk|spires|nesttree|hut|teahouse|grotto|wheel|mill|sailboat|footbridge|barricade|loom|workbench|wall_|prail|town_hall)/;
+const HOUSE = /^(house_|town_hall|market_hall|station|seed_shop|lux_shop)/;
 
 /** 把一帧缩小 D 倍：一格里挑最多的那个颜色（不是搅匀），所以缩小了还是干净的像素画。脚底那一点对齐到整像素 */
 export function shrink(src, D, trunk = true, ink = INK, caps = true) {
@@ -121,7 +121,7 @@ export function createChart({ towns, pixels, trees = null }) {
     const near = regionsIn(x0 - 4, y0 - 4, x0 + CH + 4, y0 + CH + 7, n).map((p) => map(p.key));
     const farm = (x, y) => { for (const m of near) if (m.farms.length) for (const f of m.farms) if (x >= m.p.x + f.x && y >= m.p.y + f.y && x < m.p.x + f.x + f.w && y < m.p.y + f.y + f.h) return true; return false; };
     /* 每个镇的草和水颜色不一样：一格一格地问（world/looks.js）；同样浓淡的颜色只调一次 */
-    const land = (x, y, v) => { const f = flavour(x, y, n); if (!(f[1] > 0)) return LAND[v]; const w = Math.ceil(f[1] * 16) / 16, k = f[0] % LOOKS.length * 1000 + v * 100 + w * 16; let c = dyed.get(k); if (!c) dyed.set(k, (c = LAND[v].map((q) => toned(q, [f[0], w], v)))); return c; };
+    const land = (x, y, v) => { const f = flavour(x, y, n); const warm = f[2] ? 1 : 0; if (!(f[1] > 0) && !(warm && v === T.paving)) return LAND[v]; const w = Math.ceil(f[1] * 16) / 16, k = f[0] % LOOKS.length * 1000 + v * 100 + w * 16 + warm * 20000; let c = dyed.get(k); if (!c) dyed.set(k, (c = LAND[v].map((q) => toned(q, [f[0], w, f[2]], v)))); return c; };
     const set = (x, y, c) => { const o = (y * N + x) * 4; data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255; };
     for (let j = 0; j < CH; j++) for (let i = 0; i < CH; i++) {
       const k = (j + 1) * R + i + 1, v = t[k], L = land(x0 + i + 0.5, y0 + j + 0.5, v), up = t[k - R], dn = t[k + R], le = t[k - 1], ri = t[k + 1], X = i * S, Y = j * S, tx = x0 + i, ty = y0 + j;

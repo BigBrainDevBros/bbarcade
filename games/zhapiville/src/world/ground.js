@@ -29,6 +29,8 @@ export class Ground {
   /** 这个物件现在画哪一帧 */
   frameFor(p) {
     const { art, frameOf } = this; let name = frameOf ? frameOf(p) || p.frame : p.frame;
+    /* 院子的栅栏和门：主人挑的样子（yard.js）。木栅栏就是本来的，跟着镇的样子走 */
+    if (p.gate) { const g = 'ygate' + (p.shut ? '_shut' : '') + '@'; name = art.has(g + (p.style || 'wood')) ? g + (p.style || 'wood') : g + 'wood'; } else if (p.style && p.style !== 'wood' && art.has(name + '@' + p.style)) return art.frame(name + '@' + p.style);
     /* 换皮：这个镇有自己的画就用自己的（looks.js） */
     const tag = p.tag || (this.map && this.map.tag); if (tag && art.has(name + tag)) return art.frame(name + tag);
     if (art.has(name)) return art.frame(name);

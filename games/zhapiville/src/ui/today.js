@@ -111,7 +111,7 @@ export default function register(ui, game) {
   eggB.addEventListener('click', () => {
     const p = G.petView(game.state, game.now());
     if (p.egg && p.egg.ready) go('hatch'); else if (p.gift) go('petgift'); else if (p.canPat) go('pat');
-    else go({ id: 'pin:nest', title: '去看看蛋', icon: 'pix:egg', step: { scene: 'town', spot: 'nest', own: true, icon: 'pix:egg' } });
+    else go({ id: 'pin:nest', title: '去看看蛋', icon: 'pix:egg', step: G.lodging && G.lodging(game.state) ? { scene: 'town', spot: 'nest', own: true, icon: 'pix:egg' } : { scene: 'home', spot: 'nest', icon: 'pix:egg' } });
   });
 
   /** 做好了一件：打勾跳一下，一颗小心从那张画飞到蛋上，蛋热一点 */

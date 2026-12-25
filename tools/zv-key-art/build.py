@@ -148,7 +148,7 @@ fr = [('key_on', on, dict(cut=[0, 20, 32, 42, on.w])), ('key_off', off, {}), ('k
 fr += [('smoke_%d' % i, smoke(i), {}) for i in range(4)] + [('kspark_%d' % i, spark(i), dict(ax=5, ay=5)) for i in range(4)]
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../games/zhapiville/assets')
 im, js = pack(fr, 256); im.save(D + '/keys.png', optimize=True)
-json.dump({'image': 'keys.png?v=xc5', 'size': [im.width, im.height], 'frames': js, 'anims': {'kspark': {'frames': ['kspark_0', 'kspark_1', 'kspark_2', 'kspark_3'], 'fps': 9}}}, open(D + '/keys.json', 'w'), separators=(',', ':'))
+json.dump({'image': 'keys.png?v=bt1', 'size': [im.width, im.height], 'frames': js, 'anims': {'kspark': {'frames': ['kspark_0', 'kspark_1', 'kspark_2', 'kspark_3'], 'fps': 9}}}, open(D + '/keys.json', 'w'), separators=(',', ':'))
 print(im.size, len(js), os.path.getsize(D + '/keys.png'))
 if len(sys.argv) > 1:
     bg = Image.new('RGBA', im.size, (70, 84, 130, 255)); bg.alpha_composite(im); bg.resize((im.width * 4, im.height * 4), 0).save(sys.argv[1])

@@ -2,7 +2,7 @@
    item_shoe_*  四双鞋的图标；rd_ 尘土、rs_ 雪沫、rc_ 铜火星、ri_ 铁火星、rg_ 金光、rf_ 小羽毛：跑起来脚后跟冒的。"""
 import sys, os, json
 from shoes import *
-V = 'v=xc5'      # 换过图就改这里（和 engine/gfx.js 的 ASSET_V 一样）
+V = 'v=bt1'      # 换过图就改这里（和 engine/gfx.js 的 ASSET_V 一样）
 fr = []
 def add(n, p, **m): fr.append((n, p, m))
 for k, p in ICONS.items(): add('item_' + k, p)

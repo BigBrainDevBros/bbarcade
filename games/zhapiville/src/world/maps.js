@@ -3,8 +3,9 @@
    坐标：格子坐标 (tx, ty)，一格 16 像素；物件的 x、y 是它锚点（脚底）在世界里的像素位置。 */
 import { TILE } from '../engine/gfx.js';
 import { roadLen, ROAD_X } from './atlas.js';
-import { townName } from '../data/content.js';
+import { townName, HOME } from '../data/content.js';
 import { SITES, SITE_AT } from '../data/village.js';
+import { fenceYard } from './precinct.js';
 
 /* 地形编号就是从下到上的叠放顺序 */
 export const T = { water: 0, sand: 1, dirt: 2, grass: 3, forest: 4, snow: 5, paving: 6 };
@@ -138,9 +139,7 @@ export function buildTown() {
     m.prop(house, ox + 5, oy + 4, { kind: 'house', slot });
     m.prop('stove', ox + 8.5, oy + 4.1, { kind: 'stove', slot });
     m.prop('mailbox', ox + 1.2, oy + 4.2, { kind: 'mailbox', slot });
-    /* 栅栏：左右两条竖的，下面一条横的，中间留门 */
-    for (let y = oy + 4; y <= oy + 10; y++) { m.prop('fence_v', ox + 0.5, y + 1.25, { fence: 1 }); m.prop('fence_v', ox + 9.5, y + 1.25, { fence: 1 }); }
-    for (let x = ox; x <= ox + 9; x++) { if (x === ox + 4 || x === ox + 5) continue; rail(m, x + 0.5, oy + 11.75, x === ox || x === ox + 6, x === ox + 3 || x === ox + 9); }
+    fenceYard(m, rail, slot, ox, oy);      /* 院子：一圈栅栏，前面一道门（precinct.js） */
     m.prop('plot_sign', ox + 3.4, oy + 12.7, { kind: 'sign', slot });
     m.prop('nest', ox + 6.7, oy + 12.7, { kind: 'nest', slot });              /* 门右边的窝：里头有颗蛋 */
     const plot = { slot, ox, oy, farm, nest: { x: px(ox + 6.7), y: px(oy + 12.7) }, door: { x: px(ox + 5), y: px(oy + 4) + 6 }, gate: { x: px(ox + 5), y: px(oy + 12) }, sign: { x: px(ox + 3.4), y: px(oy + 12.7) } };
@@ -654,22 +653,36 @@ export function buildRoad(n, towns) {
 }
 
 /* ============================== 房子里面 ============================== */
-export const HOME_W = 9, HOME_H = 6;
-export const HOME_ORIGIN = { x: 1, y: 2 };          /* 地板左上角在地图里的格子 */
+export const HOME_W = HOME.w, HOME_H = HOME.h;
+export const HOME_ORIGIN = { x: 2, y: 3 };          /* 地板左上角在地图里的格子 */
+/* 整间屋子是一张画（tools/zv-house-art/build.py 的 house_room）：墙、地板、壁炉都在里头，位置要对得上。
+   下面一格一格铺的墙和地板垫在它底下，那张画没加载出来的时候还能看 */
+export const HEARTH = { x: 240, y: 46 };            /* 炉火在哪儿 */
 export function buildHome() {
-  const W = HOME_W + 2, H = HOME_H + 4;
+  const O = HOME_ORIGIN, W = HOME_W + 4, H = HOME_H + 6;
   const m = blank('home', W, H, T.water);
-  m.indoor = true;
-  for (let y = HOME_ORIGIN.y; y < HOME_ORIGIN.y + HOME_H; y++) for (let x = HOME_ORIGIN.x; x < HOME_ORIGIN.x + HOME_W; x++) { m.set(x, y, T.paving); m.decals.push({ frame: (x * 7 + y * 3) % 5 === 0 ? 'floor_wood_b' : 'floor_wood', tx: x, ty: y }); }
-  for (let x = HOME_ORIGIN.x; x < HOME_ORIGIN.x + HOME_W; x++) { m.decals.push({ frame: 'wall_in', tx: x, ty: 0 }); m.decals.push({ frame: x === 3 || x === 7 ? 'wall_in_window' : 'wall_in', tx: x, ty: 1 }); }
+  m.indoor = true; m.shell = 'house_room';
+  for (let y = O.y; y < O.y + HOME_H; y++) for (let x = O.x; x < O.x + HOME_W; x++) { m.set(x, y, T.paving); m.decals.push({ frame: (x * 7 + y * 3) % 5 === 0 ? 'floor_wood_b' : 'floor_wood', tx: x, ty: y }); }
+  for (let x = O.x; x < O.x + HOME_W; x++) for (let y = 0; y < O.y; y++) m.decals.push({ frame: y === 1 && HOME.win.includes(x - O.x) ? 'wall_in_window' : 'wall_in', tx: x, ty: y });
+  /* 炉台伸到地板上一点，旁边一篮柴 */
+  m.blockRows = [{ y0: px(O.y), y1: px(O.y) + 10, x0: 218, x1: 281 }];
   /* 门在下边正中：多一格门垫，踩上去就出门 */
-  const dx = HOME_ORIGIN.x + 4, dy = HOME_ORIGIN.y + HOME_H;
-  /* 门厅：门垫左右各多一格地板，留言本立在右边那格，不占能摆家具的地方 */
-  for (const ex of [dx - 1, dx + 1]) { m.set(ex, dy, T.paving); m.decals.push({ frame: 'floor_wood', tx: ex, ty: dy }); }
-  m.set(dx, dy, T.paving); m.decals.push({ frame: 'floor_wood', tx: dx, ty: dy }); m.decals.push({ frame: 'mat_door', tx: dx, ty: dy });
+  const dx = O.x + HOME.door.x, dy = O.y + HOME_H;
+  /* 门厅：门垫左右各多一格地板，留言本立在右边那格、伞架在左边那格，不占能摆家具的地方 */
+  for (const ex of [dx - 1, dx, dx + 1]) { m.set(ex, dy, T.paving); m.decals.push({ frame: 'floor_wood', tx: ex, ty: dy }); }
+  m.decals.push({ frame: 'mat_door', tx: dx, ty: dy, over: 1 });
   m.exits.push({ to: 'town', x0: px(dx) + 2, y0: px(dy) + 9, x1: px(dx + 1) - 2, y1: px(dy + 1), dir: 'down', door: true });
   m.spots.push({ kind: 'guestbook', x: px(dx + 1) + 8, y: px(dy) + 8, r: 13 });
   m.prop('plot_sign', dx + 1.5, dy + 0.9, { kind: 'guestbook' });
+  m.prop('stand', dx - 1 + 0.45, dy + 0.85, { kind: 'stand' });
+  /* 宠物角：狗窝在最里头，前头是饭盆，左边是蛋窝。串门的只看得到狗窝和空盆（index.js） */
+  const kx = O.x + HOME.keep.x, ky = O.y + HOME.keep.y;
+  m.prop('kennel', kx + 2.9, ky + 1.7, { kind: 'kennel' });
+  m.bowl = { x: px(kx) + 24, y: px(ky) + 41 };
+  m.spots.push({ kind: 'bowl', x: m.bowl.x, y: m.bowl.y, r: 11 });
+  m.nest = { x: px(kx) + 16, y: px(ky) + 15 };
+  m.prop('nest', kx + 1, ky + 15 / 16, { kind: 'nest' });
+  m.spots.push({ kind: 'nest', x: m.nest.x, y: m.nest.y + 2, r: 13 });
   m.spawn = { x: px(dx) + 8, y: px(dy) + 2 };
   return m;
 }

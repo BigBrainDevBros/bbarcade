@@ -34,6 +34,7 @@
   function merge(base, mine, theirs) {
     if (!theirs || !Object.keys(theirs).length) return Object.assign({}, mine);
     if (!mine) return Object.assign({}, theirs);
+    if (theirs.undo && theirs.undo !== (base || {}).undo && theirs.undo !== mine.undo) return Object.assign({}, theirs); /* 合并账号退回过（supabase/bb-merge.sql）：云端这份说了算，别拿本机合并后的往上加 */
     var b = base || {}, m = Object.assign({}, theirs, mine), later = (Number(mine.at) || 0) >= (Number(theirs.at) || 0);
     var add = function (k, was) { var x = int(mine[k], 0, 1e6), y = int(theirs[k], 0, 1e6); return base ? Math.max(x, y + Math.max(0, x - int(was[k], 0, 1e6))) : Math.max(x, y); };
     m.runs = add('runs', b); m.wins = add('wins', b);

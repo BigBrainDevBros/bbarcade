@@ -397,7 +397,7 @@ const SCENES = {
     d.who(me, c < 1.5 ? 'walk' : 'idle', 'right', c < 1.5 ? t * 8 : t * 2, x, 40);
     if (c > 1.6) { d.fx('sparkle_' + (beat(t, 6) % 3), 30, 14); d.fx('sparkle_' + ((beat(t, 6) + 1) % 3), 46, 16); }
   } },
-  // 门口窝里的蛋：摸一摸，冒小心心
+  // 窝里的蛋：摸一摸，冒小心心
   pat: { still: 1.6, draw(d, t, me) {
     d.grass(); d.floor(['dirt_15_a', 'dirt_15_b', 'dirt_15_d'], 0, 32); d.prop('house_b', 14, 26); d.prop('fence_h', 44, 20); d.prop('fence_h', 58, 20); d.prop('deco_flower_b', 60, 43);
     const c = seq(t, 3), rub = at(c, 0.7, 2.1), wob = rub ? (beat(t, 6) % 2 ? 1 : -1) : 0;

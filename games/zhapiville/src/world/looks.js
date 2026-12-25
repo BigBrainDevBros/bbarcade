@@ -11,7 +11,7 @@
    这个文件是纯计算，Node 里也能跑（tests/zhapiville-eve-looks.mjs 逐镇逐格查）。 */
 import { T } from './maps.js';
 import { LOOKS, lookNo } from '../data/looks.js';
-import { SIZE, townNo, townY, streetCount, townPlan } from './atlas.js';
+import { SIZE, townNo, townY, streetCount, townPlan, PLAZA_X } from './atlas.js';
 import { streetLookOf } from '../data/homes.js';
 
 const TILE = 16;
@@ -26,7 +26,11 @@ const TONE = LOOKS.map((l) => KINDS.map((k) => { const a = l.ground[k] && rgb(BA
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 /** 大地图的这一点（格，可以是小数）离哪个镇近、那个镇的味道有多重：[第几个镇, 0..1]，没有是 [0, 0]。
     镇里是 1；路上往外十几格淡完；往东的野外还留六成，到雪山没有了 */
-export function flavour(x, y, towns) {
+export function flavour(x, y, towns) { const f = near(x, y, towns); if (warm(x, y)) f[2] = 1; return f; }
+/* 商业区的石板暖一点（中心镇的集市、南边的广场）：第三个数是 1 */
+const warm = (x, y) => { const Y = townY(1); return (x > 15 && x < 41 && y > Y + 15 && y < Y + 34) || (x > PLAZA_X && x < PLAZA_X + SIZE.plaza[0] && y > 0 && y < SIZE.plaza[1] - 5); };
+const WARM = ['#F0D3A6', '#DCD6CC'].map((s) => rgb(s).map(lin)).reduce((a, b) => a.map((v, i) => v / b[i]));
+function near(x, y, towns) {
   const PITCH = SIZE.town[1] + 30, up = y < SIZE.plaza[1] / 2; let best = 0, w = 0;
   const base = up ? (townY(1) + SIZE.town[1] - y) / PITCH : (y - townY(2)) / PITCH, r = Math.max(0, Math.floor(base));
   for (const q of [r - 1, r, r + 1]) {
@@ -46,12 +50,12 @@ function streetFlavour(x, y, n, w) {
 /** 这一点上某种地面乘多少（写进 out[at..at+2]） */
 export function toneInto(out, at, f, terrain) {
   const t = f[1] > 0 ? TONE[lookNo(f[0])][terrain] : null;
-  for (let i = 0; i < 3; i++) out[at + i] = t ? 1 + (t[i] - 1) * f[1] : 1;
+  const h = f[2] && terrain === T.paving; for (let i = 0; i < 3; i++) out[at + i] = (t && !h ? 1 + (t[i] - 1) * f[1] : 1) * (h ? WARM[i] : 1);
 }
 /** 给一个 0..255 的颜色上这一点的色（小地图用） */
 export function toned(c, f, terrain) {
-  if (!(f[1] > 0)) return c; const t = TONE[lookNo(f[0])][terrain];
-  return c.map((v, i) => { const l = Math.min(1, lin(v) * (1 + (t[i] - 1) * f[1])); return Math.round(255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * l ** (1 / 2.4) - 0.055)); });
+  const h = f[2] && terrain === T.paving; if (!(f[1] > 0) && !h) return c; const t = f[1] > 0 ? TONE[lookNo(f[0])][terrain] : [1, 1, 1];
+  return c.map((v, i) => { const l = Math.min(1, lin(v) * (h ? WARM[i] : 1 + (t[i] - 1) * f[1])); return Math.round(255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * l ** (1 / 2.4) - 0.055)); });
 }
 /** 镇外的一棵树、一盏灯要不要穿这个镇的衣服：越远越少。返回 '~k' 或者 undefined */
 export function tagAt(x, y, towns) { const f = flavour(x, y, towns); return f[1] > 0.05 && cellHash(Math.floor(x * 4), Math.floor(y * 4), 77) < f[1] ? '~' + lookNo(f[0]) : undefined; }

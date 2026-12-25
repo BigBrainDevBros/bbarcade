@@ -196,7 +196,9 @@ export function initHud(ui, game) {
       const order = Object.keys(game.content.FURNITURE || {});
       const furn = Object.keys(s.inv || {}).filter((id) => s.inv[id] > 0 && isFurn(id));
       furn.sort((a, b) => order.indexOf(a) - order.indexOf(b));
-      return ids.concat(furn).slice(0, 9);
+      /* 家具多得一排放不下：手里正拿着的那样一定要在，不然刚拿到手就被换成空手 */
+      const row = ids.concat(furn).slice(0, 9); if (isFurn(game.tool) && furn.includes(game.tool) && !row.includes(game.tool)) row[row.length - 1] = game.tool;
+      return row;
     }
     if (m === 'away') return ids;
     const now = game.now();

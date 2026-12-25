@@ -106,7 +106,7 @@ export function createOutskirts({ towns, regionTerrain }) {
     const x = tx * 16 + 8 + Math.round((g - 0.5) * 9), y = ty * 16 + 9 + Math.round(h * 6);
     if (t === T.snow ? ((tx + ty) & 1) === 0 && h < 0.86 : !(ty & 1) && ((tx + (ty >> 1)) & 1) === 0) {   /* 雪松瘦，种密一倍 */
       /* 站得住树的地方：左右不挨水；树冠往上三格，不能遮住上面那个地方的边（往北两格以内有地方的，只长矮的） */
-      const low = inside(tx, ty - 1) || inside(tx, ty - 2) || rail(tx, ty) || !open(tx - 1, ty) && !inside(tx - 1, ty) || !open(tx + 1, ty) && !inside(tx + 1, ty);
+      const low = inside(tx, ty - 1) || inside(tx, ty - 2) || walled(b, tx, ty) || rail(tx, ty) || !open(tx - 1, ty) && !inside(tx - 1, ty) || !open(tx + 1, ty) && !inside(tx + 1, ty);
       if (!low) {
         const l = t === T.snow ? SNOW_T : t === T.forest ? DEEP_T : GRASS_T, f = l[(h * 997 | 0) % l.length];
         const home = b.near.find((p) => p.kind === 'town' && !(p.n === 1 && streetCount()) && tx < p.x && ty >= p.y && ty < p.y + p.h), own = home && westProp(home.n, hash(tx, ty, 41));   /* 镇子西边的林子里夹着自己的石山、芦苇 */
@@ -121,6 +121,8 @@ export function createOutskirts({ towns, regionTerrain }) {
     if (g < 0.1 && d > 1 && !rail(tx, ty)) out.push({ frame: 'bush', x, y });
     else out.push({ frame: t === T.forest ? (h < 0.7 ? 'fern' : 'deco_grass_a') : h < 0.5 ? 'deco_grass_' + (h < 0.25 ? 'a' : 'b') : 'deco_flower_' + 'abc'[(h * 97 | 0) % 3], x, y, deco: 1 });
   }
+  /* 大镇一圈是矮石墙：墙南边再让出两格，树冠别盖住墙 */
+  const walled = (b, tx, ty) => b.near.some((p) => (p.kind === 'street' || (p.kind === 'town' && p.n === 1)) && tx >= p.x - 1 && tx <= p.x + p.w && ty >= p.y + p.h && ty < p.y + p.h + 4);
   /* 轨道南边三格以内不长高树，不然树冠把铁轨盖住了 */
   const rail = (tx, ty) => ty > RAIL[1] && ty <= RAIL[1] + 3 && tx >= RAIL_X[0] && tx < RAIL_X[1];
   function propsOf(b) { if (!b.props) { const l = []; for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) if (b.d[j * B + i]) grow(b.x0 + i, b.y0 + j, l); for (const p of l) { const t = tagAt(p.x / 16, p.y / 16, n); if (t) p.tag = t; } b.props = l; } return b.props; }

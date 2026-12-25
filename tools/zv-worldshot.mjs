@@ -28,6 +28,7 @@ const mc = createCanvas(8, 8).getContext('2d'), measure = (t, s) => { mc.font = 
 const frames = {}, sheets = {};
 async function sheet(name) { const im = await loadImage(path.join(G, 'assets', name + '.png')), c = createCanvas(im.width, im.height), g = c.getContext('2d'); g.drawImage(im, 0, 0); return (sheets[name] = { c, g, data: g.getImageData(0, 0, c.width, c.height), frames: JSON.parse(fs.readFileSync(path.join(G, 'assets', name + '.json'), 'utf8')).frames }); }
 for (const n of ['props', 'terrain', 'combat', 'party']) await sheet(n);
+{ const s = await sheet('district'); if (snow) { art.snowCaps(s.data, s.frames, (n) => s.frames[n].cap, (n) => s.frames[n].cap); s.g.putImageData(s.data, 0, 0); } }
 /* 每个镇自己的画（assets/looks）：画面里碰得到的那几个镇的才读 */
 for (const p of atlas.regionsIn(X0 - 40, Y0 - 40, X1 + 40, Y1 + 40, towns)) { const k = p.kind === 'street' ? 'looks/' + homes.streetLookOf(atlas.townPlan(), p.s) : p.n ? 'looks/' + looks.lookOf('T' + p.n) : ''; if (k && !sheets[k]) { const s = await sheet(k); if (snow) { art.snowCaps(s.data, s.frames, (n) => s.frames[n].cap, (n) => s.frames[n].cap); s.g.putImageData(s.data, 0, 0); } } }
 const deco = art.buildDecoAtlas({ props: { img: sheets.props.data, frames: sheets.props.frames }, xmas: snow, measure });
@@ -50,9 +51,9 @@ const hash2 = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ 
 /* 地皮的颜色：和游戏里一样乘在没盖雪的像素上（engine/gfx.js 的 ground 材质）。这里逐格乘，游戏里是四个角渐变 */
 const L = (v) => (v <= 10.3 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), S8 = (v) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.min(1, v) ** (1 / 2.4) - 0.055), dyed = new Map(), tn = [1, 1, 1];
 function ground(name, x, y, t) {
-  const q = looks.flavour(x / 16 + 0.5, y / 16 + 0.5, towns); if (!(q[1] > 0)) return put(name, x, y, true);
-  const w = Math.round(q[1] * 24) / 24, k = name + '|' + q[0] % 10 + '|' + w + '|' + t; let c = dyed.get(k);
-  if (!c) { const f = frames[name]; c = createCanvas(f.w, f.h); const h = c.getContext('2d'); h.drawImage(f.c, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h); const im = h.getImageData(0, 0, f.w, f.h), d = im.data; looks.toneInto(tn, 0, [q[0], w], t); for (let i = 0; i < d.length; i += 4) { const a = [L(d[i]), L(d[i + 1]), L(d[i + 2])]; if (Math.min(...a) < 0.66) for (let j = 0; j < 3; j++) d[i + j] = S8(a[j] * tn[j]); } h.putImageData(im, 0, 0); dyed.set(k, c); }
+  const q = looks.flavour(x / 16 + 0.5, y / 16 + 0.5, towns); if (!(q[1] > 0) && !q[2]) return put(name, x, y, true);
+  const w = Math.round(q[1] * 24) / 24, k = name + '|' + (q[2] || 0) + '|' + q[0] % 10 + '|' + w + '|' + t; let c = dyed.get(k);
+  if (!c) { const f = frames[name]; c = createCanvas(f.w, f.h); const h = c.getContext('2d'); h.drawImage(f.c, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h); const im = h.getImageData(0, 0, f.w, f.h), d = im.data; looks.toneInto(tn, 0, [q[0], w, q[2]], t); for (let i = 0; i < d.length; i += 4) { const a = [L(d[i]), L(d[i + 1]), L(d[i + 2])]; if (Math.min(...a) < 0.66) for (let j = 0; j < 3; j++) d[i + j] = S8(a[j] * tn[j]); } h.putImageData(im, 0, 0); dyed.set(k, c); }
   g.drawImage(c, Math.round(x) - X0 * 16, Math.round(y) - Y0 * 16);
 }
 for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) if (terrain(x, y) <= 1 || [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([a, b]) => terrain(x + a, y + b) <= 1)) ground('water_0', x * 16, y * 16, T.water);
@@ -70,7 +71,7 @@ for (const { p, map, texts: tx } of regs) {
 }
 all.push(...woods.props(X0 - 4, Y0 - 4, X1 + 4, Y1 + 6));
 const key = (p) => (p.deco || p.flat || (p.fx && !p.up) ? -1e6 : 0) + p.y + (p.over || 0);
-const skin = (p) => [p.frame + (p.tag || ''), p.frame, p.frame.replace('~', '_0~'), p.alt].find((n) => n && frames[n]) || p.frame;
+const skin = (p) => [p.gate ? 'ygate' + (p.shut ? '_shut' : '') + '@' + (p.style || 'wood') : p.style ? p.frame + '@' + p.style : '', p.frame + (p.tag || ''), p.frame, p.frame.replace('~', '_0~'), p.alt].find((n) => n && frames[n]) || p.frame;
 for (const p of all.sort((a, b) => key(a) - key(b))) put(skin(p), p.x, p.y);
 if (flags.has('walk')) { g.fillStyle = 'rgba(220,30,30,0.35)'; for (const { p, map } of regs) { const s = solid(map); for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (s(x, y)) g.fillRect((p.x + x - X0) * 16, (p.y + y - Y0) * 16, 16, 16); } }
 if (flags.has('grid')) { g.strokeStyle = '#f0f'; for (const { p } of regs) g.strokeRect((p.x - X0) * 16 + 0.5, (p.y - Y0) * 16 + 0.5, p.w * 16, p.h * 16); }

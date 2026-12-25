@@ -4,7 +4,7 @@
 import json, os, sys
 from common import *
 import bell, stars, slime, icons
-V = 'v=xc5'      # 换过图就改这里（和 engine/gfx.js 的 ASSET_V 一样）
+V = 'v=bt1'      # 换过图就改这里（和 engine/gfx.js 的 ASSET_V 一样）
 fr = []
 def add(n, p, **m): fr.append((n, p, m))
 def mid(n, p): add(n, p, ax=p.w // 2, ay=p.h // 2)
