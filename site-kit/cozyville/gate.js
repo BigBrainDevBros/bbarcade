@@ -4,7 +4,7 @@
    - 已经登录（在首页或别的游戏里登过）：不出现登录页，直接取存档进城。
    - 没登录：盖一整屏登录页（用户名 + 密码，登录 / 注册），没有“先逛逛”的口子。
    - 进城以后退出登录、或者在别的页面退出了：先把进度交上去，再回到登录页。
-   - 进度在别的设备上更新了：停下这一页，让玩家刷新接着最新的玩。
+   - 进度在别的设备上更新了：停下这一页，让玩家刷新接着最新的玩；两边都有新进度的，摆出两份让他挑一份。
    - 游戏出了新版本：开着的页面顶上弹一张小卡，刷新前先把进度存好。版本号由 tools/add-cozyville.mjs 按文件内容算出来，
      写在 version.json 和页面头里（<meta name="cz-version">），两边不一样就是有新的。没有这个 meta 的页面（自己电脑上开的）不查。
    - 新来的先给自己起个名字：登录名可能是真名，不该自动让全镇都看见。
@@ -181,6 +181,35 @@
       mount(card); try { b.focus(); } catch (e) { /* 不管 */ }
     });
   }
+  /* 两边都有新进度：两张小牌子，挑一张接着玩。cloud-save.js 的 CZ.fork = { here, there, tab }。选好兑现 'here' / 'there' */
+  var LV = [0, 20, 60, 130, 240, 400, 620, 900, 1250, 1700, 2250, 2900, 3700, 4600, 5600, 6800, 8200, 9800, 11600, 13600, 16000, 18800, 22000, 25600, 29600, 34000, 38800, 44000, 49600, 55600]; /* 和游戏的 LEVELS 一样（tests/cozyville.mjs 对过） */
+  var PC = ['..##############..', '..#wwwwwwwwwwww#..', '..#wccccccccccw#..', '..#wcycccccgccw#..', '..#wccccccgggcw#..', '..#wcccccgggggw#..', '..#wggggggggggw#..', '..#wwwwwwwwwwww#..', '..##############..', '.#ssssssssssssss#.', '#ssssssswwssssssss', '.################.'];
+  var PHONE = ['.....########.....', '.....#wwwwww#.....', '.....#cccccc#.....', '.....#cycccc#.....', '.....#ccccgc#.....', '.....#cccggg#.....', '.....#ccgggg#.....', '.....#gggggg#.....', '.....#gggggg#.....', '.....#wwwwww#.....', '.....#wwsswc#.....', '.....########.....'];
+  var DEV_COL = { '#': '#2B2228', w: '#FFF4DF', s: '#E8D7B0', c: '#8FD0E8', y: '#F0A04B', g: '#6FA84F' };
+  function levelOf(xp) { var lv = 1; while (lv < LV.length && xp >= LV[lv]) lv++; return lv; }
+  function when(t) {
+    var d = new Date(t), n = new Date(), hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2), days = Math.round((new Date(n).setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
+    return Date.now() - t < 120000 ? '刚才' : (days <= 0 ? '今天 ' : days === 1 ? '昨天 ' : (d.getMonth() + 1) + '月' + d.getDate() + '日 ') + hm;
+  }
+  function forkCard(f) {
+    var card = el('div', 'cz-card cz-fork'); card.setAttribute('role', 'group'); card.setAttribute('aria-label', '接着哪一份进度');
+    var p = new Promise(function (done) {
+      card.appendChild(el('p', 'cz-note', f.tab ? '两个页面都玩过，接着哪一份？' : '两台设备都玩过，接着哪一份？'));
+      var row = el('div', 'cz-pair');
+      [['here', f.tab ? '这个页面' : '这台设备', PC], ['there', f.tab ? '另一个页面' : '别的设备', f.tab ? PC : PHONE]].forEach(function (it) {
+        var s = f[it[0]], b = el('button', 'cz-pick'); b.type = 'button'; b.dataset.pick = it[0];
+        b.appendChild(pixels(it[2], DEV_COL, 'cz-dev'));
+        b.appendChild(el('b', 'cz-pick-n', it[1]));
+        [['star', levelOf(s.xp) + ' 级'], ['coin', String(s.coins)], ['clock', when(s.at)]].forEach(function (l) { var i = el('span', 'cz-pick-l'); i.appendChild(icon(l[0])); i.appendChild(el('span', '', l[1])); b.appendChild(i); });
+        b.addEventListener('click', function () { row.querySelectorAll('button').forEach(function (x) { x.disabled = true; }); done(it[0]); });
+        row.appendChild(b);
+      });
+      card.appendChild(row);
+      card.appendChild(el('p', 'cz-sub', '只能接着一份，另一份不再用'));
+    });
+    return { card: card, picked: p };
+  }
+
   function waitCard(text) { var card = el('div', 'cz-card'); head(card); var p = el('p', 'cz-note cz-dots', text); card.appendChild(p); mount(card); }
 
   /* 起名字。first：垫在框里的（登录名，改不改随他，空着就用它）；没有就得自己填。
@@ -285,7 +314,11 @@
         if (shown) waitCard('正在取存档');
         return CZ.open();
       }).then(function (r) {
-        if (r && r.ok) return;
+        if (r && r.ok) {
+          if (!CZ.fork) return;
+          var c = forkCard(CZ.fork); mount(c.card); try { c.card.querySelector('button').focus(); } catch (e) { /* 不管 */ }
+          return c.picked.then(function (which) { CZ.keep(which); });
+        }
         shown = true;
         if (A.status !== 'in') return loop();
         return noteCard((r && r.error) || '存档没取回来，看看网络再试一次', '再试一次').then(loop);
@@ -355,11 +388,15 @@
     if (!started) return;
     if (CZ.state === 'taken' && !over) {
       if (verCard) verCard.hidden = true;
-      over = el('div', 'cz-over'); var card = el('div', 'cz-card');
-      card.appendChild(el('p', 'cz-note', '进度在别的设备上更新了。'));
-      var b = el('button', 'cz-btn'); b.type = 'button'; b.appendChild(el('span', '', '接着最新的玩'));
-      var row = el('div', 'cz-btns one'); row.appendChild(b); card.appendChild(row);
-      b.addEventListener('click', function () { root.location.reload(); });
+      over = el('div', 'cz-over'); var card, b;
+      if (CZ.fork) { var c = forkCard(CZ.fork); card = c.card; b = card.querySelector('button'); c.picked.then(function (which) { CZ.keep(which); root.location.reload(); }); }
+      else {
+        card = el('div', 'cz-card');
+        card.appendChild(el('p', 'cz-note', '进度在别的设备上更新了。'));
+        b = el('button', 'cz-btn'); b.type = 'button'; b.appendChild(el('span', '', '接着最新的玩'));
+        var row = el('div', 'cz-btns one'); row.appendChild(b); card.appendChild(row);
+        b.addEventListener('click', function () { root.location.reload(); });
+      }
       over.appendChild(card); doc.body.appendChild(over); try { b.focus(); } catch (e) { /* 不管 */ }
       ['keydown', 'keyup', 'pointerdown', 'mousedown', 'touchstart', 'wheel'].forEach(function (t) { over.addEventListener(t, function (e) { e.stopPropagation(); }); });
     }

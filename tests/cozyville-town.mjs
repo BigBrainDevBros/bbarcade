@@ -1068,6 +1068,17 @@ section('两台设备同时开着：东西不会变多，也不会没了');
   x.crash(); y.crash(); const z = await openPage(u2, device()); await run(5000);
   ok(mine('cz_gifts', u2).reduce((n, g) => n + g.n, 0) === 50 && inv(z, 'wood') === 350, '两台各捐一次：账上 50，背包也只少 50');
   await z.quit();
+  /* 挑旧一点的那份：岔开以后别处挂的单、捐的东西照样扣，不会变多 */
+  const u3 = seed('双机挑', RICH), d1 = device(), o1 = await openPage(u3, d1); await o1.CZ.flush(); await run(400000); const o2 = await openPage(u3, device());
+  await later(o2.b.market.list('turnip', 60, 1)); await later(o2.b.town.donate('wood', 30)); await run(200000); await o2.CZ.flush();
+  ok(inv(o2, 'turnip') === 0 && S.tables.cz_ops.filter((x) => x.uid === u3).every((x) => x.acked), '一台挂了单、捐了木头，账也销了');
+  await later(o1.b.act({ type: 'set_name', name: '挑这份', quiet: true })); await o1.CZ.flush();
+  ok(o1.CZ.state === 'taken' && o1.CZ.fork, '另一台停下来，摆出两份'); o1.CZ.keep('here'); o1.crash(); o2.crash();
+  const o3 = await openPage(u3, d1); await run(130000);
+  ok(o3.st.name === '挑这份' && inv(o3, 'turnip') === 0 && inv(o3, 'wood') === 370 && mine('cz_listings', u3, 'seller').reduce((n, l) => n + l.qty, 0) === 60, '挑了旧一点的那份：挂着的 60 个、捐掉的 30 根都从背包里扣了');
+  await o3.quit(); const o4 = await openPage(u3, device()); await run(130000);
+  ok(inv(o4, 'turnip') === 0 && inv(o4, 'wood') === 370 && !JSON.parse(o4.CZ.storage.getItem('town.ops.v1')).since, '再开一次也不会扣第二遍');
+  await o4.quit();
 }
 section('连点');
 {

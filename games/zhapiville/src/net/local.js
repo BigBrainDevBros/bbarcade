@@ -129,7 +129,7 @@ export function createLocal(opts = {}) {
     }
     return { ok: false };
   }
-  const ops = createOps({ store, P, commit, apply: applyOp });
+  const ops = createOps({ store, P, commit, apply: applyOp, clock });
 
   // ---- 动作排队：一个跑完再跑下一个（本地虽然是同步的，也照联网的样子排，行为一致）
   let chain = Promise.resolve();

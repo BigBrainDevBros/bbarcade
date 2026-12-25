@@ -317,9 +317,10 @@ export function createLive(opts) {
     dropListings();
     return r;
   }
-  /** 库里做成了、还没销账的 */
-  async function openOps() {
-    const rows = (await q(T('cz_ops').select('op,kind,res').eq('uid', uid).eq('acked', false).order('at').limit(200))) || [];
+  /** 库里做成了、还没销账的；since：从那一刻起的全都要，销过账的也算（往前多看五分钟，两边的钟不一定一样准） */
+  async function openOps(since) {
+    const all = T('cz_ops').select('op,kind,res').eq('uid', uid);
+    const rows = (await q((since ? all.gte('at', new Date(since - 300000).toISOString()) : all.eq('acked', false)).order('at').limit(since ? 1000 : 200))) || [];
     return rows.map((r) => ({ op: String(r.op), kind: String(r.kind), res: r.res && typeof r.res === 'object' ? r.res : null }));
   }
   async function ackOps(ops) { if (ops.length) await q(db.rpc('cz_ack', { p_ops: ops.slice(0, 300) })); }
