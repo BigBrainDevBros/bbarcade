@@ -19,5 +19,6 @@
    menu：右上角三道杠打开的那张，一格一个大图标。
    村长（面板名 mayor）和交情（面板名 bonds）的位置在 book.js 里留好了：谁用这两个名字 registerPanel，翻页签上就自己多出来。
    village：村庄成长。左上角今天活动的小图标、活动的画（fest 面板）、集市棚换东西（swap 面板）、修好一项时的横幅、留言板上那一行。
+   mayor：村长。一个面板（公告、投票、这一周的小活动），留言板上一行，投票那两天左上角一只小票箱，换人和贴公告时一条横幅。
    不是面板的共用文件（info.js、fishcard.js、sheet2d.js、letter.js、opening.js）不登记，谁用谁 import。 */
-export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'settings', 'menu', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite', 'xmas', 'chat', 'pet', 'party', 'lux', 'toll', 'today', 'way', 'lessons', 'story', 'post', 'keys', 'place', 'map', 'village'];
+export const PARTS = ['market', 'cook', 'fishing', 'look', 'notice', 'settings', 'menu', 'account', 'help', 'guide', 'crafts', 'travel', 'project', 'rank', 'social', 'invite', 'xmas', 'chat', 'pet', 'party', 'lux', 'toll', 'today', 'way', 'lessons', 'story', 'post', 'keys', 'place', 'map', 'village', 'mayor'];

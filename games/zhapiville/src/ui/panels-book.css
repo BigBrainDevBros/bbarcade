@@ -24,7 +24,7 @@
 
 /* 一页里有几张：标签就摆在标题的位置，不再另占一行 */
 .tn-bk-head { align-items: flex-end; padding-bottom: 0; }
-.tn-bk-head > .tn-picon, .tn-bk-head > .tn-ptitle { display: none; }
+.tn-bk-head > .tn-picon, .tn-bk-head > .tn-my-pic, .tn-bk-head > .tn-ptitle { display: none; }
 .tn-bk-head > .tn-pcoins, .tn-bk-head > .tn-pclose { align-self: flex-start; }
 .tn-bk-subs.tn-tabs { margin: 0; }
 .tn-bk-subs .tn-tab { position: relative; }
