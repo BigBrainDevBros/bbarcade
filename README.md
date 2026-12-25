@@ -78,6 +78,8 @@ node tests/run.mjs <拼好的文件夹> <装有 jsdom 的 node_modules>
 | `supabase/cozyville-town.sql` | “城里只有真人”用的表和规矩（`cz_players`、`cz_listings`、`cz_sales`、`cz_stalls`、`cz_gifts`、`cz_notes`、`cz_signs`、`cz_helps`、`cz_wild`，函数 `cz_buy`、`cz_towns`），已在 faceoff 项目里执行（迁移名 `cozyville_town_real_players`）。文件开头写了怎么撤销。 |
 | `supabase/zhapiville-long-names.sql`、`supabase/bb-rename.sql` | 名字最长 24 个字；全站一个用户名，自己能改（函数 `bb_rename`，30 天 3 次，旧名字替原主人留 30 天）。按这个顺序在 `zhapiville-names.sql` 之后跑，**先跑脚本再发网页**。各有一份 `-undo.sql`。 |
 | `tests/bb-rename.sql`、`tests/rename.mjs` | 改名的检查：前一个只在本机的 Postgres 上跑（跑完自动回滚），后一个用假的 Supabase 走一遍首页、《长明》和镇上的改名。 |
+| `supabase/bb-merge.sql` | 合并账号：两个号都用密码登录过才能并，三个游戏的进度合到留下的那个号，30 天内能退回。在 `bb-rename.sql` 之后跑，**先跑脚本再发网页**；没跑的时候首页会说“还没开通”，别的不受影响。撤销用 `bb-merge-undo.sql`（两张记录表留着，免得丢了退路）。 |
+| `tests/bb-merge.sql`、`tests/merge.mjs` | 合并账号的检查：前一个只在本机的 Postgres 上跑（跑完自动回滚），后一个用假的 Supabase 把首页面板从头走到尾：`node tests/merge.mjs <网站文件夹> <node_modules> [FaceOff 的 src/meta]`。 |
 | `tests/cozyville-town.mjs`、`tests/fake-cz-db.js` | 联网那一面的检查（230 项，用一个照着 SQL 写的假数据库，模拟几个玩家）：`node tests/cozyville-town.mjs games/zhapiville`。不用 jsdom。 |
 
 对游戏页面的改动只有四处，都由 add-cozyville.mjs 在网站那一份上做，原页面不动；页面以后改了、找不到原文，工具会停下来报是哪一处：

@@ -15,6 +15,10 @@
      BB.auth.signIn(name, pass) / signUp(name, pass) → Promise<{ ok, error }>，error 是可以直接给玩家看的话
      BB.auth.rename(name) → Promise<{ ok, name, error }>：改用户名（supabase/bb-rename.sql）。账号编号和密码不变，存档都在；三个游戏一起换
      BB.auth.was      上一次改名之前的用户名，没改过是 ''
+     合并账号（supabase/bb-merge.sql；现在登录的这个号留下，另一个并进来）：
+       BB.auth.mergeLook(name, pass) → { ok, ticket, mine, theirs, busy }：用另一个号的密码登录一下，看两边各有什么，什么都不改
+       BB.auth.merge(ticket, { house, run }) → { ok, id, mine, gone }；busy 时 code === 'busy'
+       BB.auth.mergeList() → [{ id, name, at, until }]；BB.auth.mergeBack(id, 真的退吗) → { ok, name }
      BB.auth.signOut() → Promise
      BB.auth.nameError(name) → 用户名不合规时返回原因，合规返回 '' */
 (function (root) {
@@ -84,7 +88,7 @@
     if (c === 'weak_password') return '密码太短，至少 6 位';
     if ((e && e.status === 429) || /rate limit/i.test(c + raw)) return '操作太频繁，过一会儿再试';
     if (c === 'signup_disabled') return '服务器暂时关闭了注册';
-    if (c === 'user_banned') return '这个账号被停用了';
+    if (c === 'user_banned') return '这个账号停用了，或者已经并进别的账号里';
     if (isNet(e)) return '连不上账号服务器。可以先不登录照常玩，稍后再试。';
     return '服务器返回了错误：' + (raw || c || (e && e.status) || '未知');
   }
@@ -94,6 +98,7 @@
     A.nameAllowed = function () { return Promise.resolve(null); };
     A.signIn = A.signUp = function () { return Promise.resolve(fail('账号服务没有加载出来，刷新页面再试。', 'off')); };
     A.rename = function () { return Promise.resolve(fail('账号服务没有加载出来，刷新页面再试。', 'off')); };
+    A.mergeLook = A.merge = A.mergeBack = A.rename; A.mergeList = function () { return Promise.resolve([]); };
     A.signOut = function () { return Promise.resolve(); };
     readyDone();
     return;
@@ -191,6 +196,38 @@
     }, function () { return fail('没连上，名字还没改，等会儿再试', 'net'); });
   };
   function day(t) { var d = new Date(t); return isNaN(d) ? '过几天' : (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; }
+
+  /* ---- 合并账号 ----
+     另一个号用一个只活在内存里的连接登录：不碰这台设备现在的登录，拿到一次性的条子就退掉 */
+  var MWHY = { auth: '登录过期了，重新登录一次再来', fresh: '再输一次那个号的密码', used: '等得太久了，重新来一次', self: '这就是现在登录的号，换另一个', dev: '开发者的号不能合并', banned: '停用的号不能合并', merged: '这个号已经并过了',
+    often: '30 天里最多合并 3 次，过些天再来', busy: '有一边还开着游戏。都关掉，等一分钟再点', broken: '有一份存档读不出来，没敢动。请告诉站长', late: '过了 30 天，退不回了', none: '没有这一次合并', order: '先退后来并的那一个' };
+  function call(c, fn, args) {
+    return Promise.resolve(c.rpc(fn, args || {})).then(function (r) {
+      if (r.error) return fail(isNet(r.error) || r.status === 0 ? '没连上，等会儿再试' : r.status === 404 || codeOf(r.error) === 'PGRST202' ? '合并还没开通，过一阵再来' : message(r.error), isNet(r.error) || r.status === 0 ? 'net' : codeOf(r.error));
+      var d = r.data || {};
+      return Array.isArray(d) || d.ok ? d : Object.assign(fail(MWHY[d.code] || '没成，再试一次', d.code), { busy: d.busy });
+    }, function () { return fail('没连上，等会儿再试', 'net'); });
+  }
+  A.mergeLook = function (name, pass) {
+    name = cleanName(name);
+    if (!A.user) return Promise.resolve(fail(MWHY.auth, 'auth'));
+    if (nameError(name) || !pass) return Promise.resolve(fail('用户名或密码不对', 'invalid_credentials'));
+    var c = lib.createClient(cfg.url, cfg.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'bb.merge' }, global: { fetch: fetchT } });
+    var into = function (k) {
+      return c.auth.signInWithPassword({ email: emailFor(name, k), password: String(pass) }).then(function (r) {
+        if (!r.error) return String(r.data.user.id) === A.user.id ? fail(MWHY.self, 'self') : { ok: true };
+        return codeOf(r.error) === 'invalid_credentials' && k + 1 < cfg.domains.length ? into(k + 1) : fail(message(r.error), codeOf(r.error));
+      }, function (e) { return fail(message(e), codeOf(e)); });
+    };
+    return into(0).then(function (r) { return r.ok ? call(c, 'bb_merge_offer') : r; }).then(function (r) {
+      var bye = c.auth.signOut({ scope: 'local' }).then(function () {}, function () {});
+      if (!r.ok) return bye.then(function () { return r; });
+      return bye.then(function () { return call(sb, 'bb_merge_look', { p_ticket: r.ticket }); }).then(function (x) { return x.ok ? Object.assign({ ticket: r.ticket }, x) : x; });
+    });
+  };
+  A.merge = function (ticket, choices) { return call(sb, 'bb_merge', { p_ticket: ticket, p_choices: choices || {} }); };
+  A.mergeList = function () { return call(sb, 'bb_merge_list').then(function (d) { return Array.isArray(d) ? d : []; }); };
+  A.mergeBack = function (id, sure) { return call(sb, 'bb_merge_back', { p_id: id, p_do: !!sure }); };
 
   /* 只退出这台设备上的 bbarcade；不动这个账号在别处（比如 FaceOff）的登录 */
   A.signOut = function () {
