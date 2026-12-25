@@ -20,10 +20,16 @@ select pg_temp.ck((select p.data = w.data and p.updated_at = w.updated_at from p
 select pg_temp.ck(pg_temp.go('00000000-0000-4000-8000-000000000002', 'luffy') ->> 'code' = 'taken', '旧名字替原主人留着，别人改不成它');
 do $$ begin perform pg_temp.reg('00000000-0000-4000-8000-000000000003', 'LUFFY'); raise exception 'no' using errcode = 'P0001'; exception when unique_violation then raise notice '✓ 旧名字别人也注册不了'; end $$;
 select pg_temp.ck(pg_temp.go('00000000-0000-4000-8000-000000000002', '草帽小子LUFFY') ->> 'code' = 'taken', '有人在用的名字改不成，不分大小写');
-select pg_temp.ck(pg_temp.go('00000000-0000-4000-8000-000000000002', n) ->> 'code' = 'bad', '写法不对：' || n) from unnest(array['x', 'a b', 'a-b', repeat('x', 25), '😀😀', '']) n;
+select pg_temp.ck(pg_temp.go('00000000-0000-4000-8000-000000000002', n) ->> 'code' = 'bad', '写法不对：' || n) from unnest(array['a--b', '-a', 'a.', 'a/b', '·', repeat('x', 25), '😀😀', '  ']) n;
+select pg_temp.ck(public.bb_name_good(n), '写法行：' || n) from unnest(array['鱼', 'x', 'Big Brain Pro', '阿·满', 'a-b', 'v1.2', repeat('镇', 24)]) n;
+select pg_temp.ck(public.bb_name_trim(E' \u3000Big \u00a0 Brain\tPro ') = 'Big Brain Pro', '多余的空格并成一个');
+select pg_temp.ck(pg_temp.go('00000000-0000-4000-8000-000000000002', n) ->> 'code' = 'taken', '只和别人差个间隔也不行：' || n) from unnest(array['草帽小子 Luffy', '草帽·小子-luffy', 'Luf fy']) n;
+do $$ begin perform pg_temp.reg('00000000-0000-4000-8000-000000000003', '草帽 小子 Luffy'); raise exception 'no' using errcode = 'P0001'; exception when unique_violation then raise notice '✓ 注册也一样'; end $$;
+select pg_temp.ck(pg_temp.go('00000000-0000-4000-8000-000000000002', 'D.E V') ->> 'code' = 'name', '绕着写的 DEV 也不行');
 select pg_temp.ck(pg_temp.go('00000000-0000-4000-8000-000000000002', 'DEV') ->> 'code' = 'name', 'DEV 留给开发者');
 insert into public.cz_words (k, kind, scope) select left(md5(l.cs), 10), 'a', 'n' from public.cz_letters(public.cz_plain('zzbadzz'), 'r') l on conflict do nothing;
 select pg_temp.ck(pg_temp.go('00000000-0000-4000-8000-000000000002', 'my_ZzBadZz_name') ->> 'code' = 'name', '屏蔽词照样拦');
+select pg_temp.ck(pg_temp.go('00000000-0000-4000-8000-000000000002', 'zz.b-a d·z z') ->> 'code' = 'name', '屏蔽词拆开写也拦');
 select pg_temp.ck(pg_temp.go('00000000-0000-4000-8000-000000000001', '草帽小子Luffy') ->> 'ok' = 'true' and (select count(*) = 1 from public.bb_renames), '没变就不算一次');
 select pg_temp.ck(pg_temp.go('00000000-0000-4000-8000-000000000001', 'luffy') ->> 'ok' = 'true', '原主人能改回去');
 select pg_temp.ck(pg_temp.go('00000000-0000-4000-8000-000000000001', 'LUFFY') ->> 'ok' = 'true', '只改大小写也行');

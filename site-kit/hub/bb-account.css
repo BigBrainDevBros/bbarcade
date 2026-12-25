@@ -74,3 +74,61 @@
 .bb-pen svg { width: 1.2rem; height: 1.2rem; }
 .bb-pen:hover, .bb-pen:focus-visible { color: var(--bulb, #ffc04a); box-shadow: inset 0 0 0 2px var(--bulb, #ffc04a); outline: none; }
 #bb-rename { margin-top: 1rem; }
+
+/* 合并账号 */
+.bb-two { display: grid; grid-template-columns: 1.35fr 1fr; gap: .6rem; }
+.bb-two .btn { padding-inline: .6em; letter-spacing: .12em; text-indent: .12em; white-space: nowrap; }
+.bb-two .btn svg { width: 1.35em; height: 1.35em; flex: none; }
+.bb-panel.wide { width: min(31rem, calc(100vw - 1.4rem)); max-height: calc(100vh - 5.2rem); overflow-y: auto; }
+.bb-bar { display: flex; align-items: center; gap: .3rem; margin: -.35rem 0 .7rem -.5rem; }
+.bb-bar .bb-pen { align-self: center; margin: 0; }
+.bb-panel h2 { margin: 0; font: 400 1.35rem/1.2 var(--f-display, 'ZCOOL QingKe HuangYou', 'PingFang SC', 'Microsoft YaHei', sans-serif); letter-spacing: .12em; color: #ffe9b4; }
+.bb-join { display: flex; align-items: center; justify-content: center; gap: .9rem; margin: .5rem 0 .9rem; }
+.bb-join .bb-token, .bb-card .bb-token, .bb-past .bb-token { cursor: default; pointer-events: none; }
+.bb-join .bb-token { width: 3.6rem; height: 3.6rem; font-size: 1.55rem; }
+.bb-into { display: grid; place-items: center; color: var(--bulb, #ffc04a); } .bb-into svg { width: 1.6rem; height: 1.6rem; }
+.bb-join .bb-into { animation: bb-slide 1.5s ease-in-out infinite; }
+@keyframes bb-slide { 50% { transform: translateX(-.35rem); } }
+.bb-token.bb-empty { box-shadow: none; background: none; border: 2px dashed rgba(167, 168, 200, .5); }
+/* 要并进来的那枚：银的 */
+.bb-token.in.dull { color: #2b3048; text-shadow: 0 1px 0 rgba(255, 255, 255, .55); background-color: #aab0cc;
+  background-image: radial-gradient(circle at 36% 30%, #fbfcff 0, #ccd1e6 34%, #9aa0c0 62%, rgba(154, 160, 192, 0) 63%), repeating-conic-gradient(#5d6387 0 5deg, #cfd4ea 5deg 10deg);
+  box-shadow: 0 0 0 2px #05050d, inset 0 0 0 1px rgba(30, 34, 60, .5), 0 .3rem 0 #3e4366, 0 .3rem 1.2rem rgba(150, 160, 210, .3); }
+.bb-cards { display: grid; grid-template-columns: minmax(0, 1fr) 1.6rem minmax(0, 1fr); align-items: stretch; gap: .35rem; }
+.bb-cards.one { grid-template-columns: minmax(0, 1fr); max-width: 19rem; margin-inline: auto; }
+.bb-card { display: flex; flex-direction: column; min-width: 0; padding: .95rem .85rem .85rem; border-radius: .9rem; background: #0a0b17; box-shadow: inset 0 0 0 2px var(--rule, #2c2f52); }
+.bb-card.mine { box-shadow: inset 0 0 0 2px var(--bulb, #ffc04a), 0 0 1.5rem rgba(255, 176, 60, .16); }
+.bb-card header { display: grid; justify-items: center; gap: .1rem; margin-bottom: .7rem; text-align: center; }
+.bb-card header .bb-token { margin-bottom: .55rem; }
+.bb-card header b { max-width: 100%; overflow-wrap: anywhere; font: 400 1.15rem/1.25 var(--f-display, 'ZCOOL QingKe HuangYou', 'PingFang SC', 'Microsoft YaHei', sans-serif); letter-spacing: .05em; color: var(--text, #efeefb); }
+.bb-card.mine header b { color: #ffe9b4; }
+.bb-card header small, .bb-past small { font-size: .74rem; letter-spacing: .06em; color: var(--dim, #a7a8c8); }
+.bb-card ul { list-style: none; margin: 0 0 auto; padding: 0; }
+.bb-card li { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: .55rem; padding: .5rem 0; border-top: 1px solid var(--rule, #2c2f52); }
+.bb-g { color: var(--bulb, #ffc04a); } .bb-g svg { display: block; width: 1.4rem; height: 1.4rem; } .bb-card.theirs .bb-g { color: #b9bedb; }
+.bb-n { display: flex; justify-content: space-between; gap: .5rem; font-size: .92rem; line-height: 1.55; font-variant-numeric: tabular-nums; color: var(--text, #efeefb); }
+.bb-n i { font-style: normal; font-size: .8rem; line-height: 1.8; color: var(--dim, #a7a8c8); }
+.bb-none { margin: 0 0 auto; padding: .8rem 0; border-top: 1px solid var(--rule, #2c2f52); text-align: center; font-size: .86rem; color: var(--dim, #a7a8c8); }
+.bb-pick { appearance: none; display: flex; align-items: center; justify-content: center; gap: .4rem; width: 100%; min-height: 2.5rem; margin-top: .55rem; padding: .3rem .4rem; border: 0; border-radius: .7rem; cursor: pointer; color: var(--dim, #a7a8c8); background: rgba(255, 255, 255, .03); box-shadow: inset 0 0 0 2px var(--rule, #2c2f52);
+  font: 500 .84rem/1.2 var(--f-body, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif); transition: color .14s ease, box-shadow .14s ease, background-color .14s ease; }
+.bb-pick svg { flex: none; width: 1.15rem; height: 1.15rem; }
+.bb-pick:hover { color: var(--text, #efeefb); }
+.bb-pick:focus-visible { outline: 2px solid var(--text, #efeefb); outline-offset: 2px; }
+.bb-pick[aria-checked="true"] { color: #1a1203; background: var(--bulb, #ffc04a); box-shadow: inset 0 .1em 0 rgba(255, 255, 255, .5), 0 0 1rem rgba(255, 176, 60, .3); }
+.bb-hint.warn { margin-top: .45rem; color: #ffcf8a; } .bb-hint.big { font-size: .95rem; color: var(--text, #efeefb); }
+.bb-past { list-style: none; margin: 1.1rem 0 0; padding: .4rem 0 0; border-top: 1px solid var(--rule, #2c2f52); }
+.bb-past li { display: flex; align-items: center; gap: .8rem; padding: .5rem 0 0; }
+.bb-past .bb-token { width: 2.3rem; height: 2.3rem; font-size: 1rem; } .bb-past li > span:nth-child(2) { flex: 1; min-width: 0; }
+.bb-past b { display: block; font-weight: 500; overflow-wrap: anywhere; color: var(--text, #efeefb); }
+.bb-past .btn { width: auto; min-height: 2.3rem; margin: 0; font-size: .9rem; }
+/* 合好了：银币滑过来，叠进金币里 */
+.bb-join.done { gap: 0; margin-top: .8rem; } .bb-join.done .bb-token.dull { z-index: 0; margin-left: -3.6rem; animation: bb-in .7s cubic-bezier(.5, 0, .3, 1) both; } .bb-join.done .bb-token.in:first-child { z-index: 1; animation: bb-glow .5s .6s ease-out; }
+.bb-join.apart { gap: 1.3rem; }
+@keyframes bb-in { from { transform: translateX(5.5rem) rotate(200deg); } } @keyframes bb-glow { 40% { transform: scale(1.14); } }
+.bb-panel h2.bb-ok { margin: 0 0 .9rem; text-align: center; }
+.bb-n i { white-space: nowrap; } .bb-n { white-space: nowrap; }
+.bb-panel.wide .bb-hint { margin-top: .5rem; } .bb-panel.wide .bb-hint + .bb-hint { margin-top: .15rem; }
+.bb-panel.wide > .btn.go { margin-top: .9rem; position: sticky; bottom: 0; z-index: 2; }
+@media (max-width: 30rem) { .bb-panel.wide { padding-inline: .8rem; } .bb-cards { grid-template-columns: minmax(0, 1fr) 1.1rem minmax(0, 1fr); gap: .2rem; } .bb-cards .bb-into svg { width: 1.1rem; } .bb-card { padding: .8rem .6rem .6rem; } .bb-card li { grid-template-columns: 1.15rem minmax(0, 1fr); gap: .4rem; } .bb-g svg { width: 1.15rem; height: 1.35rem; } .bb-n { gap: .3rem; font-size: .86rem; } .bb-n i { font-size: .74rem; } .bb-pick { font-size: .78rem; } }
+.bb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .bb-join .bb-into, .bb-join.done .bb-token { animation: none !important; } }
