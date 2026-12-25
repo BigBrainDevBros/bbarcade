@@ -111,7 +111,7 @@
             <button type="button" role="tab" data-t="up" aria-selected="${up}">注册${stroke}</button>
           </div>
           <form id="g-form" novalidate>
-            <label class="g-field">${IC.who}<input id="g-name" name="username" type="text" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" aria-label="用户名" placeholder="${up ? '起个用户名' : '用户名'}"></label>
+            <label class="g-field">${IC.who}<input id="g-name" name="username" type="text" maxlength="24" autocomplete="username" autocapitalize="off" spellcheck="false" aria-label="用户名" placeholder="${up ? '起个用户名' : '用户名'}"></label>
             <label class="g-field">${IC.lock}<input id="g-pass" name="password" type="password" maxlength="72" autocomplete="${up ? 'new-password' : 'current-password'}" aria-label="密码" placeholder="${up ? '密码，至少 6 位' : '密码'}"></label>
             ${up ? `<label class="g-field">${IC.tick}<input id="g-again" name="password2" type="password" maxlength="72" autocomplete="new-password" aria-label="再输一次密码" placeholder="再输一次密码"></label>` : ''}
             <p class="g-err" id="g-err" role="alert"></p>
@@ -164,6 +164,16 @@
   function watch(uid) {
     const had = hasToken();
     let gone = false;
+    /* 别的设备也演过：停下来挑一局。这台没往下演过的、那一局在别处已经收场的，不用问，直接接上最新的 */
+    N.onFork = async c => {
+      if (gone || N.race) return;
+      UI.closeAll();
+      const k = c.ended || c.idle ? 'account' : await showChoice(c);
+      if (gone || !k) return;
+      N.pickRun(c, k === 'guest' ? 'here' : 'there');
+      if (k === 'guest') return lift();
+      gone = true; showWait('正在取你的存档'); CM.store.set = () => {}; CM.reload();
+    };
     const bye = async () => {
       if (gone) return; gone = true;
       /* 在别处退出的：这一局先存在这台设备上，net-bb.js 会替这个账号收起来，下次登录放回去 */

@@ -5,6 +5,8 @@
    - 回信丢了：马上按 op 查一次，做成了就照结果补算；
    - 关了页面、换了设备、存档没存成：下次进来，库里还没销账的照样补算；
    - 补算过的 op 跟背包写在同一份存档里（town.ops.v1），再看到也不会算第二遍。
+   - 两台设备各玩了一阵、玩家挑了旧一点的那份接着玩（cloud-save.js 的 CZ.keep）：存档里带着 since（从哪一刻岔开的），
+     那以后库里做成的事，别处销过账的也要在这份背包里算一遍，不然挂出去的东西背包里还在。past 是最近销过账的，免得算两遍。
    没联网时（town-solo.js 没有 openOps）没有丢回信这回事，直接做、直接算。
 
    ctx: { store, P, commit() → 云存档存成功了吗, apply(kind, res, args) → { ok } | { ok:false, error } }
@@ -21,19 +23,22 @@ export function newOp() {
   return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
 }
 
-export function createOps({ store, P, commit, apply }) {
+export function createOps({ store, P, commit, apply, clock = Date.now }) {
   const live = typeof P.openOps === 'function';
-  const read = () => { const b = store.get(OPS_KEY); return b && Array.isArray(b.done) ? b.done.filter((x) => typeof x === 'string') : []; };
-  let done = read();                       // 算进背包了、库里还没销账的
+  const kept = store.get(OPS_KEY) || {}, strs = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []);
+  let done = strs(kept.done);              // 算进背包了、库里还没销账的
+  let past = strs(kept.past);              // 最近销过账的（只记前 12 位，省地方）
+  let since = kept.since > 0 ? +kept.since : 0;   // 这份存档是从哪一刻岔开的（0 = 没岔开）
   const counted = new Set(done);           // 这一页算过的全部（销了账也记着：晚到的旧名单里可能还有它）
   let unsure = false;                      // 有一件没问清楚成没成：下次先对账再做新的
   let skipAll = false;                     // 清档重来：以前没销的账一律不补算
-  const save = () => store.set(OPS_KEY, { done });
+  const save = () => store.set(OPS_KEY, since ? { done, past, since } : { done, past });
+  const known = (op) => counted.has(op) || past.includes(op.slice(0, 12));
   const mark = (op) => { counted.add(op); if (!done.includes(op)) { done.push(op); if (done.length > 300) done = done.slice(-300); } save(); };
 
   /** 算一笔进背包。算过的直接当成功 */
   function settleOne(op, kind, res, args) {
-    if (counted.has(op)) return { ok: true };
+    if (known(op)) return { ok: true };
     const r = apply(kind, res, args);
     if (r && r.ok) mark(op);
     return r || { ok: false };
@@ -46,16 +51,19 @@ export function createOps({ store, P, commit, apply }) {
     if (!(await commit())) return;
     try { await P.ackOps(ops); } catch (e) { return; }   // 没销掉：下次再销
     done = done.filter((x) => !ops.includes(x));
+    past = past.concat(ops.map((x) => x.slice(0, 12))).slice(-200);
     save();
   }
 
   /** 和库里对一遍账：没算过的补算。连不上就抛错 */
   async function catchUp() {
-    const rows = (await P.openOps()) || [];
+    const rows = (await P.openOps(since)) || [];
+    let left = 0;
     for (const r of rows) {
       if (skipAll) { mark(r.op); continue; }
-      if (r.res && r.res.ok) settleOne(r.op, r.kind, r.res, null);
+      if (r.res && r.res.ok && !settleOne(r.op, r.kind, r.res, null).ok) left++;
     }
+    if (since && (!left || clock() - since > 48 * 3600000)) { since = 0; save(); }
     skipAll = false;
     unsure = false;
     return rows;
@@ -94,6 +102,6 @@ export function createOps({ store, P, commit, apply }) {
     /** 隔一阵、刚进来时：对一遍账，再把存好了的销掉 */
     async settle() { if (!live) return; try { await catchUp(); } catch (e) { /* 没连上：下次再对 */ } await ack(); },
     /** 清档重来：以前做的事都不再补算 */
-    reset() { skipAll = live; done = []; save(); },
+    reset() { skipAll = live; done = []; since = 0; save(); },
   };
 }

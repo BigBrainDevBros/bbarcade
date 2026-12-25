@@ -109,7 +109,7 @@ export function createChat({ P, getState, ls = deviceStore() }) {
     const j = JSON.parse((ls && ls.getItem(LS_KEY)) || 'null');
     if (j && j.u === me) {
       for (const r of ROOMS) if (Number.isInteger(j[r]) && j[r] >= 0) mark[r] = j[r];
-      for (const [k, v] of Object.entries(j.mute || {})) if (UUID.test(k)) mutes.set(k, String(v).slice(0, 16));
+      for (const [k, v] of Object.entries(j.mute || {})) if (UUID.test(k)) mutes.set(k, String(v).slice(0, 24));
     }
   } catch (e) { /* 坏了就当没记 */ }
   function keep() { try { if (ls) ls.setItem(LS_KEY, JSON.stringify({ u: me, all: mark.all, town: mark.town, mute: Object.fromEntries(mutes) })); } catch (e) { /* 隐私模式 */ } }
@@ -265,7 +265,7 @@ export function createChat({ P, getState, ls = deviceStore() }) {
     watch(room) { const was = watching; watching = ROOMS.includes(room) ? room : null; readNow(); if (watching && !was && !live) soon(0); },
     send,
     waitMs: () => Math.max(0, nextAt - Date.now()),
-    mute(uid, name) { if (!UUID.test(String(uid)) || uid === me) return; mutes.set(String(uid), String(name || '邻居').slice(0, 16)); while (mutes.size > 100) mutes.delete(mutes.keys().next().value); keep(); fire([]); },
+    mute(uid, name) { if (!UUID.test(String(uid)) || uid === me) return; mutes.set(String(uid), String(name || '邻居').slice(0, 24)); while (mutes.size > 100) mutes.delete(mutes.keys().next().value); keep(); fire([]); },
     unmute(uid) { if (mutes.delete(String(uid))) { keep(); fire([]); } },
     muted: () => Array.from(mutes, ([uid, name]) => ({ uid, name })),
     onChange(fn) { subs.add(fn); return () => subs.delete(fn); },

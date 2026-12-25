@@ -122,7 +122,7 @@ export function setLook(st, a, now, ev) {
   ev.push({ type: 'look' });
 }
 
-/** 名字清洗：去掉首尾空白和控制字符，1..12 个字。返回清洗后的名字或 ''。 */
+/** 名字清洗：去掉首尾空白和控制字符，1..24 个字。返回清洗后的名字或 ''。 */
 export function cleanName(name) {
   if (typeof name !== 'string') return '';
   // eslint-disable-next-line no-control-regex
@@ -135,7 +135,7 @@ export function cleanName(name) {
 
 export function setName(st, a, now, ev) {
   const s = cleanName(a.name);
-  if (!s) deny('bad_name', '名字要 1 到 12 个字，不能有特殊符号');
+  if (!s) deny('bad_name', '名字要 1 到 24 个字，不能有特殊符号');
   st.name = s;
   ev.push({ type: 'name', name: s });
 }

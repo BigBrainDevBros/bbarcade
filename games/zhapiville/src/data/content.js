@@ -188,7 +188,7 @@ export const LIMITS = {
   stack: 9999,         // 一种东西最多攒这么多
   perAction: 99,       // 一次买 / 卖 / 做饭最多这么多
   coins: 99999999,
-  name: 12,            // 名字最多 12 个字
+  name: 24,            // 名字最多 24 个字
 };
 
 export const LOOK = { skin: 4, hair: 8, hairStyle: 4, shirt: 8, pants: 6, hat: 5 }; // 每项可选个数（0..n-1）；hat 另外可以是 -1（不戴）

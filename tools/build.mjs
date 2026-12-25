@@ -57,8 +57,10 @@ const PATCHES = {
   /* ---------- 《长明》 ---------- */
   'changming/net.js': [
     { name: '有 bbarcade 的云就用它，没有才用 Claude 页面的服务', done: 'root.BB.cloud', find: 'const cl = root.claude;', to: 'const cl = (root.BB && root.BB.cloud) || root.claude;' },
+    { name: '艺名最长 24 个字（和用户名一样）', done: '.trim().slice(0, 24);', find: ".trim().slice(0, 12);", to: '.trim().slice(0, 24);' },
   ],
   'changming/ui.js': [
+    { name: '戏牌里的艺名最长 24 个字', done: 'id="pf-name" maxlength="24"', find: 'id="pf-name" maxlength="12"', to: 'id="pf-name" maxlength="24"' },
     { name: '开场的账号小牌可以换', done: 'if (UI.chipHTML) return UI.chipHTML();', find: 'function chipHTML() {\n', to: 'function chipHTML() {\n    if (UI.chipHTML) return UI.chipHTML();\n' },
     { name: '戏牌里的账号说明可以换', done: 'if (UI.accountNote) return UI.accountNote();', find: 'function accountNote() {\n', to: 'function accountNote() {\n    if (UI.accountNote) return UI.accountNote();\n' },
     { name: '戏牌可以换成带登录的', done: 'if (UI.showProfile) return UI.showProfile();', find: 'function showProfile() {\n', to: 'function showProfile() {\n    if (UI.showProfile) return UI.showProfile();\n' },
@@ -116,7 +118,7 @@ for (const [rel, list] of Object.entries(PATCHES)) {
 {
   const page = path.join(OUT, 'changming', 'index.html');
   let h = fs.readFileSync(page, 'utf8');
-  for (const f of ['cloud-bb.js', 'net-bb.js', 'account-ui.js', 'gate.js', 'gate.css', 'main.js']) {
+  for (const f of ['net.js', 'ui.js', 'cloud-bb.js', 'net-bb.js', 'account-ui.js', 'gate.js', 'gate.css', 'main.js']) {
     const v = crypto.createHash('sha256').update(fs.readFileSync(path.join(OUT, 'changming', f))).digest('hex').slice(0, 8);
     h = h.replace(new RegExp('((?:src|href)=")' + f.replace('.', '\\.') + '(?:\\?v=[0-9a-f]+)?"'), (_, x) => x + f + '?v=' + v + '"');
   }

@@ -1013,7 +1013,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
           gone.delete(uid);
           let p = peers.get(uid);
           const x = clamp(v.x, r.pxW, p ? p.tx - r.dx : 0) + r.dx, y = clamp(v.y, r.pxH, p ? p.ty - r.dy : 0) + r.dy;
-          const name = typeof v.name === 'string' ? [...v.name].slice(0, 16).join('') : '';
+          const name = typeof v.name === 'string' ? [...v.name].slice(0, 24).join('') : '';
           const emote = typeof v.emote === 'string' && EMOTE_RE.test(v.emote) && art.has(v.emote) ? v.emote : '';
           const at = Number.isFinite(v.emoteAt) && v.emoteAt > 0 ? v.emoteAt : 0;
           const fresh = at > 0 && Math.abs(now - at) < EMOTE_FRESH_MS;

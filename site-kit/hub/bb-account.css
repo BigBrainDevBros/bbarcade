@@ -67,3 +67,10 @@
   .bb-acct ~ .top { padding-top: 3.1rem; }
 }
 @media (prefers-reduced-motion: reduce) { .bb-panel { animation: none; } .bb-token, .bb-token.wait { transition: none; animation: none; } }
+
+/* 名字旁边的铅笔：改用户名 */
+.bb-who > div { flex: 1; min-width: 0; }
+.bb-pen { appearance: none; flex: none; align-self: flex-start; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; margin: -.2rem -.3rem 0 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--dim, #a7a8c8); cursor: pointer; }
+.bb-pen svg { width: 1.2rem; height: 1.2rem; }
+.bb-pen:hover, .bb-pen:focus-visible { color: var(--bulb, #ffc04a); box-shadow: inset 0 0 0 2px var(--bulb, #ffc04a); outline: none; }
+#bb-rename { margin-top: 1rem; }

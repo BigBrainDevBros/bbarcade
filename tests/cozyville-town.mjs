@@ -251,7 +251,7 @@ section('别人写的东西，读进来先洗');
   const ms = await A.b.town.members();
   const g = ms.find((m) => m.uid === G), g2 = ms.find((m) => m.uid === G2);
   ok(ms.length === 10 && !ms.some((m) => m.uid === G3) && ms.every((m) => Number.isInteger(m.slot) && m.slot >= 0 && m.slot <= 9), '门牌号不对的那一户不算数');
-  ok(g && !/[<>]/.test(g.name) && !/http|evil/.test(g.name) && Array.from(g.name).length <= 16 && g.name.length > 0, '名字：标签和网址去掉，最多 16 个字');
+  ok(g && !/[<>]/.test(g.name) && !/http|evil/.test(g.name) && Array.from(g.name).length <= 24 && g.name.length > 0, '名字：标签和网址去掉，最多 24 个字');
   ok(g && Object.keys(g.look).sort().join() === Object.keys(C.LOOK).sort().join() && Object.entries(g.look).every(([k, v]) => Number.isInteger(v) && v < C.LOOK[k] && v >= (k === 'hat' ? -1 : 0)), '外观：只剩认识的那几项，值都在范围里');
   const cells = g ? g.plot.cells : {};
   ok(Object.keys(cells).sort().join('|') === '0,0|1,0' && cells['0,0'].crop === null && cells['0,0'].wetUntil === 0, '地：不在 8×6 里的格子、不成形的格子丢掉；不认识的作物当没种');
@@ -1076,6 +1076,17 @@ section('两台设备同时开着：东西不会变多，也不会没了');
   x.crash(); y.crash(); const z = await openPage(u2, device()); await run(5000);
   ok(mine('cz_gifts', u2).reduce((n, g) => n + g.n, 0) === 50 && inv(z, 'wood') === 350, '两台各捐一次：账上 50，背包也只少 50');
   await z.quit();
+  /* 挑旧一点的那份：岔开以后别处挂的单、捐的东西照样扣，不会变多 */
+  const u3 = seed('双机挑', RICH), d1 = device(), o1 = await openPage(u3, d1); await o1.CZ.flush(); await run(400000); const o2 = await openPage(u3, device());
+  await later(o2.b.market.list('turnip', 60, 1)); await later(o2.b.town.donate('wood', 30)); await run(200000); await o2.CZ.flush();
+  ok(inv(o2, 'turnip') === 0 && S.tables.cz_ops.filter((x) => x.uid === u3).every((x) => x.acked), '一台挂了单、捐了木头，账也销了');
+  await later(o1.b.act({ type: 'set_name', name: '挑这份', quiet: true })); await o1.CZ.flush();
+  ok(o1.CZ.state === 'taken' && o1.CZ.fork, '另一台停下来，摆出两份'); o1.CZ.keep('here'); o1.crash(); o2.crash();
+  const o3 = await openPage(u3, d1); await run(130000);
+  ok(o3.st.name === '挑这份' && inv(o3, 'turnip') === 0 && inv(o3, 'wood') === 370 && mine('cz_listings', u3, 'seller').reduce((n, l) => n + l.qty, 0) === 60, '挑了旧一点的那份：挂着的 60 个、捐掉的 30 根都从背包里扣了');
+  await o3.quit(); const o4 = await openPage(u3, device()); await run(130000);
+  ok(inv(o4, 'turnip') === 0 && inv(o4, 'wood') === 370 && !JSON.parse(o4.CZ.storage.getItem('town.ops.v1')).since, '再开一次也不会扣第二遍');
+  await o4.quit();
 }
 section('连点');
 {

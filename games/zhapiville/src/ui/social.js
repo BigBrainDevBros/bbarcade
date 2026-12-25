@@ -51,7 +51,7 @@ function registerFriends(ui, game) {
   function render(body) {
     const C = game.content, max = (C.SOCIAL && C.SOCIAL.friendsMax) || 30;
     // ---------------- 加好友
-    const field = textField({ max: 12, placeholder: '输入名字加好友', value: st.name, key: 'fname', onInput: (v) => { st.name = v; if (st.err) { st.err = ''; errEl.textContent = ''; } }, onEnter: () => add(st.name) });
+    const field = textField({ max: 24, placeholder: '输入名字加好友', value: st.name, key: 'fname', onInput: (v) => { st.name = v; if (st.err) { st.err = ''; errEl.textContent = ''; } }, onEnter: () => add(st.name) });
     const addB = button({ label: st.busy ? '正在加…' : '加好友', icon: 'plus', disabled: st.busy, onClick: () => add(st.name) });
     const errEl = h('p', { class: 'tn-b-ferr tn-bad tn-small', role: 'alert' }, st.err);
     body.appendChild(h('div', { class: 'tn-v-addrow' }, h('span', { class: 'tn-v-fieldwrap' }, uiIcon('search'), field), addB));

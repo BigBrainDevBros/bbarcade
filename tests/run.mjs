@@ -3,6 +3,7 @@
    断网、存档、榜、对台戏、首页的账号按钮。
    用法：node tests/run.mjs <拼好的网站文件夹> <jsdom 所在的 node_modules>
    这里不连真的 Supabase（测试环境连不上），只检查页面这边的逻辑；真后台的权限另外在数据库里测过。 */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -91,12 +92,17 @@ try {
     eq(L('Luffy'), 'p-luffy', '英文名转小写');
     eq(L(' 路飞 '), 'p-_8def_98de', '汉字按编码写，去掉两头空格');
     eq(L('A_b9'), 'p-a_005fb9', '下划线也按编码写');
-    ok(E('a') && E('x'.repeat(17)) && E('a b') && E('名'.repeat(13)) && !E('路飞_01') && !E('名'.repeat(12)), '长度和字符的限制');
+    ok(E('a') && E('x'.repeat(25)) && E('名'.repeat(25)) && E('a b') && !E('路飞_01') && !E('x'.repeat(24)) && !E('名'.repeat(24)) && !E('_'.repeat(24)), '长度和字符的限制');
+    /* 老账号的地址一个都不能变；放不下的长名字换成一串指纹 */
+    eq(L('名'.repeat(12)), 'p-' + '_540d'.repeat(12), '以前最长的十二个汉字：地址和以前一模一样');
+    eq(L('名'.repeat(13)), 'q-' + crypto.createHash('sha256').update('名'.repeat(13)).digest('hex').slice(0, 40), '更长的汉字名：用指纹做地址');
+    eq(L(' ' + '路'.repeat(20) + 'ABC '), L('路'.repeat(20) + 'abc'), '长名字也不分大小写、去两头空格');
+    ok(L('名'.repeat(24)).length === 42 && L('名'.repeat(23) + '飞') !== L('名'.repeat(24)), '二十四个汉字放得进邮箱地址，差一个字就是另一个号');
     const src = process.argv[4] && fs.existsSync(process.argv[4]) ? fs.readFileSync(process.argv[4], 'utf8') : '';
-    const m = /function local\(n\) \{[\s\S]*?\n  \}/.exec(src);
+    const m = /function local\(n\) \{[\s\S]*?\n  \}/.exec(src), dg = /function digest\(\w+\) \{[\s\S]*?\n  \}/.exec(src);
     if (m) {
-      const theirs = new Function('cleanName', m[0] + '; return local;')(n => String(n == null ? '' : n).trim());
-      const names = ['Luffy', '路飞', 'A_b9', 'ZORO_99', '娜美Nami', '  x1  ', '一二三四五六七八九十十一', 'aB_cD', '鿿一'];
+      const theirs = new Function('cleanName', (dg ? dg[0] : '') + m[0] + '; return local;')(n => String(n == null ? '' : n).trim());
+      const names = ['Luffy', '路飞', 'A_b9', 'ZORO_99', '娜美Nami', '  x1  ', '一二三四五六七八九十十一', 'aB_cD', '鿿一'].concat(dg ? ['名'.repeat(13), '名'.repeat(24), 'Aa_路'.repeat(6)] : []);
       ok(names.every(n => theirs(n) === L(n)), '和 FaceOff 源码里的 local() 逐个对照一致（' + names.length + ' 个名字）');
     } else console.log('  （没给 FaceOff 的 account.js，跳过源码对照）');
     w.close();
@@ -229,6 +235,49 @@ try {
   click(w, '[data-act="continue"]'); eq(w.CM.G.run.seed, 'GUESTRUN', '选这台设备上的：接着演那一局');
   await until(() => JSON.parse(backend.tables.cm_saves[zoro.id].run).seed === 'GUESTRUN', '云端也换成选中的'); ok(true, '云端也换成了选中的那局');
   const keep = dump(w); w.close();
+
+  /* 7b 两台设备轮着玩、同时玩 */
+  console.log('两台设备换着玩');
+  {
+    const cat = addUser('p-cat@bigbraindevbros.github.io', 'meowmeow', 'Cat'), row = () => backend.tables.cm_saves[cat.id], prof = () => row().profile;
+    const into = async (st) => { const x = await game(st); if (gate(x) === 'sign') sign(x, 'in', 'cat', 'meowmeow'); await until(() => inGame(x) || gate(x) === 'pick', '进门'); await sleep(30); return x; };
+    const win = (x, n = 1) => { for (let i = 0; i < n; i++) x.CM.net.profile.runs++; x.CM.net.saveProfile(); };
+    const put = (x, r) => { x.CM.G.run = r; x.CM.ui.save(true); };
+    let a = await into(), b = await into();
+    win(a, 2); await until(() => row() && prof().runs === 2, '甲存上'); win(b, 3); await until(() => prof().runs === 5, '乙存上');
+    eq([prof().runs, b.CM.net.profile.runs], [5, 5], '两台都开着，各演完几局：局数加到一起，不会互相盖掉');
+    a.CM.net.profile.best = 700; a.CM.net.saveProfile(); await sleep(60); b.CM.net.profile.name = '猫老板'; b.CM.net.saveProfile(); await sleep(60);
+    eq([prof().best, prof().name, prof().runs], [700, '猫老板', 5], '一台破了纪录，一台改了艺名：两样都在');
+    backend.loseReply = true; win(a); await until(() => a.CM.net.status === 'readonly', '回信丢了'); await a.CM.net.init(); await sleep(60);
+    eq(prof().runs, 6, '写成了但回信丢了：补存时不会多算一局');
+    /* 断网各玩各的 */
+    let sa = dump(a), sb = dump(b); a.close(); b.close(); a = await into(sa); b = await into(sb); await sleep(40);
+    backend.offline = true; win(a, 4); await until(() => a.CM.net.status === 'readonly', '甲断网'); sa = dump(a); a.close(); backend.offline = false;
+    win(b, 2); await until(() => prof().runs === 8, '乙存上'); a = await into(sa); await until(() => prof().runs === 12, '补上');
+    eq([prof().runs, a.CM.net.profile.runs], [12, 12], '断网时演完的几局，连上以后补进账号，关过页面也不丢');
+    /* 没演完的一局：换设备接着演 */
+    const r1 = clone(mkRun(a, 'CATRUN', 3, 10)); put(a, clone(r1)); await until(() => row().run && JSON.parse(row().run).seed === 'CATRUN', '那局存上');
+    const b0 = dump(b); b.close(); b = await into(b0); click(b, '[data-act="continue"]'); eq([b.CM.G.run.seed, b.CM.G.run.floor], ['CATRUN', 3], '换一台设备：接着演同一局');
+    const more = clone(r1); more.floor = 6; more.path = ['0-0', '1-0', '2-0', '3-0', '4-0', '5-0']; put(b, more); await until(() => JSON.parse(row().run).floor === 6, '往前演了');
+    a.CM.ui.save(true); await until(() => a.__reloads, '甲那页跟上');
+    eq([JSON.parse(row().run).floor, JSON.parse(a.localStorage.getItem('cm.run')).floor], [6, 6], '旧的那页还开着：不会盖回去，自己接上最新的');
+    sa = dump(a); a.close(); a = await into(sa); ok(inGame(a), '再进来直接是最新的，不用选');
+    /* 两台各开了一局 */
+    more.floor = 7; more.path.push('6-0'); put(b, clone(more)); await until(() => JSON.parse(row().run).floor === 7, '乙又往前演');
+    put(a, clone(mkRun(a, 'AAAA', 4, 20))); await until(() => a.document.querySelector('.g-slip'), '停下来挑').catch(() => {});
+    ok(gate(a) === 'pick' && JSON.parse(row().run).seed === 'CATRUN' && !a.__reloads, '换了一局来演，云端那局却是别的设备的：停下来让玩家挑，云端先不动');
+    a.document.querySelector('.g-slip[data-k="guest"]').click(); a.document.querySelector('.g-go').click(); await until(() => JSON.parse(row().run).seed === 'AAAA', '挑这台的');
+    ok(!gate(a) && JSON.parse(a.localStorage.getItem('cm.run.other')).seed === 'CATRUN', '挑这台的：接着演，云端跟着换；另一局留了备份');
+    backend.offline = true; b.CM.G.run = clone(mkRun(b, 'BBBB', 2, 30)); b.CM.ui.save(true); await sleep(60); backend.offline = false; sb = dump(b); b.close();
+    b = await into(sb); ok(gate(b) === 'pick', '断网时另开了一局，再进门时先挑');
+    sb = dump(b); b.close(); b = await into(sb); ok(gate(b) === 'pick' && JSON.parse(row().run).seed === 'AAAA', '没挑就关了：下次再问，两局都还在');
+    b.document.querySelector('.g-slip[data-k="account"]').click(); b.document.querySelector('.g-go').click(); await until(() => inGame(b), '挑账号里的'); click(b, '[data-act="continue"]');
+    eq(b.CM.G.run.seed, 'AAAA', '挑账号里的：接着那一局');
+    /* 一台演完了，另一台还留着旧的 */
+    a.CM.net.saveRun(null); a.CM.store.del('run'); await until(() => !row().run, '演完了'); sb = dump(b); b.close(); b = await into(sb);
+    ok(inGame(b) && !b.document.querySelector('[data-act="continue"]'), '那一局在别处演完了：这台不会再接着演一遍');
+    a.close(); b.close();
+  }
 
   /* 8 断网 */
   console.log('连不上的时候');

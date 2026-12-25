@@ -322,3 +322,14 @@
 }
 .tn-b-fsub:empty { display: none; }
 .tn-b-fkeys > .tn-ico { --s: calc(var(--px) - 1); }
+
+/* 账号牌子上的铅笔：改用户名。铅笔是一格一格拼的，不另带图 */
+.tn-b-who > .tn-col { flex: 1; min-width: 0; }
+.tn-b-pen { flex: none; position: relative; width: calc(16 * var(--u)); height: calc(16 * var(--u)); padding: 0; border: 0; background: none; cursor: pointer; opacity: .75; }
+.tn-b-pen::before { content: ''; position: absolute; left: calc(2 * var(--u)); top: calc(2 * var(--u)); width: var(--u); height: var(--u);
+  box-shadow: calc(9 * var(--u)) calc(1 * var(--u)) var(--text), calc(10 * var(--u)) calc(2 * var(--u)) var(--text), calc(8 * var(--u)) calc(2 * var(--u)) var(--text), calc(9 * var(--u)) calc(3 * var(--u)) var(--text), calc(9 * var(--u)) calc(2 * var(--u)) var(--orange),
+    calc(7 * var(--u)) calc(3 * var(--u)) var(--text), calc(6 * var(--u)) calc(4 * var(--u)) var(--text), calc(5 * var(--u)) calc(5 * var(--u)) var(--text), calc(4 * var(--u)) calc(6 * var(--u)) var(--text), calc(3 * var(--u)) calc(7 * var(--u)) var(--text),
+    calc(8 * var(--u)) calc(3 * var(--u)) var(--orange), calc(7 * var(--u)) calc(4 * var(--u)) var(--orange), calc(6 * var(--u)) calc(5 * var(--u)) var(--orange), calc(5 * var(--u)) calc(6 * var(--u)) var(--orange), calc(4 * var(--u)) calc(7 * var(--u)) var(--orange),
+    calc(8 * var(--u)) calc(4 * var(--u)) var(--text), calc(7 * var(--u)) calc(5 * var(--u)) var(--text), calc(6 * var(--u)) calc(6 * var(--u)) var(--text), calc(5 * var(--u)) calc(7 * var(--u)) var(--text), calc(4 * var(--u)) calc(8 * var(--u)) var(--text),
+    calc(2 * var(--u)) calc(8 * var(--u)) var(--text), calc(3 * var(--u)) calc(8 * var(--u)) var(--text), calc(2 * var(--u)) calc(9 * var(--u)) var(--text), calc(3 * var(--u)) calc(9 * var(--u)) var(--text), calc(1 * var(--u)) calc(10 * var(--u)) var(--text); }
+.tn-b-pen:hover, .tn-b-pen:focus-visible { opacity: 1; transform: translateY(calc(-1 * var(--u))); outline: none; }
