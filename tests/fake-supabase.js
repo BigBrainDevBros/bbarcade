@@ -116,11 +116,11 @@
       return later().then(function () {
         try { net(); } catch (e) { return { data: null, error: { message: e.message }, status: 0 }; }
         var all = Object.keys(B.users).map(function (k) { return B.users[k]; }), me = all.filter(function (x) { return x.id === uid(); })[0], log = (B.renames = B.renames || []);
-        var no = function (code, next) { return { data: { ok: false, code: code, next: next }, error: null, status: 200 }; }, low = name.toLowerCase();
+        var no = function (code, next) { return { data: { ok: false, code: code, next: next }, error: null, status: 200 }; }, key = function (s) { return String(s).toLowerCase().replace(/[\s.·-]+/g, ''); }, low = key(name);
         if (!me) return no('auth');
         if (low === 'dev' || /badword/.test(low.replace(/[^a-z]/g, ''))) return no('name');
         if (log.filter(function (r) { return r.uid === me.id; }).length >= 3) return no('often', '2027-01-20T00:00:00Z');
-        if (all.some(function (x) { return x !== me && String(x.meta.username).toLowerCase() === low; }) || log.some(function (r) { return r.uid !== me.id && r.old.toLowerCase() === low; })) return no('taken');
+        if (all.some(function (x) { return x !== me && key(x.meta.username) === low; }) || log.some(function (r) { return r.uid !== me.id && key(r.old) === low; })) return no('taken');
         var old = me.meta.username; delete B.users[me.email];
         me.email = root.BB.auth._local(name) + '@' + me.email.split('@')[1]; me.meta = Object.assign({}, me.meta, { username: name, was: old }); B.users[me.email] = me;
         log.push({ uid: me.id, old: old, name: name });

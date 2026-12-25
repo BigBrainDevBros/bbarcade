@@ -29,8 +29,9 @@
   A.on = function (fn) { subs.push(fn); return function () { var i = subs.indexOf(fn); if (i >= 0) subs.splice(i, 1); }; };
   function emit() { subs.slice().forEach(function (fn) { try { fn(); } catch (e) { if (root.console) root.console.error(e); } }); }
 
-  /* ---- 用户名：2 到 24 个字符，字母、数字、下划线、汉字；不分大小写。和 FaceOff 相同 ---- */
-  function cleanName(n) { return String(n == null ? '' : n).trim(); }
+  /* ---- 用户名：1 到 24 个字，字母、数字、下划线、汉字；中间可以隔一个空格、点、间隔号或短横。
+     不分大小写。和 FaceOff、数据库的 bb_name_good 相同 ---- */
+  function cleanName(n) { return String(n == null ? '' : n).trim().replace(/\s+/g, ' '); }
   /* 长名字（老写法超过 62 个字符，比如 13 个以上的汉字）换成 'q-' 加指纹（SHA-256 前 40 位十六进制）。
      老写法放得下的一律照老写法，所以以前注册的名字地址一个都不变 */
   function digest(s) {
@@ -64,9 +65,9 @@
   function emailFor(n, k) { return local(n) + '@' + cfg.domains[k || 0]; }
   function nameError(n) {
     n = cleanName(n);
-    if (n.length < 2) return '用户名至少 2 个字符';
-    if (n.length > 24) return '用户名最多 24 个字符';
-    if (!/^[A-Za-z0-9_一-鿿]+$/.test(n)) return '用户名只能用字母、数字、下划线和汉字';
+    if (!n) return '先写个用户名';
+    if (n.length > 24) return '用户名最多 24 个字';
+    if (!/^[A-Za-z0-9_一-鿿](?:[ .·-]?[A-Za-z0-9_一-鿿])*$/.test(n)) return '用户名用汉字、字母、数字、下划线，中间可以隔一个空格、点或短横';
     return '';
   }
   A.nameError = nameError;
@@ -78,7 +79,7 @@
   function message(e) {
     var c = codeOf(e), raw = String((e && e.message) || '');
     if (c === 'user_already_exists' || /already registered/i.test(raw)) return '这个用户名已经被注册了';
-    if (/database error saving/i.test(raw)) return '这个用户名刚有人用过，换一个吧';
+    if (/database error saving/i.test(raw)) return '这个用户名有人用过，或者太像别人的，换一个吧';
     if (c === 'invalid_credentials' || /invalid login/i.test(raw)) return '用户名或密码不对';
     if (c === 'weak_password') return '密码太短，至少 6 位';
     if ((e && e.status === 429) || /rate limit/i.test(c + raw)) return '操作太频繁，过一会儿再试';
@@ -171,7 +172,7 @@
   };
 
   /* 改用户名。数据库那边一次换好登录地址和资料行；这边再换一张新的登录凭证，名字就到处都是新的了 */
-  var WHY = { auth: '登录过期了，重新登录一次再改', bad: '用户名只能用字母、数字、下划线和汉字，2 到 24 个', name: '这个名字不能用，换一个吧', taken: '这个用户名已经有人用了' };
+  var WHY = { auth: '登录过期了，重新登录一次再改', bad: '用户名最多 24 个字，用汉字、字母、数字、下划线，中间可以隔一个空格、点或短横', name: '这个名字不能用，换一个吧', taken: '这个用户名已经有人用了，或者太像别人的' };
   A.rename = function (name) {
     name = cleanName(name);
     var bad = nameError(name); if (bad) return Promise.resolve(fail(bad, 'bad'));

@@ -92,7 +92,7 @@ try {
     eq(L('Luffy'), 'p-luffy', '英文名转小写');
     eq(L(' 路飞 '), 'p-_8def_98de', '汉字按编码写，去掉两头空格');
     eq(L('A_b9'), 'p-a_005fb9', '下划线也按编码写');
-    ok(E('a') && E('x'.repeat(25)) && E('名'.repeat(25)) && E('a b') && !E('路飞_01') && !E('x'.repeat(24)) && !E('名'.repeat(24)) && !E('_'.repeat(24)), '长度和字符的限制');
+    ok(E('') && E('x'.repeat(25)) && E('名'.repeat(25)) && E('a  b') === '' && E('a--b') && !E('鱼') && !E('a b') && !E('路飞_01') && !E('x'.repeat(24)) && !E('名'.repeat(24)) && !E('_'.repeat(24)), '长度和字符的限制');
     /* 老账号的地址一个都不能变；放不下的长名字换成一串指纹 */
     eq(L('名'.repeat(12)), 'p-' + '_540d'.repeat(12), '以前最长的十二个汉字：地址和以前一模一样');
     eq(L('名'.repeat(13)), 'q-' + crypto.createHash('sha256').update('名'.repeat(13)).digest('hex').slice(0, 40), '更长的汉字名：用指纹做地址');
@@ -123,7 +123,7 @@ try {
   eq(await w.BB.cloud.use('room'), null, '没登录：云端不给房间');
   sign(w, 'in', '', ''); eq(err(w), '先填用户名', '没填用户名有提示');
   sign(w, 'in', '路飞', ''); eq(err(w), '密码还没填', '没填密码有提示');
-  sign(w, 'up', '路', 'secret1'); eq(err(w), '用户名至少 2 个字符', '注册：用户名太短有提示');
+  sign(w, 'up', '路'.repeat(25), 'secret1'); eq(err(w), '用户名最多 24 个字', '注册：用户名太长有提示');
   sign(w, 'up', '路飞', '123'); eq(err(w), '密码至少 6 位', '注册：密码太短有提示');
   sign(w, 'up', '路飞', 'secret1', 'secret2'); eq(err(w), '两次输入的密码不一样', '注册：两次密码不一样有提示');
   eq([Object.keys(backend.users).length, gate(w)], [0, 'sign'], '填错的时候什么也没提交，还在登录页');

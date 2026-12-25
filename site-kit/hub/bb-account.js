@@ -35,7 +35,7 @@
     if (s === 'in') {
       panel.innerHTML = '<div class="bb-who"><span class="bb-token in" aria-hidden="true"><span class="bb-face">' + esc(first(A.name)) + '</span></span><div><b>' + esc(A.name) + '</b><small>Big Brain Arcade 账号</small></div>' +
         (naming ? '' : '<button type="button" class="bb-pen" data-bb="name" aria-label="改用户名" title="改用户名">' + PEN + '</button>') + '</div>' +
-        (naming ? '<form id="bb-rename" novalidate>' + field('bb-new', '新的用户名', 'text', 'username', '2 到 24 个字') +
+        (naming ? '<form id="bb-rename" novalidate>' + field('bb-new', '新的用户名', 'text', 'username', '最多 24 个字') +
           '<p class="bb-err" id="bb-err" role="alert" hidden></p><button type="submit" class="btn go small">改好了</button></form>' +
           '<p class="bb-hint">以后用新名字登录，密码和存档都不变</p>' : '') +
         '<button type="button" class="btn quiet small" data-bb="out">退出</button>';
@@ -46,7 +46,7 @@
     var name = keep && panel.querySelector('#bb-name') ? panel.querySelector('#bb-name').value : '';
     panel.innerHTML = '<div class="bb-tabs" role="tablist"><button type="button" role="tab" data-bb="tab" data-t="in" aria-selected="' + (!up) + '">登录</button><button type="button" role="tab" data-bb="tab" data-t="up" aria-selected="' + up + '">注册</button></div>' +
       '<form id="bb-form" novalidate>' +
-      field('bb-name', '用户名', 'text', 'username', up ? '2 到 24 个字' : '') +
+      field('bb-name', '用户名', 'text', 'username', up ? '最多 24 个字' : '') +
       field('bb-pass', '密码', 'password', up ? 'new-password' : 'current-password', up ? '至少 6 位' : '') +
       (up ? field('bb-again', '再输一次', 'password', 'new-password', '') : '') +
       '<p class="bb-err" id="bb-err" role="alert" hidden></p>' +

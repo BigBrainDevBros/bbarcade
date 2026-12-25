@@ -52,7 +52,7 @@ node tests/run.mjs <拼好的文件夹> <装有 jsdom 的 node_modules>
 
 ## 账号规则（和 FaceOff 的 `src/meta/account.js` 一致，测试里逐个对照过）
 
-- 用户名 2 到 24 个字符：字母、数字、下划线、汉字；不分大小写。换成内部地址时，老写法超过 62 个字符的长名字改用指纹（见 `site-kit/bb-auth.js` 的 `local`），FaceOff 两处要一样。
+- 用户名 1 到 24 个字：字母、数字、下划线、汉字，中间可以隔一个空格、点、间隔号或短横；不分大小写。只差这些间隔的名字（Big Brain Bro 和 BigBrainBro）算同一个，后来的人用不了。换成内部地址时，老写法超过 62 个字符的长名字改用指纹（见 `site-kit/bb-auth.js` 的 `local`），FaceOff 两处要一样。
 - 密码至少 6 位。**没有找回密码**（FaceOff 也没有）。
 - 玩家只看得到用户名。用户名在后台换成一个内部地址：`p-` + 小写用户名（其他字符写成 `_` + 4 位编码）+ `@bigbraindevbros.github.io`，这个域名被拒时换 `@users.noreply.github.com`。
 - 登录状态存在浏览器里，键名 `bb.auth`。FaceOff 用的是另一个键（`faceoff.auth.v1`），所以 FaceOff 里要再登录一次，账号是同一个。
