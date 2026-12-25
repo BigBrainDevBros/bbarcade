@@ -64,6 +64,13 @@ function paint() {
       frame('g_key' + ch + (down ? '_d' : ''), ox, oy, 11, 12, 5, 6);
     }
   });
+  /* 小鼠标 11×12，左键亮着 / 按下去：野外砍树、挖矿、打怪是按左键，不是 E */
+  const MOUSE = ['...#####...', '.##oo#ww##.', '.#ooo#www#.', '#oooo#wwww#', '#oooo#wwww#', '###########', '#wwwwwwwww#', '#wwwwwwwww#', '#wwwwwwwww#', '.#wwwwwws#.', '.##wwwss##.', '...#####...'];
+  for (const down of [0, 1]) {
+    const ink = { '#': INK, o: down ? ORANGE : GOLD, w: WHITE, s: '#EFE3CB' };
+    MOUSE.forEach((row, y) => [...row].forEach((ch, x) => { if (ink[ch]) px(down * 12 + x, 67 + y, 1, 1, ink[ch]); }));
+    frame('g_keyM' + (down ? '_d' : ''), down * 12, 67, 11, 12, 5, 6);
+  }
   /* 四个角：框住要动手的那一格 */
   for (const [x, y, dx, dy] of [[1, 82, 1, 1], [20, 82, -1, 1], [1, 101, 1, -1], [20, 101, -1, -1]]) {
     const q = (i, j, n, m, col) => px(dx > 0 ? x + i : x - i - n + 1, dy > 0 ? y + j : y - j - m + 1, n, m, col);
@@ -174,7 +181,7 @@ export function createGuide({ gfx, art, game, w, base }) {
   function locate(s) {
     const scene = w.cur(), id = scene.map.id;
     if (id !== 'home' && w.atlas && w.regions && scene.map.key) return locateFar(scene, s);
-    const away = id === 'town' && w.view.visiting && (s.own || s.cells || s.points || s.scene !== 'town');
+    const away = id === 'town' && w.view.visiting && (s.own || s.spot === 'bell' || s.cells || s.points || s.scene !== 'town');
     if (s.scene && (s.scene !== id || away)) return hop(scene, id, s.scene);
     if (s.exit) return exitTo(scene, s.exit);
     return locateIn(scene, s, null);
@@ -210,8 +217,8 @@ export function createGuide({ gfx, art, game, w, base }) {
   }
   function locateFar(scene, s) {
     const from = placeKey(scene), { atlas } = w;
-    /* 串门的时候，收购站、水边这些谁都能用的，就用眼前这个镇的 */
-    const here = scene.map.id === 'town' && w.view.visiting && s.scene === 'town' && !s.own && !s.cells && !s.points;
+    /* 串门的时候，收购站、水边这些谁都能用的，就用眼前这个镇的；钟只能敲自己镇的 */
+    const here = scene.map.id === 'town' && w.view.visiting && s.scene === 'town' && !s.own && s.spot !== 'bell' && !s.cells && !s.points;
     const kind = s.exit || s.scene, dest = here ? from : atlas.keyOf(kind === 'home' ? 'town' : kind, myTown());
     const all = atlas.route(from, dest, towns()); if (!all) return null;
     const stop = rideFrom(from, all, dest); riding = !!stop;
@@ -327,7 +334,7 @@ export function createGuide({ gfx, art, game, w, base }) {
       const at = arrived(), tool = at && step.tool && game.tool !== step.tool ? step.tool : null;
       if (T.py !== undefined && near() && Math.floor(time * 2.4) % 2) soft.add(own.frames.g_cell, T.px, T.py, Z.shadow + 0.3);
       /* 怪到了跟前、走到窝边：牌子会挡住自己的脸、地里最下面那行菜，只留一枚 E */
-      if (near() && (String(T.id).startsWith('mob:') || (nest && facing()))) { const h = w.hint(); if (h && h.can) put(dyn, 'g_keyE' + (Math.floor(time * 2.4) % 2 ? '_d' : ''), hx - 6, y + 1, z + 0.02); return; }
+      if (near() && (String(T.id).startsWith('mob:') || (nest && facing()))) { const h = w.hint(); if (h && h.can) put(dyn, (h.mouse ? 'g_keyM' : 'g_keyE') + (Math.floor(time * 2.4) % 2 ? '_d' : ''), hx - 6, y + 1, z + 0.02); return; }
       put(dyn, 'g_pin', hx, y, z);
       if (tool) {
         putIcon(dyn, 'item:' + tool, hx, cy, z + 0.01);
@@ -335,7 +342,7 @@ export function createGuide({ gfx, art, game, w, base }) {
       } else {
         putIcon(dyn, step.icon, hx, cy, z + 0.01);
         const h = (at || T.tram) && facing() ? w.hint() : null;
-        if (h && h.can) put(dyn, 'g_keyE' + (Math.floor(time * 2.4) % 2 ? '_d' : ''), hx + 10, cy + 8, z + 0.02);
+        if (h && h.can) put(dyn, (h.mouse ? 'g_keyM' : 'g_keyE') + (Math.floor(time * 2.4) % 2 ? '_d' : ''), hx + 10, cy + 8, z + 0.02);
       }
       return;
     }

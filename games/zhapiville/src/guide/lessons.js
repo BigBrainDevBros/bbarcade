@@ -134,7 +134,6 @@ export function parts(book) {
   if (h.crop || over('harvest')) out.push('level', 'bag');
   if (h.sell || over('sell')) out.push('coins');
   if (h.egg || over('egg')) out.push('today', 'hotbar');
-  if (h.till || h.plant || h.water || over('farm')) out.push('stamina');
   return out;
 }
 /** 体验日过完了，或者该趁今天做的都做完了：可以挑两门手艺了 */
@@ -180,7 +179,7 @@ export function moment(c) {
     : s.water ? ['fish', '对着水甩竿'] : s.mobs ? ['hunt', '对着小怪挥剑'] : s.nodes ? NODE_DO[s.nodes[0]] || ['reap', '采下来'] : SPOT_DO[s.spot] || ['walk', '按一下'];
   if (!i.facing && s.cells && TURN[i.turn]) return { key: 'turn:' + i.turn, pic: what[0], keys: [TURN[i.turn]], text: '转过去，对着它' };
   if (!i.facing) return { key: 'near', pic: what[0], keys: [], text: s.mobs ? '走到小怪跟前' : s.water ? '走到水边，脸朝着水' : s.cells ? '走到框住的那格旁边' : '再走近一点' };
-  return { key: 'do:' + (s.tool || s.spot || (s.mobs ? 'mob' : s.nodes ? 'node' : 'cell')), pic: what[0], keys: ['E'], text: what[1], act: true };
+  return { key: 'do:' + (s.tool || s.spot || (s.mobs ? 'mob' : s.nodes ? 'node' : 'cell')), pic: what[0], keys: [s.mobs || s.nodes ? 'mouse' : 'E'], text: what[1], act: true };
 }
 
 /** 学会了：图标 + 一句「有什么用」。c = { coins（刚赚的）, item（刚拿到的）, name: (id) → 名字 } */
@@ -188,7 +187,7 @@ export function payoff(id, c = {}) {
   const n = (x) => (c.name ? c.name(x) : x);
   switch (id) {
     case 'farm': return ['item:turnip', '6 分钟就熟，到时候来收'];
-    case 'cook': return ['ui:stamina', '按 B 打开背包就能吃，补力气'];
+    case 'cook': return ['pix:full', '按 B 打开背包就能吃，吃饱了经验多'];
     case 'fish': return [c.item ? 'item:' + c.item : 'item:crucian', '钓到了' + (c.item ? n(c.item) : '') + '，能卖钱'];
     case 'sell': return ['ui:coin', c.coins ? '赚了 ' + c.coins + ' 铜板' : '赚到铜板了'];
     case 'egg': return ['pix:egg', '热一点了，热够了就破壳'];

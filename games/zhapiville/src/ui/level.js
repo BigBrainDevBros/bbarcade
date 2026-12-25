@@ -64,10 +64,10 @@ export function initLevelBanner(game) {
   let box = null, timer = 0;
   function show(level) {
     const C = game.content, s = game.state || {};
-    const before = R.staminaMax({ ...s, xp: C.LEVELS[Math.max(0, level - 2)] }), add = R.staminaMax({ ...s, xp: C.LEVELS[level - 1] }) - before;
+    const add = R.maxHp({ xp: C.LEVELS[level - 1] }) - R.maxHp({ xp: C.LEVELS[Math.max(0, level - 2)] });   // 这一级在野外多一颗心
     const left = trialOn(game) ? 0 : R.upPoints(s).left, can = R.canUpgrade(s).length;
     const got = [];
-    if (add > 0) got.push(h('span', { class: 'tn-lv-got' }, uiIcon('stamina'), h('b', { class: 'tn-num' }, '+' + add)));
+    if (add > 0) got.push(h('span', { class: 'tn-lv-got' }, uiIcon('heart'), h('span', null, '野外多一颗心')));
     if (left && (can || (s.crafts || []).length < C.MASTERY.max)) got.push(h('span', { class: 'tn-lv-got star' }, uiIcon('pix:up'), h('span', null, can ? '点左上角，升级一门手艺' : '选好手艺就能升级一门')));
     if (box) box.remove();
     box = h('div', { class: 'tn-lv-ban', role: 'status' },

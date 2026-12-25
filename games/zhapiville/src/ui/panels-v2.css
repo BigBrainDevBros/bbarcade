@@ -13,11 +13,11 @@
 .tn-v-rank.r1 { background: #F7CF5A; }
 .tn-v-rank.r2 { background: #D7DCE2; }
 .tn-v-rank.r3 { background: #E3A06B; }
-/* 进度条：和体力条一套（bar.png 外框 + bar_fill 竖向拉满、横向平铺），宽度随容器 */
+/* 进度条：bar.png 外框 + bar_fill 竖向拉满、横向平铺，宽度随容器 */
 .tn-v-bar { position: relative; display: block; width: 100%; height: calc(12 * var(--u)); flex: none;
   border-style: solid; border-color: transparent; border-width: calc(4 * var(--u)); border-image: url(../../assets/ui/bar.png) 4 fill / calc(4 * var(--u)) stretch; image-rendering: pixelated; }
 .tn-v-bar > i { position: absolute; left: calc(-2 * var(--u)); top: calc(-2 * var(--u)); bottom: calc(-2 * var(--u)); max-width: calc(100% + 4 * var(--u));
-  background: url(../../assets/ui/bar_fill_stamina.png) 0 0 / calc(4 * var(--u)) calc(8 * var(--u)) repeat-x; image-rendering: pixelated; }
+  background: url(../../assets/ui/bar_fill.png) 0 0 / calc(4 * var(--u)) calc(8 * var(--u)) repeat-x; image-rendering: pixelated; }
 /* 输入框 + 字数 */
 .tn-v-field { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; }
 .tn-v-field .tn-b-input { width: 100%; padding-right: calc(16 * var(--u)); }
@@ -149,7 +149,7 @@
 .tn-v-needmid { gap: calc(1 * var(--u)); }
 .tn-v-frac { font-size: 14px; color: var(--text); }
 .tn-v-needact { display: flex; align-items: center; gap: calc(2 * var(--u)); justify-content: flex-end; }
-.tn-v-need.full .tn-v-bar > i { background-image: url(../../assets/ui/bar_fill_stamina.png); }
+.tn-v-need.full .tn-v-bar > i { background-image: url(../../assets/ui/bar_fill.png); }
 .tn-v-need.full .tn-name { color: var(--muted); }
 .tn-v-enough { display: inline-flex; align-items: center; gap: calc(1 * var(--u)); font-size: 14px; font-weight: 800; padding-right: calc(2 * var(--u)); }
 .tn-v-enough .tn-ico { --s: calc(var(--px) - 1); }
@@ -257,7 +257,6 @@
 .tn-leftcol { position: absolute; left: calc(4 * var(--u)); top: calc(4 * var(--u)); display: grid; justify-items: start; gap: calc(2 * var(--u)); pointer-events: none !important; }
 .tn-leftcol > .tn-status { position: static; }
 #ui:not(.tn-fresh) .tn-leftcol > .tn-status { width: calc(108 * var(--u)); box-sizing: border-box; }
-#ui:not(.tn-fresh) .tn-leftcol > .tn-status .tn-st-stam > .tn-bar { flex: 1; }
 /* 季节那一行末尾：本季比赛的小图标（能点） */
 .tn-v-themeb { pointer-events: auto; padding: 0; border: 0; background: none; line-height: 0; margin: calc(-1 * var(--u)) 0; }
 .tn-v-themeb .tn-ico { --s: calc(var(--px) - 1); }
@@ -527,7 +526,16 @@
 
 /* 野外的心（hud.js）：被怪碰到时抖一下，只剩一颗时一闪一闪 */
 .tn-status .tn-v-hearts { gap: 0; }
+/* 吃饱了：小碗外面一圈是还剩多久（ui/full.js） */
+.tn-f-ring { display: grid; pointer-events: auto; margin: calc(-4 * var(--u)) var(--u) calc(-4 * var(--u)) 0; }
+.tn-f-ring[hidden] { display: none; }
+.tn-f-ring canvas { display: block; width: calc(20px * (var(--px) - 1)); height: calc(20px * (var(--px) - 1)); image-rendering: pixelated; }
+.tn-f-ring.pop { animation: tn-lv-bounce 700ms steps(9); }
+.tn-f-worth { display: inline-flex; align-items: center; gap: var(--u); font-size: 14px; line-height: 1; white-space: nowrap; }
+.tn-f-worth .tn-ico { --s: calc(var(--px) - 1); }
+.tn-f-worth .tn-pix { margin-left: calc(2 * var(--u)); }
 .tn-v-hearts .tn-uiico + .tn-uiico { margin-left: calc(-1 * var(--u)); }
+.tn-v-hearts.many .tn-uiico + .tn-uiico { margin-left: calc(-2 * var(--u)); }
 .tn-v-hearts.hit { animation: tn-v-heartshake 320ms steps(4) 1; }
 .tn-v-hearts.low .tn-uiico:first-child { animation: tn-v-heartlow 900ms steps(1) infinite; }
 @keyframes tn-v-heartshake { 0% { transform: translateX(calc(-2 * var(--u))); } 25% { transform: translateX(calc(2 * var(--u))); } 50% { transform: translateX(calc(-1 * var(--u))); } 75% { transform: translateX(var(--u)); } 100% { transform: none; } }

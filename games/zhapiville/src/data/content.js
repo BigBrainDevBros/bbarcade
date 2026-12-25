@@ -6,27 +6,23 @@
    - 收购站保底收购价 sell = value 的一半（四舍五入），所以挂交易行总是更赚，但要等人买；
    - 种子只在种子铺买，价格 buy。
    - 作物按“一天上线三次、每次十几分钟”的玩法看，每格每天的净收益大致在一个量级里：
-     快的萝卜要一直守着，单次赚得少；慢的南瓜一天只能收一两次，但一次赚得多、省体力。 */
+     快的萝卜要一直守着，单次赚得少；慢的南瓜一天只能收一两次，但一次赚得多、省事。 */
+
+import { MORE_PROJECTS, MORE_PERKS } from './village.js';
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 
 // ---------------------------------------------------------------------------
-// 体力
+// 吃饱了、经验
 // ---------------------------------------------------------------------------
-/* 体力用光了什么都还能干，只是经验减半（见 core.js 的 spend / addXp）。它是“今天前一段长得快”，不是“今天只能玩到这儿”。 */
-export const STAMINA = {
-  max: 100,          // 每天 04:00 回满
-  tiredXp: 0.5,      // 没体力时经验打几折
-  till: 2,           // 锄地
-  water: 1,          // 浇水
-  plant: 0,          // 播种不耗体力，免得新手第一下就卡住
-  harvest: 0,        // 收获不耗体力（收东西要爽）
-  clear: 1,          // 铲掉
-  fish: 2,           // 每甩一竿
-  cook: 0,           // 做饭不耗体力（耗的是原料）
-  eatCapPerDay: 120, // 每天靠吃东西最多补这么多，挡住“采野莓做果酱→吃→再采”无限刷
-};
+/* 吃东西的两样用处：在野外回心（只在浏览器里演），在哪儿吃都“吃饱了”，一阵子经验多一点。
+   每道菜有多顶饱写在 RECIPES 的 fill：1 点 = 饱 1 分钟，20 点 = 回一颗心。再吃一份是接着往后延，不叠加，最多攒到 maxMs。 */
+export const FOOD = { xp: 0.2, msPerFill: MIN, maxMs: 2 * HOUR, fillPerHeart: 20 };
+/* 只花时间就能一直来回做的几件事（浇了铲、铲了再锄再浇……），一天里前这么多次经验是满的，往后只剩一点点。
+   数定得很宽：整块地一天浇六遍也到不了，平常玩碰不着，所以哪儿都不写、也不提示。
+   别的动作都有天然的限制：收菜要等它长，采集打怪要等它长回来，做饭做东西要材料，敲钟、小事、蛋按天算。 */
+export const XP_FULL = { water: 300, plant: 300, help: 50, fish: 200, rest: 0.2 };
 
 // ---------------------------------------------------------------------------
 // 地块和浇水
@@ -49,7 +45,7 @@ export const CROPS = {
   wheat:   { name: '小麦', seasons: ['spring', 'summer', 'autumn', 'winter'], growMs: 60 * MIN,  stages: [0, 0.2, 0.45, 0.7], yield: 2, bonus: 0.15, seed: 15,  value: 32,  xp: 2 },
   cabbage: { name: '白菜', seasons: ['spring', 'winter'],                     growMs: 2 * HOUR,  stages: [0, 0.2, 0.45, 0.7], yield: 1, bonus: 0.10, seed: 30,  value: 112, xp: 4 },
   tomato:  { name: '番茄', seasons: ['summer'],                               growMs: 2 * HOUR,  stages: [0, 0.2, 0.45, 0.7], yield: 2, bonus: 0.20, seed: 50,  value: 30,  xp: 2, regrow: 0.7 },
-  cotton:  { name: '棉花', seasons: ['summer', 'autumn'],                     growMs: 3 * HOUR,  stages: [0, 0.2, 0.45, 0.7], yield: 3, bonus: 0.10, seed: 45,  value: 54,  xp: 5 },
+  cotton:  { name: '棉花', seasons: ['spring', 'summer', 'autumn', 'winter'], growMs: 3 * HOUR,  stages: [0, 0.2, 0.45, 0.7], yield: 3, bonus: 0.10, seed: 45,  value: 54,  xp: 5 },
   corn:    { name: '玉米', seasons: ['summer', 'autumn'],                     growMs: 5 * HOUR,  stages: [0, 0.2, 0.45, 0.7], yield: 2, bonus: 0.10, seed: 60,  value: 108, xp: 6 },
   pumpkin: { name: '南瓜', seasons: ['autumn'],                               growMs: 12 * HOUR, stages: [0, 0.2, 0.45, 0.7], yield: 1, bonus: 0.10, seed: 120, value: 410, xp: 12 },
 };
@@ -111,19 +107,19 @@ export const FISHING = {
 
 // ---------------------------------------------------------------------------
 // 野外节点（一级野外 w1）。count 节点数量和 CONTENT.md 一致；
-// item 出什么、min..max 出几个、cdMs 采完多久再长、stamina 采一次耗多少。
+// item 出什么、min..max 出几个、cdMs 采完多久再长。
 // ---------------------------------------------------------------------------
 export const NODES = {
-  tree:     { name: '树',     count: 24, item: 'wood',     min: 2, max: 3, cdMs: 2 * HOUR,  stamina: 3, tool: 'axe',    xp: 1 },
-  rock:     { name: '石头',   count: 16, item: 'stone',    min: 1, max: 3, cdMs: 3 * HOUR,  stamina: 3, tool: 'axe',    xp: 1 },
-  bush:     { name: '莓果丛', count: 14, item: 'berry',    min: 2, max: 3, cdMs: 90 * MIN,  stamina: 2, tool: 'basket', xp: 1 },
-  mushroom: { name: '蘑菇',   count: 8,  item: 'mushroom', min: 1, max: 2, cdMs: 4 * HOUR,  stamina: 1, tool: 'basket', xp: 2 },
-  herb:     { name: '野菜',   count: 10, item: 'herb',     min: 1, max: 2, cdMs: 2 * HOUR,  stamina: 1, tool: 'basket', xp: 1 },
-  flower:   { name: '野花',   count: 8,  item: 'flower',   min: 1, max: 2, cdMs: 3 * HOUR,  stamina: 1, tool: 'basket', xp: 1 },
-  grass:    { name: '草丛',   count: 12, item: 'fiber',    min: 2, max: 4, cdMs: 45 * MIN,  stamina: 1, tool: 'hand',   xp: 1 },
+  tree:     { name: '树',     count: 24, item: 'wood',     min: 2, max: 3, cdMs: 2 * HOUR,  tool: 'axe',    xp: 1 },
+  rock:     { name: '石头',   count: 16, item: 'stone',    min: 1, max: 3, cdMs: 3 * HOUR,  tool: 'axe',    xp: 1 },
+  bush:     { name: '莓果丛', count: 14, item: 'berry',    min: 2, max: 3, cdMs: 90 * MIN,  tool: 'basket', xp: 1 },
+  mushroom: { name: '蘑菇',   count: 8,  item: 'mushroom', min: 1, max: 2, cdMs: 4 * HOUR,  tool: 'basket', xp: 2 },
+  herb:     { name: '野菜',   count: 10, item: 'herb',     min: 1, max: 2, cdMs: 2 * HOUR,  tool: 'basket', xp: 1 },
+  flower:   { name: '野花',   count: 8,  item: 'flower',   min: 1, max: 2, cdMs: 3 * HOUR,  tool: 'basket', xp: 1 },
+  grass:    { name: '草丛',   count: 12, item: 'fiber',    min: 2, max: 4, cdMs: 45 * MIN,  tool: 'hand',   xp: 1 },
   // 采矿：craft 'mine' 的节点，精通采矿每次多挖一块（MASTERY.mineBonus）；need 表示要精通采矿才挖得动（体验日里人人都行）
-  copper:   { name: '铜矿',   count: 8,  item: 'ore_copper', min: 1, max: 2, cdMs: 3 * HOUR, stamina: 4, tool: 'pick', xp: 2, craft: 'mine' },
-  iron:     { name: '铁矿',   count: 5,  item: 'ore_iron',   min: 1, max: 2, cdMs: 4 * HOUR, stamina: 5, tool: 'pick', xp: 3, craft: 'mine', need: 'mine' },
+  copper:   { name: '铜矿',   count: 8,  item: 'ore_copper', min: 1, max: 2, cdMs: 3 * HOUR, tool: 'pick', xp: 2, craft: 'mine' },
+  iron:     { name: '铁矿',   count: 5,  item: 'ore_iron',   min: 1, max: 2, cdMs: 4 * HOUR, tool: 'pick', xp: 3, craft: 'mine', need: 'mine' },
 };
 export const FORAGE = {
   wood:     { name: '木头', value: 16 },
@@ -137,24 +133,24 @@ export const FORAGE = {
 
 // ---------------------------------------------------------------------------
 // 配方：in 原料（{ id, n }，或者 { tag: 'fish', n } 表示任意一条鱼）；
-// stamina 吃了补多少；value 合理市场价（大约原料价 × 1.3，做饭要有赚头但不离谱）。
+// fill 多顶饱（见 FOOD）；value 合理市场价（大约原料价 × 1.3，做饭要有赚头但不离谱）。
 // ---------------------------------------------------------------------------
 export const RECIPES = {
-  roast_potato:    { name: '烤土豆',   in: [{ id: 'potato', n: 1 }],                                       stamina: 15, value: 36 },
-  salad:           { name: '野菜沙拉', in: [{ id: 'herb', n: 2 }, { id: 'tomato', n: 1 }],                 stamina: 25, value: 100 },
-  grilled_fish:    { name: '烤鱼',     in: [{ tag: 'fish', n: 1 }],                                        stamina: 20, value: 52 },
-  fish_soup:       { name: '鱼汤',     in: [{ tag: 'fish', n: 1 }, { id: 'cabbage', n: 1 }],               stamina: 45, value: 205 },
-  bread:           { name: '面包',     in: [{ id: 'wheat', n: 2 }],                                        stamina: 20, value: 84 },
-  corn_soup:       { name: '玉米浓汤', in: [{ id: 'corn', n: 1 }],                                         stamina: 35, value: 145 },
-  pumpkin_pie:     { name: '南瓜派',   in: [{ id: 'pumpkin', n: 1 }, { id: 'wheat', n: 1 }],               stamina: 60, value: 580 },
-  berry_jam:       { name: '莓果酱',   in: [{ id: 'berry', n: 4 }],                                        stamina: 15, value: 94 },
-  mushroom_stew:   { name: '蘑菇炖菜', in: [{ id: 'mushroom', n: 2 }, { id: 'potato', n: 1 }],             stamina: 40, value: 140 },
-  tomato_noodles:  { name: '番茄面',   in: [{ id: 'tomato', n: 2 }, { id: 'wheat', n: 1 }],                stamina: 35, value: 120 },
-  shrimp_dumpling: { name: '虾饺',     in: [{ tag: 'shrimp', n: 2 }, { id: 'wheat', n: 1 }, { id: 'cabbage', n: 1 }], stamina: 50, value: 305 },
+  roast_potato:    { name: '烤土豆',   in: [{ id: 'potato', n: 1 }],                                       fill: 15, value: 36 },
+  salad:           { name: '野菜沙拉', in: [{ id: 'herb', n: 2 }, { id: 'tomato', n: 1 }],                 fill: 25, value: 100 },
+  grilled_fish:    { name: '烤鱼',     in: [{ tag: 'fish', n: 1 }],                                        fill: 20, value: 52 },
+  fish_soup:       { name: '鱼汤',     in: [{ tag: 'fish', n: 1 }, { id: 'cabbage', n: 1 }],               fill: 45, value: 205 },
+  bread:           { name: '面包',     in: [{ id: 'wheat', n: 2 }],                                        fill: 20, value: 84 },
+  corn_soup:       { name: '玉米浓汤', in: [{ id: 'corn', n: 1 }],                                         fill: 35, value: 145 },
+  pumpkin_pie:     { name: '南瓜派',   in: [{ id: 'pumpkin', n: 1 }, { id: 'wheat', n: 1 }],               fill: 60, value: 580 },
+  berry_jam:       { name: '莓果酱',   in: [{ id: 'berry', n: 4 }],                                        fill: 15, value: 94 },
+  mushroom_stew:   { name: '蘑菇炖菜', in: [{ id: 'mushroom', n: 2 }, { id: 'potato', n: 1 }],             fill: 40, value: 140 },
+  tomato_noodles:  { name: '番茄面',   in: [{ id: 'tomato', n: 2 }, { id: 'wheat', n: 1 }],                fill: 35, value: 120 },
+  shrimp_dumpling: { name: '虾饺',     in: [{ tag: 'shrimp', n: 2 }, { id: 'wheat', n: 1 }, { id: 'cabbage', n: 1 }], fill: 50, value: 305 },
   // 完整版：用二三级野外东西做的三道菜（都要精通做饭）
-  honey_bread:     { name: '蜂蜜面包', in: [{ id: 'bread', n: 1 }, { id: 'honey', n: 1 }],                  stamina: 40, value: 230 },
-  truffle_stew:    { name: '松露炖菜', in: [{ id: 'truffle', n: 1 }, { id: 'mushroom', n: 1 }, { id: 'potato', n: 1 }], stamina: 55, value: 285 },
-  lingzhi_soup:    { name: '灵芝汤',   in: [{ id: 'lingzhi', n: 1 }, { tag: 'fish', n: 1 }],                stamina: 90, value: 570 },
+  honey_bread:     { name: '蜂蜜面包', in: [{ id: 'bread', n: 1 }, { id: 'honey', n: 1 }],                  fill: 40, value: 230 },
+  truffle_stew:    { name: '松露炖菜', in: [{ id: 'truffle', n: 1 }, { id: 'mushroom', n: 1 }, { id: 'potato', n: 1 }], fill: 55, value: 285 },
+  lingzhi_soup:    { name: '灵芝汤',   in: [{ id: 'lingzhi', n: 1 }, { tag: 'fish', n: 1 }],                fill: 90, value: 570 },
 };
 
 // 原料标签：配方里 { tag } 能用哪些物品，扣的时候先扣便宜的
@@ -182,10 +178,11 @@ export const STARTER = {
   ripe: { crop: 'turnip', cells: [[2, 5], [3, 5], [4, 5], [5, 5], [6, 5]] },   // 一进来地里就有熟的，走两步就能收
 };
 
-// 等级：累计经验到这么多就升到下一级（下标 = 当前等级 - 1）；每升一级体力上限 +2，最多 +40
+// 等级：累计经验到这么多就升到下一级（下标 = 当前等级 - 1）
 export const LEVELS = [0, 20, 60, 130, 240, 400, 620, 900, 1250, 1700, 2250, 2900, 3700, 4600, 5600, 6800, 8200, 9800, 11600, 13600, 16000,
   18800, 22000, 25600, 29600, 34000, 38800, 44000, 49600, 55600];
-export const STAMINA_PER_LEVEL = 2;
+/* 升级的好处：逢 5 的级给一次手艺机会（CRAFT_UP.every），隔在中间的 3、8、13、18、23、28 级在野外多一颗心（只有浏览器用，见 rules 的 maxHp） */
+export const HEART_UP = { from: 3, every: 5 };
 
 export const LIMITS = {
   stack: 9999,         // 一种东西最多攒这么多
@@ -282,11 +279,11 @@ export const TRIAL = {
       touch: '点锻造台旁边的裁缝台，用附的草茎搓' },
     { id: 'mine', craft: 'mine', icon: 'ore_copper', need: [{ type: 'gather', id: 'ore_copper' }],
       title: '挖一块铜矿',
-      pc: '出镇东的牌坊去野外，找带橙色矿纹的石头按 E',
+      pc: '出镇东的牌坊去野外，对着带橙色矿纹的石头按住左键',
       touch: '出镇东的牌坊去野外，点带橙色矿纹的石头' },
     { id: 'hunt', craft: 'hunt', icon: 'gel', need: [{ type: 'hunt', kind: 'slime' }],
       title: '打倒一只史莱姆',
-      pc: '在野外对着史莱姆按 E 挥剑，被它碰到会掉心',
+      pc: '在野外对着史莱姆按左键挥剑，被它碰到会掉心',
       touch: '在野外点史莱姆，走近了就挥剑，被它碰到会掉心' },
   ],
 };
@@ -299,19 +296,19 @@ export const WILD_LEVELS = {
   3: { kit: 'kit3', daily: 2, name: '雪山' },
 };
 export const NODES2 = {
-  hardwood: { name: '硬木树',   count: 10, item: 'hardwood', min: 1, max: 2, stamina: 3, xp: 3 },
-  amber:    { name: '琥珀石',   count: 6,  item: 'amber',    min: 1, max: 1, stamina: 3, xp: 3 },
-  truffle:  { name: '松露土堆', count: 6,  item: 'truffle',  min: 1, max: 2, stamina: 3, xp: 3 },
-  honey:    { name: '野蜂窝',   count: 4,  item: 'honey',    min: 1, max: 2, stamina: 3, xp: 3 },
-  silk:     { name: '桑树丛',   count: 8,  item: 'silk',     min: 1, max: 2, stamina: 3, xp: 3 },
-  dye:      { name: '染料花',   count: 6,  item: 'dye',      min: 1, max: 2, stamina: 3, xp: 3 },
-  gold:     { name: '金矿',     count: 4,  item: 'ore_gold', min: 1, max: 1, stamina: 5, xp: 5, craft: 'mine', need: 'mine' },
+  hardwood: { name: '硬木树',   count: 10, item: 'hardwood', min: 1, max: 2, xp: 3 },
+  amber:    { name: '琥珀石',   count: 6,  item: 'amber',    min: 1, max: 1, xp: 3 },
+  truffle:  { name: '松露土堆', count: 6,  item: 'truffle',  min: 1, max: 2, xp: 3 },
+  honey:    { name: '野蜂窝',   count: 4,  item: 'honey',    min: 1, max: 2, xp: 3 },
+  silk:     { name: '桑树丛',   count: 8,  item: 'silk',     min: 1, max: 2, xp: 3 },
+  dye:      { name: '染料花',   count: 6,  item: 'dye',      min: 1, max: 2, xp: 3 },
+  gold:     { name: '金矿',     count: 4,  item: 'ore_gold', min: 1, max: 1, xp: 5, craft: 'mine', need: 'mine' },
 };
 export const NODES3 = {
-  lingzhi:  { name: '灵芝倒木', count: 4, item: 'lingzhi',  min: 1, max: 1, stamina: 5, xp: 8 },
-  goldwood: { name: '金丝木',   count: 3, item: 'goldwood', min: 1, max: 1, stamina: 5, xp: 8 },
-  lotus:    { name: '雪莲',     count: 3, item: 'lotus',    min: 1, max: 1, stamina: 5, xp: 8 },
-  pearl:    { name: '大蚌',     count: 2, item: 'pearl',    min: 1, max: 1, stamina: 5, xp: 8 },
+  lingzhi:  { name: '灵芝倒木', count: 4, item: 'lingzhi',  min: 1, max: 1, xp: 8 },
+  goldwood: { name: '金丝木',   count: 3, item: 'goldwood', min: 1, max: 1, xp: 8 },
+  lotus:    { name: '雪莲',     count: 3, item: 'lotus',    min: 1, max: 1, xp: 8 },
+  pearl:    { name: '大蚌',     count: 2, item: 'pearl',    min: 1, max: 1, xp: 8 },
 };
 export const FORAGE2 = {
   hardwood: { name: '硬木',   value: 60 },
@@ -334,7 +331,7 @@ export const FORAGE2 = {
 export const GEAR = {
   kit2: { name: '野外工具包' },
   kit3: { name: '高级工具包' },
-  hoe2: { name: '好锄头' },
+  hoe2: { name: '好锄头', row: 1 },                                  // 一下锄一排：对着的那格，加两边各 row 格
   can2: { name: '大水壶', wetMs: 2 * HOUR },
   rod2: { name: '好鱼竿', bite: 0.75, quality: 0.1 },
 };
@@ -456,7 +453,7 @@ export const WEAPONS = {
   sword_iron:   { name: '铁剑', tier: 3, dmg: 5 },
   sword_gold:   { name: '金剑', tier: 4, dmg: 7 },
 };
-/* 走路和跑。walk 平时走多快（像素 / 秒，一格 16）；按住 Shift 跑：没鞋只能小跑（× jog），有鞋按鞋算。跑不费体力。 */
+/* 走路和跑。walk 平时走多快（像素 / 秒，一格 16）；按住 Shift 跑：没鞋只能小跑（× jog），有鞋按鞋算。 */
 export const MOVE = { walk: 90, jog: 1.15 };
 /* 跑鞋：背包里有就穿着，自动穿最好的那双（tier 越大越好）。run = 按住 Shift 时是走路的几倍。 */
 export const SHOES = {
@@ -466,27 +463,26 @@ export const SHOES = {
   shoe_gold:   { name: '金翅靴', tier: 4, run: 2 },
 };
 /* 打怪。规则只认“打倒了哪只怪”（hunt 动作），一刀一刀的打斗在浏览器里演；
-   规则这边管：这只怪刷新了没有（每人自己的冷却，跟一级野外的节点一样）、体力、每天的次数、打得是不是快得离谱。 */
+   规则这边管：这只怪刷新了没有（每人自己的冷却，跟一级野外的节点一样）、每天的次数、打得是不是快得离谱。 */
 export const HUNT = {
   stick: 1,           // 没有剑：随手捡根木棍打，一下 1 点
   unskilled: 2,       // 没精通打怪：拿着剑也只打 2 点（剑要精通了才好使）
   daily: 40,          // 每天最多从怪身上拿 40 次东西（打怪本身不限，打够了就不掉东西了）
   swingMs: 300,       // 挥一刀最快多久：打倒一只怪至少要 ceil(血 / 伤害) 刀
   burstMs: 2400,      // 限速的“存量”：一刀扫倒两只、连着打几只都认，只挡住脚本秒杀一片
-  faintLoss: 0.5,     // 在野外被打晕：体力掉一半，什么东西都不掉
-  // 下面几项只有浏览器用（血量不进存档：回城就满，晕倒的代价算在体力上）
-  hp: 10,             // 5 颗心，一点 = 半颗
+  // 下面几项只有浏览器用（血量不进存档：回城就满，晕倒了醒在镇门口，“吃饱了”没了，东西不掉）
+  hp: 10,             // 5 颗心，一点 = 半颗；升级再多几颗（HEART_UP）
   regenMs: 5000,      // 一阵没挨打以后，每隔这么久回半颗心
   invulnMs: 1000,     // 挨一下以后这么久不再挨打
 };
 /* 怪的种类：hp 血；atk 碰一下掉几点（半颗心 = 1）；speed 追人多快（像素 / 秒，人走路见 MOVE.walk，怪都比人走得慢）；
-   cdMs 打倒以后多久刷新；stamina 打倒一只耗的体力；drop 必掉的料 [少, 多]（精通了 pro）；coins 掉的铜板；
+   cdMs 打倒以后多久刷新；drop 必掉的料 [少, 多]（精通了 pro）；coins 掉的铜板；
    rare 精通打怪才有的稀有掉落（概率 p）。 */
 export const MOB_KINDS = {
-  slime:  { name: '史莱姆',   hp: 4,  atk: 1, speed: 36, cdMs: 4 * MIN,  stamina: 2, xp: 1, drop: { id: 'gel', n: [1, 1], pro: [1, 2] },   coins: [2, 4], coinsPro: [4, 8], rare: { id: 'ore_copper', p: 0.15 } },
-  shroom: { name: '蘑菇怪',   hp: 7,  atk: 1, speed: 32, cdMs: 6 * MIN,  stamina: 2, xp: 2, drop: { id: 'spore', n: [1, 1], pro: [1, 2] }, coins: [3, 5], coinsPro: [6, 11], rare: { id: 'ore_iron', p: 0.12 } },
-  slimep: { name: '紫史莱姆', hp: 12, atk: 2, speed: 44, cdMs: 8 * MIN,  stamina: 3, xp: 3, drop: { id: 'gel', n: [2, 2], pro: [2, 3] },   coins: [5, 9], coinsPro: [10, 18], rare: { id: 'ore_iron', p: 0.2 } },
-  puff:   { name: '雪绒球',   hp: 16, atk: 2, speed: 48, cdMs: 10 * MIN, stamina: 4, xp: 4, drop: { id: 'fluff', n: [1, 1], pro: [1, 2] }, coins: [8, 14], coinsPro: [16, 28], rare: { id: 'ore_gold', p: 0.12 } },
+  slime:  { name: '史莱姆',   hp: 4,  atk: 1, speed: 36, cdMs: 4 * MIN,  xp: 1, drop: { id: 'gel', n: [1, 1], pro: [1, 2] },   coins: [2, 4], coinsPro: [4, 8], rare: { id: 'ore_copper', p: 0.15 } },
+  shroom: { name: '蘑菇怪',   hp: 7,  atk: 1, speed: 32, cdMs: 6 * MIN,  xp: 2, drop: { id: 'spore', n: [1, 1], pro: [1, 2] }, coins: [3, 5], coinsPro: [6, 11], rare: { id: 'ore_iron', p: 0.12 } },
+  slimep: { name: '紫史莱姆', hp: 12, atk: 2, speed: 44, cdMs: 8 * MIN,  xp: 3, drop: { id: 'gel', n: [2, 2], pro: [2, 3] },   coins: [5, 9], coinsPro: [10, 18], rare: { id: 'ore_iron', p: 0.2 } },
+  puff:   { name: '雪绒球',   hp: 16, atk: 2, speed: 48, cdMs: 10 * MIN, xp: 4, drop: { id: 'fluff', n: [1, 1], pro: [1, 2] }, coins: [8, 14], coinsPro: [16, 28], rare: { id: 'ore_gold', p: 0.12 } },
 };
 /* 每一级野外放几只什么怪（怪的 id：'m<级>:<种类>:<序号>'，比如 'm1:slime:3'）。小城、广场、家里没有怪。 */
 export const MOBS = {
@@ -502,18 +498,19 @@ export const ECON = {
   marketFee: 0.05,     // 交易行成交时卖家付 5%（至少 1）；租着摊位免
   stallRent: 150,      // 摊位一天的租金，到第二天 04:00
   stallCount: 12,
-  tramFare: 2,
+  tramFare: 20,        // 电车票，坐一次收一次；钱不够就走路去
 };
-export const HELP = { stamina: 1, daily: 10 };
 export const PROJECTS = [
-  { key: 'clock_tower', name: '钟楼', need: { wood: 200, stone: 150, coins: 5000 }, perk: '体力上限 +10' },
+  { key: 'clock_tower', name: '钟楼', need: { wood: 200, stone: 150, coins: 5000 }, perk: '经验 +10%' },
   { key: 'fountain',    name: '喷泉', need: { stone: 300, amber: 10, coins: 8000 }, perk: '浇一次水多湿 1 小时' },
   { key: 'boat',        name: '渔船', need: { hardwood: 40, wood: 150, fiber: 100, coins: 6000 }, perk: '咬钩快两成' },
+  ...MORE_PROJECTS,   // 第四项往后（村庄升级）：data/village.js
 ];
 export const PERKS = {
-  clock_tower: { stamina: 10 },
+  clock_tower: { xp: 0.1 },
   fountain: { wetMs: HOUR },
   boat: { bite: 0.8 },
+  ...MORE_PERKS,
 };
 // 每季一场比赛：score = 这一季做某件事的次数
 export const CONTESTS = {
@@ -601,9 +598,9 @@ export const STORY = [
 ];
 
 // ---------------------------------------------------------------------------
-// 物品总表：由上面几张表拼出来，id → { name, cat, value, sell, buy, stamina }
+// 物品总表：由上面几张表拼出来，id → { name, cat, value, sell, buy, fill }
 //   cat: 'crop' | 'seed' | 'fish' | 'forage' | 'food' | 'tool' | 'junk'
-//   sell: 收购站收购价（= value 一半）；buy: 种子铺卖价（只有种子有）；stamina: 食物补多少
+//   sell: 收购站收购价（= value 一半）；buy: 种子铺卖价（只有种子有）；fill: 食物多顶饱
 // ---------------------------------------------------------------------------
 const half = v => Math.max(1, Math.round(v / 2));
 const ITEMS = {};
@@ -616,11 +613,11 @@ for (const [id, f] of Object.entries(FISH)) {
   ITEMS[id] = { name: f.name, cat: id === 'boot' ? 'junk' : 'fish', value: f.value, sell: half(f.value), buy: null };
 }
 for (const [id, f] of Object.entries(FORAGE)) ITEMS[id] = { name: f.name, cat: 'forage', value: f.value, sell: half(f.value), buy: null };
-for (const [id, r] of Object.entries(RECIPES)) ITEMS[id] = { name: r.name, cat: 'food', value: r.value, sell: half(r.value), buy: null, stamina: r.stamina };
+for (const [id, r] of Object.entries(RECIPES)) ITEMS[id] = { name: r.name, cat: 'food', value: r.value, sell: half(r.value), buy: null, fill: r.fill };
 for (const [id, t] of Object.entries(TOOLS)) ITEMS[id] = { name: t.name, cat: 'tool', value: 0, sell: 0, buy: null };
 // 完整版的物品。cat：gear 好工具 / material 布线 / cloth 衣服 / furniture 家具；二三级野外的东西归 forage（rare 标出几级）
 for (const [id, f] of Object.entries(FORAGE2)) ITEMS[id] = { name: f.name, cat: 'forage', value: f.value, sell: half(f.value), buy: null, rare: NODES3[id] ? 3 : 2 };
-for (const [id, r] of Object.entries(RECIPES)) if (!ITEMS[id]) ITEMS[id] = { name: r.name, cat: 'food', value: r.value, sell: half(r.value), buy: null, stamina: r.stamina };
+for (const [id, r] of Object.entries(RECIPES)) if (!ITEMS[id]) ITEMS[id] = { name: r.name, cat: 'food', value: r.value, sell: half(r.value), buy: null, fill: r.fill };
 for (const [id, g] of Object.entries(GEAR)) ITEMS[id] = { name: g.name, cat: 'gear', value: 0, sell: 0, buy: null };
 for (const [id, m] of Object.entries(MATERIALS)) ITEMS[id] = { name: m.name, cat: 'material', value: 0, sell: 0, buy: null };
 // 矿石、怪掉的料：算采集；src 标出是挖的还是打的（背包里写来历用）
@@ -663,10 +660,10 @@ export { ITEMS };
 
 export const CONTENT = {
   version: 1,
-  STAMINA, PLOT, WATER, CROPS, FISH, RARITY, SPOTS, FISHING, NODES, FORAGE, RECIPES, TAGS, TOOLS,
-  STARTER, LEVELS, STAMINA_PER_LEVEL, LIMITS, LOOK, SEASON_NAMES, ITEMS,
+  FOOD, XP_FULL, PLOT, WATER, CROPS, FISH, RARITY, SPOTS, FISHING, NODES, FORAGE, RECIPES, TAGS, TOOLS,
+  STARTER, LEVELS, HEART_UP, LIMITS, LOOK, SEASON_NAMES, ITEMS,
   CRAFT_KINDS, MASTERY, CRAFT_UP, SMALL_XP, TRIAL, WILD_LEVELS, NODES2, NODES3, FORAGE2, GEAR, CLOTHES, WARDROBE_FREE, HOME, FURNITURE, HOME_START,
-  CRAFTS, MATERIALS, ECON, HELP, PROJECTS, PERKS, CONTESTS, PRIZES, SOCIAL, TOWN_NAMES, townName,
+  CRAFTS, MATERIALS, ECON, PROJECTS, PERKS, CONTESTS, PRIZES, SOCIAL, TOWN_NAMES, townName,
   ORES, LOOT, WEAPONS, MOVE, SHOES, HUNT, MOB_KINDS, MOBS, craftSkill,
   FISH_SIZE, FISH_KIND, XMAS, PETS, EGGS, PET, TODAY, PARTY, STORY,
   // 小写别名，给界面写起来顺手

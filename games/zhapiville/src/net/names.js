@@ -7,6 +7,7 @@ export const BAD_NAME = { code: 'bad_name', msg: '这个名字不能用，换一
 const ASK_MS = 4000;                                                  // 最多等多久
 const AGAIN_MS = 12000;                                               // 和本人说的对不上时，多久以后再看一次（刚改的名字要过几秒才交到库里）
 const NOBODY = '邻居';
+const LODGER_MS = 20000;                                              // 库里还没有他（新人，教学没做完）：隔一会儿再看，领到房子名字就出来了
 
 /** → true 能用 / false 不能用 / null 没问到 */
 export function askName(db, name) {
@@ -46,7 +47,7 @@ export function peerNames(people, onNames) {
     let changed = false;
     for (const id of ids) {
       const old = known.get(id), said = asked.get(id), name = got.get(id) || NOBODY;
-      const late = name !== said && !(old && old.said === said && old.late) ? Date.now() + AGAIN_MS : 0;   // 对不上：过一会儿再看一次，只多看这一次
+      const late = !got.has(id) ? Date.now() + LODGER_MS : name !== said && !(old && old.said === said && old.late) ? Date.now() + AGAIN_MS : 0;   // 对不上：过一会儿再看一次，只多看这一次
       if (!old || old.name !== name) changed = true;
       known.set(id, { name, said, late });
     }

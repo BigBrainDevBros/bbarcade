@@ -19,8 +19,10 @@
    别人每 4 秒读一次 —— 慢一点，但还是看得见。 */
 import { CROPS, FURNITURE, ITEMS, LOOK, PLOT, ECON, PETS } from '../data/content.js';
 import { cleanText } from '../rules/text.js';
+import { bikeTag } from '../data/bike.js';
 import { liveXmas } from './xmas.js';
 import { liveChat } from './chat.js';
+import { livePost } from './post.js';
 import { funWire } from './fun.js';
 import { askName, peerNames } from './names.js';
 
@@ -125,8 +127,7 @@ export function createLive(opts) {
   }
 
   /* ---------- 进城：认领门牌 ---------- */
-  async function findInviter() {
-    const inv = opts.invite;
+  async function findInviter(inv) {
     if (!inv) return null;
     let rows = [];
     if (typeof inv.u === 'string' && UUID.test(inv.u) && inv.u !== uid) rows = (await q(T('cz_players').select('uid,name,town').eq('uid', inv.u).limit(1))) || [];
@@ -134,17 +135,26 @@ export function createLive(opts) {
     const r = rows[0];
     return r && String(r.uid) !== uid && TOWN_RE.test(r.town) ? { uid: String(r.uid), name: cleanName(r.name), town: r.town } : null;
   }
+  /** 借住的时候给他看哪一间空房子：按 uid 挑，两个新人同时来不会总挤在同一间 */
+  const pickFree = (free) => free[[...uid].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % free.length];
   /** 正常开出来的城：号码是一座挨一座开的（最多隔一个）。凭空冒出来的大号码（有人改了自己那一行）不算，新人不往那儿分 */
   function realTowns(towns) {
     let last = 0; const out = [];
     for (const t of [...towns].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)))) { const n = Number(t.id.slice(1)); if (n - last > 2) break; last = n; out.push(t); }
     return out;
   }
-  async function hello(state) {
+  /**
+   * claim：true = 教学做完了，来领门牌。
+   * 新人（state.lodge，见 rules/deed.js）没做完教学时不往库里写，只挑一间空着的房子先借住：
+   * 返回 { town, slot, guest: true, inviter }。me 一直是空的，所以公开资料、在线时间也都不会往库里写。
+   */
+  async function hello(state, claim) {
     lastState = state;
     let row = await q(T('cz_players').select('uid,town,slot,invited_by').eq('uid', uid).maybeSingle());
     let fresh = false, inviter = null;
-    if (opts.invite) inviter = await findInviter();   // 查不到人是 null；断网就抛出去，hello 整个重来，邀请不作废
+    const lodge = state.lodge || null;
+    const inv = opts.invite || (lodge && lodge.by ? { u: lodge.by } : null);   // 隔天、换台设备再来做完教学：谁请来的记在存档里
+    if (inv) inviter = await findInviter(inv);   // 查不到人是 null；断网就抛出去，hello 整个重来，邀请不作废
     if (!row) {
       const c = cardOf(state);
       const towns = realTowns(((await q(db.rpc('cz_towns', { p_week: c.week }))) || []).map((t) => ({ id: String(t.town), pop: t.pop | 0 })).filter((t) => TOWN_RE.test(t.id)));
@@ -152,11 +162,18 @@ export function createLive(opts) {
       // 先去请我来的人那座城；再挑还有空房、人最多的城（真人凑在一起才热闹）；都满了就开一座新城
       const order = [];
       if (inviter) order.push(inviter.town);
+      const kept = lodge && lodge.at > 0 && (towns.some((t) => t.id === state.town) || state.town === 'T' + (maxN + 1)) ? state.town : null;   // 借住过的那一间还空着就还是它
+      if (kept && !order.includes(kept)) order.push(kept);
       for (const t of towns.filter((t) => t.pop < SLOTS).sort((a, b) => b.pop - a.pop || a.id.localeCompare(b.id, undefined, { numeric: true }))) if (!order.includes(t.id)) order.push(t.id);
       order.push('T' + (maxN + 1), 'T' + (maxN + 2));
       for (const town of order) {
         const used = new Set(((await q(T('cz_players').select('slot').eq('town', town).limit(40))) || []).map((r) => r.slot));
         const free = Array.from({ length: SLOTS }, (_, i) => i).filter((i) => !used.has(i));
+        if (town === kept && free.includes(state.slot)) free.sort((a, b) => (b === state.slot) - (a === state.slot) || a - b);
+        if (lodge && !claim) {
+          if (!free.length) continue;
+          return { town, slot: town === kept && free[0] === state.slot ? state.slot : pickFree(free), guest: true, inviter: inviter ? { uid: inviter.uid, name: inviter.name, sameTown: inviter.town === town } : null };
+        }
         for (const slot of free) {
           const ins = await T('cz_players').insert({ uid, town, slot, invited_by: inviter ? inviter.uid : null, ...c }).select('uid,town,slot,invited_by');
           if (!ins.error) { row = (ins.data || [])[0] || { uid, town, slot }; fresh = true; break; }
@@ -200,11 +217,11 @@ export function createLive(opts) {
     const rows = (await q(T('cz_players').select('uid,name,look,town,slot,plot,week,score,last_week,last_score,scene,seen_at').eq('town', town).limit(20))) || [];
     const ids = rows.map((r) => String(r.uid)).filter((id) => id !== uid);
     let helps = [];
-    if (ids.length) { try { helps = (await q(T('cz_helps').select('to_uid,x,y,at,by_name').in('to_uid', ids).limit(600))) || []; } catch (e) { helps = []; } }
+    if (ids.length) { try { helps = (await q(T('cz_helps').select('to_uid,from_uid,x,y,at,by_name').in('to_uid', ids).order('at', { ascending: false }).limit(1000))) || []; } catch (e) { helps = []; } }
     const out = rows.filter((r) => String(r.uid) !== uid && Number.isInteger(r.slot) && r.slot >= 0 && r.slot < SLOTS).map((r) => ({
       ...person(r), slot: r.slot, plot: cleanPlot(r.plot),
       week: int(r.week, 0, 1e7, 0), score: int(r.score, 0, 1e9, 0), lastWeek: int(r.last_week, 0, 1e7, 0), lastScore: int(r.last_score, 0, 1e9, 0),
-      helps: helps.filter((h) => String(h.to_uid) === String(r.uid) && Number.isInteger(h.x) && Number.isInteger(h.y)).map((h) => ({ x: h.x, y: h.y, by: cleanName(h.by_name), at: num(h.at) })),
+      helps: helps.filter((h) => String(h.to_uid) === String(r.uid) && Number.isInteger(h.x) && Number.isInteger(h.y)).map((h) => ({ x: h.x, y: h.y, by: cleanName(h.by_name), at: num(h.at), mine: String(h.from_uid) === uid })),
     }));
     cache.members.set(town, { at: Date.now(), rows: out });
     return out;
@@ -264,7 +281,7 @@ export function createLive(opts) {
     const r = await T('cz_helps').insert({ to_uid: id, from_uid: uid, by_name: cleanName(by), x, y });
     if (!r.error) { cache.members.clear(); return { ok: true }; }
     const code = String(r.error.code || '');
-    if (code === '23505') return { ok: false, code: 'not_dry' };   // 这一格我刚帮过，主人还没收下
+    if (code === '23505') return { ok: false, code: 'helped_cell' };   // 这一格我帮过了，主人还没回来收
     if (code === '23503' || code === '23514' || code === '42501') return { ok: false, code: 'no_home' };
     throw new Error(r.error.message || 'db');
   }
@@ -324,6 +341,15 @@ export function createLive(opts) {
   }
   const rent = ({ slot, look, until }, op) => did('cz_rent2', { p_op: op, p_slot: slot, p_look: cleanLook(look), p_until: until });
 
+  /* ---------- 门票：去别的镇的野外（表和函数在 supabase/zhapiville-eve-shop.sql） ---------- */
+  /** 我今天买了哪几个镇的票；表还没建 → null */
+  async function tickets(day) {
+    const r = await T('cz_tickets').select('town').eq('uid', uid).eq('day', day).limit(50);
+    if (r.error) { if (/^(42P01|42501|PGRST205|PGRST202)$/.test(String(r.error.code || '')) || r.status === 404) return null; throw new Error(r.error.message || 'db'); }
+    return (r.data || []).map((x) => String(x.town)).filter((t) => TOWN_RE.test(t));
+  }
+  const ticket = ({ town }, op) => did('cz_ticket', { p_op: op, p_town: town });
+
   /* ---------- 小城工程 ---------- */
   async function gifts(town) {
     if (!TOWN_RE.test(town)) return [];
@@ -343,7 +369,7 @@ export function createLive(opts) {
     if (!swept) { swept = true; Promise.resolve(T('cz_wild').delete().eq('uid', uid).lt('day', day - 1)).then(() => {}, () => {}); }
     const r = await T('cz_wild').insert({ town, day, node, uid });
     if (!r.error) return true;
-    if (String(r.error.code) !== '23505') throw new Error(r.error.message || 'db');
+    if (String(r.error.code) !== '23505') throw Object.assign(new Error(r.error.message || 'db'), { code: String(r.error.code || '') });
     // 已经有人占了：是我自己占的（上次占了没采成）就还算我的
     const rows = (await q(T('cz_wild').select('uid').eq('town', town).eq('day', day).eq('node', node).limit(1))) || [];
     return !!rows[0] && String(rows[0].uid) === uid;
@@ -387,9 +413,10 @@ export function createLive(opts) {
   const quiet = (p) => { try { return Promise.resolve(p).then(() => {}, () => {}); } catch (e) { return Promise.resolve(); } };
   const unref = (t) => { if (t && typeof t.unref === 'function') t.unref(); return t; };
   const small = (v, hi) => (Number.isInteger(v) && v > 0 && v <= hi ? v : 0);
-  const cleanPos = (p) => ({ x: Math.round(num(p && p.x)), y: Math.round(num(p && p.y)), dir: ['up', 'down', 'left', 'right'].includes(p && p.dir) ? p.dir : 'down', anim: p && p.anim === 'use' ? 'use' : 'idle', emote: p && typeof p.emote === 'string' && /^emote_[a-z]{1,12}$/.test(p.emote) ? p.emote : '', emoteAt: num(p && p.emoteAt), w: small(p && p.w, 5), s: small(p && p.s, 999), shoe: small(p && p.shoe, 4), run: small(p && p.run, 1), pet: petTag(p && p.pet) });
+  const cleanPos = (p) => ({ x: Math.round(num(p && p.x)), y: Math.round(num(p && p.y)), dir: ['up', 'down', 'left', 'right'].includes(p && p.dir) ? p.dir : 'down', anim: p && p.anim === 'use' ? 'use' : 'idle', emote: p && typeof p.emote === 'string' && /^emote_[a-z]{1,12}$/.test(p.emote) ? p.emote : '', emoteAt: num(p && p.emoteAt), w: small(p && p.w, 5), s: small(p && p.s, 999), shoe: small(p && p.shoe, 4), run: small(p && p.run, 1), pet: petTag(p && p.pet), b: bikeTag(p && p.b) });
   /* w = 在野外手上拿着哪一档（0 没拿，1 木棍 … 5 金剑），s = 挥到第几下了：只认不大的整数，别的当 0。
-     shoe = 跑鞋是第几档（0 没穿），run = 是不是在跑。老页面不认这几样，会自己丢掉 */
+     shoe = 跑鞋是第几档（0 没穿），run = 是不是在跑。老页面不认这几样，会自己丢掉。
+     b = 自行车：骑着、停在哪儿（写法见 data/bike.js） */
 
   /* ---- 开频道、退频道 ---- */
   function shut(key, ch) {
@@ -740,7 +767,7 @@ export function createLive(opts) {
       /* 晚一丁点再发：过边界时是“先 update 新坐标、紧接着 move”，马上发就会把新地方的坐标发到旧地方去，别人看见我闪到老远 */
       else if (!posSoon) { posSoon = true; Promise.resolve().then(() => { posSoon = false; sendPos(false); }); }
     },
-    /** fn(Map uid → { name, look, x, y, dir, anim, emote, emoteAt, w, s, shoe, run, pet, at })：at = 他在哪个地方，x、y 是那个地方自己的坐标 */
+    /** fn(Map uid → { name, look, x, y, dir, anim, emote, emoteAt, w, s, shoe, run, pet, b, at })：at = 他在哪个地方，x、y 是那个地方自己的坐标 */
     onPeers(fn) { peerSubs.add(fn); try { fn(new Map()); } catch (e) { /* 不管 */ } return () => peerSubs.delete(fn); },
     leave() {
       for (const t of [posTimer, helloTimer, outTimer, peekTimer, settleTimer, sweepTimer]) if (t) clearTimeout(t);
@@ -765,11 +792,12 @@ export function createLive(opts) {
     kind: 'live', uid,
     hello, publish, members, towns, find, people, invited, home, signs, sign,
     async helpsFor() { return []; }, helpWater, takeHelps, ackHelps,
-    listings, list, buy, cancel, takeSales, ackSales, openOps, ackOps, stalls, rent, gifts, give, wildTaken, wildTake,
+    listings, list, buy, cancel, takeSales, ackSales, openOps, ackOps, stalls, rent, tickets, ticket, gifts, give, wildTaken, wildTake,
     notes, postNote, removeNote, inviteLink, presence,
     nameOk: (name) => askName(db, name),
     xmas: liveXmas(q, db),
     chat: liveChat(q, db, { cleanName, cleanLook }),
+    post: livePost(q, db, { cleanName, cleanLook }),
     fun: funWire(db), skew: () => skew,
     reset() { card = ''; },
     destroy() {

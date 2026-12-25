@@ -1,6 +1,7 @@
 /* 敲钟玩一局的奖：玩法在浏览器里（world/party.js），这里只管一局完了给多少、一天给足几次。
    st.party = { day, n 今天玩了几局, at 上一局什么时候结的, best: { 玩法: 最高分 } } */
 import { PARTY } from '../data/content.js';
+import { PARTY_MORE } from '../data/shop.js';
 import { deny, has, addXp, coinsMut, stat } from './core.js';
 import { dayIndex } from './time.js';
 import { randAt } from './rng.js';
@@ -31,7 +32,7 @@ export function partyEnd(st, a, now, ev) {
   if (id && p.id === id) deny('party_done');
   if (now - p.at < g.ms * 0.8 && now >= p.at) deny('party_soon');
   const n = p.day === day ? p.n : 0, full = n < PARTY.paid, best = a.score > (p.best[a.game] || 0);
-  const coins = a.score > 0 ? (full ? Math.min(PARTY.coins.max, PARTY.coins.base + a.score * PARTY.coins.each) : PARTY.coins.more) : 0;
+  const coins = a.score > 0 ? (full ? Math.min(PARTY.coins.max, PARTY.coins.base + a.score * PARTY.coins.each) : n < PARTY.paid + PARTY_MORE ? PARTY.coins.more : 0) : 0;
   st.party = { day, n: n + 1, at: now, best: best ? { ...p.best, [a.game]: a.score } : p.best, ...(id ? { id } : {}) };
   stat(st, 'parties', 1);
   if (players > 1 && place === 1) stat(st, 'partyWins', 1);

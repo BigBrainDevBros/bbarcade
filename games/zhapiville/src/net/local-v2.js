@@ -52,15 +52,15 @@ export function createLocalV2(ctx) {
   }
   function memberView(m, now) {
     seen.set(m.uid, m);
-    return { uid: m.uid, name: m.name, slot: m.slot, look: m.look, online: !!m.online, plot: withHelps(m, now) };
+    return { uid: m.uid, name: m.name, slot: m.slot, look: m.look, online: !!m.online, plot: withHelps(m, now), helped: (m.helps || []).filter((h) => h.mine).map((h) => h.x + ',' + h.y) };
   }
 
   // ------------------------------------------------------------------ 野外
-  async function taken(level, now) {
-    const st = state();
+  async function taken(level, now, town) {
+    const st = rules.abroad(state(), town || state().town, now);
     const mineToday = Object.keys(st.nodes || {}).filter((k) => k.startsWith('w' + level + ':') && dayIndex(st.nodes[k]) === dayIndex(now));
     let others = [];
-    try { others = (await P.wildTaken(st.town, dayIndex(now), level)) || []; } catch (x) { others = []; }
+    try { others = (await P.wildTaken(town || st.town, dayIndex(now), level)) || []; } catch (x) { others = []; }
     return [...new Set(others.concat(mineToday))];
   }
   /** local 的 act：规则说“能采”以后，再去全城的账上占这个节点。别人先占了 → 返回错误；没连上就先让采 */
@@ -68,15 +68,16 @@ export function createLocalV2(ctx) {
     if (!action || action.type !== 'gather' || typeof action.node !== 'string') return null;
     const p = rules.parseNode(action.node);
     if (!p || p.level === 1) return null;
-    const st = state();
+    const st = state(), town = typeof action.town === 'string' ? action.town : st.town;   // 拿着票去别的镇采：占的是那个镇的
+    if (rules.lodging(st)) return null;   // 新人还没有门牌，占不了全镇的账：先让他采
     // 最多等 3 秒：网卡住时先让采，别让后面的动作都排着队等
     let t = null;
     const slow = new Promise((ok) => { t = setTimeout(() => ok(true), CLAIM_MS); });
-    try { return (await Promise.race([P.wildTake(st.town, dayIndex(now), action.node), slow])) ? null : { code: 'taken', msg: V2_MSG.taken }; }
-    catch (x) { return null; }
+    try { return (await Promise.race([P.wildTake(town, dayIndex(now), action.node), slow])) ? null : { code: 'taken', msg: V2_MSG.taken }; }
+    catch (x) { return town !== st.town && x && x.code === '42501' ? { code: 'no_ticket', msg: V2_MSG.no_ticket } : null; }   // 别的镇：库里说没票就是没票
     finally { clearTimeout(t); }
   }
-  const wild = { async taken(level) { return taken(level === 3 ? 3 : 2, clock()); } };
+  const wild = { async taken(level, town) { return taken(level === 3 ? 3 : 2, clock(), town); } };
 
   // ------------------------------------------------------------------ 摊位
   function stallActive(now) { return !!(soc.stall && soc.stall.until > now); }
@@ -102,6 +103,31 @@ export function createLocalV2(ctx) {
       const until = dayStart(now) + DAY_MS;
       const out = await ctx.ops().run('rent', { slot, name: state().name, look: state().look, until, now });
       if (!out.ok) return out.error ? out : e(out.code || 'stall_taken');
+      return { ok: true };
+    },
+  };
+
+  // ------------------------------------------------------------------ 门票：去别的镇的野外
+  /* open：库里有没有票据那张表。null 还没问到 / 没连上，false 还没建（SQL 没跑）→ 跟以前一样，牌子上说一句还没开放 */
+  const fares = {
+    open: null,
+    has(town) { return rules.ticketOn(state(), town, clock()); },
+    async check() {
+      const now = clock();
+      try {
+        /* 只问表在不在。买了、存档却没存上的那种，由操作账（ops.js）补，这里补就成白送了 */
+        fares.open = Array.isArray(await P.tickets(dayIndex(now)));
+      } catch (x) { /* 没连上：先当不知道 */ }
+      return fares.open;
+    },
+    async buy(town) {
+      const now = clock();
+      if (fares.has(town)) return { ok: true };
+      if (!fares.open && !(await fares.check())) return fares.open === false ? e('not_open', '还没开放') : off();
+      const pre = rules.buyTicket(state(), town, now);
+      if (!pre.ok) return pre;
+      const out = await ctx.ops().run('ticket', { town, day: dayIndex(now) });
+      if (!out.ok) return out.error ? out : out.code === 'bad_ticket' ? e('bad_ticket') : off();
       return { ok: true };
     },
   };
@@ -136,15 +162,38 @@ export function createLocalV2(ctx) {
       const r = rules.setPerks(st, L.done);
       if (r.ok) ctx.setState(r.state, r.events);
     }
-    const before = soc.project.seen;
-    if (!Array.isArray(before) || before.join() !== L.done.join()) {
-      if (Array.isArray(before)) for (const k of L.done) if (!before.includes(k)) { const d = PROJECTS.find((x) => x.key === k); ctx.emit('events', [{ type: 'project_done', key: k, name: d ? d.name : k }]); }
-      soc.project.seen = L.done.slice(); save();
+    /* vseen：这一版记的“看到过盖好的”。没刷新的旧网页只认识前三项，会把 seen 改短；另记一份，来回换着开也不会把老工程再庆祝一遍 */
+    const before = Array.isArray(soc.project.vseen) ? soc.project.vseen : soc.project.seen;
+    if (!Array.isArray(before) || !Array.isArray(soc.project.vseen) || before.join() !== L.done.join()) {
+      if (Array.isArray(before)) for (const k of L.done) if (!before.includes(k)) { const d = PROJECTS.find((x) => x.key === k); ctx.emit('events', [{ type: 'project_done', key: k, name: d ? d.name : k, level: rules.levelFor(L.done.length) }]); }
+      soc.project.seen = L.done.slice(); soc.project.vseen = L.done.slice(); save();
     }
   }
   async function projectNow() { const L = ledger(await giftRows()); syncProject(L); return L; }
 
+  /** 正在修的这一项到几成了（0..1）：每样东西各算各的，再平均。铜板数大，不能让它一个人说了算 */
+  const pctOf = (L) => { const k = L.def ? Object.keys(L.def.need) : []; return k.length ? k.reduce((a, x) => a + (L.have[x] || 0) / L.def.need[x], 0) / k.length : 0; };
+  const nextOf = (L) => { const i = L.def ? PROJECTS.indexOf(L.def) : -1, n = i >= 0 ? PROJECTS[i + 1] : null; return n ? { key: n.key, name: n.name, perk: n.perk } : null; };
+  /* 别的镇修到哪儿了：一分钟问一次。问不到就用上回的 */
+  const others = new Map();
+  /** 打的是别的镇野外的怪：把那个镇的等级盖上去（规则按它认档次）。只信自己查到的，不信动作里带来的 */
+  function stampLevel(a) {
+    if (!a || a.type !== 'hunt') return a;
+    const { lv, ...b } = a;
+    if (typeof b.town !== 'string' || b.town === state().town) { delete b.town; return b; }
+    const o = others.get(b.town); return { ...b, lv: o ? o.level : 1 };
+  }
+
   const town2 = {
+    /** 某个镇的样子：{ level, done, key, pct }。世界画房子、放怪用 */
+    async village(town) {
+      const o = others.get(town);
+      if (o && clock() - o.at < 60000) return o;
+      let rows = null; try { rows = await P.gifts(town); } catch (x) { rows = null; }
+      if (!Array.isArray(rows)) return o || null;
+      const L = ledger(rows), v = { level: rules.levelFor(L.done.length), done: L.done.slice(), key: L.def ? L.def.key : null, pct: pctOf(L), at: clock() };
+      others.set(town, v); return v;
+    },
     async list() {
       const st = state(), now = clock();
       let rows = [];
@@ -165,7 +214,8 @@ export function createLocalV2(ctx) {
       let L;
       try { L = await projectNow(); } catch (x) { L = ledger([]); L.done = (st.perks || []).slice(); L.def = rules.currentProject(L.done); L.have = {}; }
       const def = L.def;
-      if (!def) return { key: null, name: null, need: {}, have: {}, done: L.done.slice(), top: [] };
+      const grow = { level: rules.levelFor(L.done.length), pct: pctOf(L), next: nextOf(L) };
+      if (!def) return { key: null, name: null, need: {}, have: {}, done: L.done.slice(), top: [], ...grow };
       const by = new Map();
       for (const r of L.rows) if (r.key === def.key && r.n > 0 && Object.prototype.hasOwnProperty.call(def.need, r.item)) { const t = by.get(r.uid) || { name: r.name, n: 0, me: r.uid === st.uid }; t.n += r.n; by.set(r.uid, t); }
       const top = [...by.values()].sort((a, b) => b.n - a.n);
@@ -175,7 +225,7 @@ export function createLocalV2(ctx) {
       if (me && !shown.includes(me)) shown.push(me);
       const have = {};
       for (const k of Object.keys(def.need)) have[k] = L.have[k] || 0;
-      return { key: def.key, name: def.name, perk: def.perk, need: { ...def.need }, have, done: L.done.slice(), top: shown.map((t) => (t.me ? { name: st.name, n: t.n, me: true } : { name: t.name, n: t.n })) };
+      return { key: def.key, name: def.name, perk: def.perk, need: { ...def.need }, have, done: L.done.slice(), top: shown.map((t) => (t.me ? { name: st.name, n: t.n, me: true } : { name: t.name, n: t.n })), ...grow };
     },
     async donate(item, n) {
       let L;
@@ -210,6 +260,12 @@ export function createLocalV2(ctx) {
       const g = soc.project.gifts[key] || (soc.project.gifts[key] = {});
       g[item] = (g[item] || 0) + n;
       return apply(r);
+    }
+    if (kind === 'ticket') {
+      const town = res.town !== undefined ? res.town : args.town, day = Number(res.day !== undefined ? res.day : args.day), now = clock();
+      if (day !== dayIndex(now) || town === state().town) return { ok: true };      // 补算得太晚，票过期了：不收钱
+      /* 库里早就有这张票（have）：钱是买的那次收的，这次只把票补上 */
+      return apply(rules.buyTicket(state(), town, now, res.have ? 0 : Math.min(rules.FARE, Math.max(0, state().coins))));
     }
     if (kind === 'rent') {
       const slot = res.slot !== undefined ? res.slot : args.slot, until = Number(res.until !== undefined ? res.until : args.until);
@@ -272,7 +328,7 @@ export function createLocalV2(ctx) {
       if (!res || !res.ok) return e((res && res.code) || 'no_home');
       const r = rules.helpCost(state(), now);
       if (!r.ok) return r;
-      m.helps = (m.helps || []).concat([{ x, y, by: st.name, at: now }]);
+      m.helps = (m.helps || []).concat([{ x, y, by: st.name, at: now, mine: true }]);
       return apply(r, [{ type: 'help_water', uid, name: m.name, x, y }]);
     },
   };
@@ -430,7 +486,7 @@ export function createLocalV2(ctx) {
     ctx.emit('events', fresh.map((p) => ({ type: 'invite_joined', name: p.name, uid: p.uid, town: p.town })));
   }
   const invite = {
-    get on() { return P.kind === 'live'; },
+    get on() { return P.kind === 'live' && !rules.lodging(state()); },   // 自己还没分到房子：先别请人
     link() { return P.inviteLink(state()) || ''; },
     async list() { try { return (await P.invited()) || []; } catch (x) { return []; } },
   };
@@ -445,5 +501,5 @@ export function createLocalV2(ctx) {
     } finally { ticking = false; }
   }
 
-  return { wild, stalls, town2, home, help, rank, friends, notes, invite, claimNode, stallActive, applyOp, tick, welcome, soc: () => soc, resetSoc() { soc = { stall: null, project: { gifts: {}, legacyDone: [], seen: null }, friends: [], notes: [], lastNoteAt: 0, signed: {}, invited: [], seq: 0 }; } };
+  return { wild, stalls, fares, town2, home, help, rank, friends, notes, invite, claimNode, stampLevel, stallActive, applyOp, tick, welcome, soc: () => soc, resetSoc() { soc = { stall: null, project: { gifts: {}, legacyDone: [], seen: null }, friends: [], notes: [], lastNoteAt: 0, signed: {}, invited: [], seq: 0 }; } };
 }

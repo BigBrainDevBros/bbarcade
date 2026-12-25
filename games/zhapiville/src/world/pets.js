@@ -89,12 +89,12 @@ export function createPets(ctx) {
     f.t += dt; if (f.hopT > 0) f.hopT -= dt; if (f.joy > 0) f.joy -= dt;
     const gap = Math.hypot(a.x - f.x, a.y - f.y);
     if (!(gap < LOST)) { f.x = a.x; f.y = a.y; beside(f, a); return; }
-    const walked = Math.hypot(a.x - f.lx, a.y - f.ly);
+    const walked = Math.hypot(a.x - f.lx, a.y - f.ly), behind = a.ride ? 27 : BEHIND;      /* 骑着车：跟在后轮后头，别钻到轮子底下 */
     if (walked >= STEP) { crumb(f, f.lx, f.ly); f.lx = a.x; f.ly = a.y; }
     /* 往哪儿走：人走过的脚印里，离人 BEHIND 那么远的那一个 */
     let tx = f.x, ty = f.y, go = false;
-    if (gap > BEHIND + 3) {
-      const back = Math.min(f.n - 1, Math.round(BEHIND / STEP) - 1);
+    if (gap > behind + 3) {
+      const back = Math.min(f.n - 1, Math.round(behind / STEP) - 1);
       if (back >= 0) { const k = ((f.head - back + CRUMBS) % CRUMBS) * 2; tx = f.trail[k]; ty = f.trail[k + 1]; } else { tx = a.x; ty = a.y; }
       go = true;
     } else if (!a.moving && f.aside) { tx = f.ax; ty = f.ay; go = true; }
@@ -104,7 +104,7 @@ export function createPets(ctx) {
     if (a.moving) f.aside = false;
     const dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy);
     if (go && d > 1.2) {
-      const v = Math.min(360, Math.max(46, (gap - BEHIND) * 7 + 40)), st = Math.min(d, v * dt);
+      const v = Math.min(360, Math.max(46, (gap - behind) * 7 + 40)), st = Math.min(d, v * dt);
       f.x += (dx / d) * st; f.y += (dy / d) * st; skirt(f, dx);
       if (Math.abs(dx) > Math.abs(dy) * 0.8) f.dir = dx > 0 ? 'right' : 'left'; else f.dir = dy > 0 ? 'down' : 'up';
       f.moving = true; f.still = 0; f.arrived = false;

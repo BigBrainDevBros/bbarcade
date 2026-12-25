@@ -281,7 +281,7 @@ section('别人乱写的');
   const v = A.map.get(B.uid);
   ok(A.map.size === 1 && v && v.at === 'road:1' && v.name === '乙' && v.x === 0 && v.y === 0 && v.dir === 'down' && v.emote === '' && v.look.hat === -1, '不认得的人不理；at、名字、样子改不了；坐标洗过');
   await run(16000); ok(far(A, B) < 1, '本人下一次补报就改回来了');
-  ok(Object.keys(v).sort().join() === 'anim,at,dir,emote,emoteAt,look,name,pet,run,s,shoe,w,x,y', '交出去的只有该有的那几样');
+  ok(Object.keys(v).sort().join() === 'anim,at,b,dir,emote,emoteAt,look,name,pet,run,s,shoe,w,x,y', '交出去的只有该有的那几样');
   evil.unsubscribe(); for (const p of folks) p.live.destroy(); await run(2000);
 }
 

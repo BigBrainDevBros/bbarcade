@@ -298,6 +298,7 @@
       if (inv && uid && inv.u === uid.toLowerCase()) { dropInvite(); inv = null; }
       CZ.live = uid && A.client ? {
         client: A.client, uid: uid, invite: inv, base: root.location.origin + root.location.pathname,
+        lodge: true,   /* 新号先借住，做完新手教学才占门牌 */
         onInviteUsed: function () { memInvite = null; try { root.localStorage.removeItem('cz.invite'); } catch (e) { /* 不管 */ } }
       } : null;
       askSaved();

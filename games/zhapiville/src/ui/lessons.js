@@ -68,7 +68,7 @@ export default function register(ui, game) {
     if (was !== null && k === was) return;
     shown = k;
     root.classList.toggle('tn-fresh', on);
-    for (const x of ['level', 'bag', 'coins', 'today', 'hotbar', 'stamina']) root.classList.toggle('f-' + x, !!(list && list.includes(x)));
+    for (const x of ['level', 'bag', 'coins', 'today', 'hotbar']) root.classList.toggle('f-' + x, !!(list && list.includes(x)));
     if (was !== null && was !== k) { root.classList.remove('tn-grow'); void root.offsetWidth; root.classList.add('tn-grow'); clearTimeout(dress.t); dress.t = setTimeout(() => root.classList.remove('tn-grow'), 900); sfx('tab'); }
   }
   function fold(on) { save.fold = !!on; write(); sfx(on ? 'close' : 'open'); cur = null; if (on) lead(null); sig = null; think(true); tick(); }
@@ -123,7 +123,8 @@ export default function register(ui, game) {
   skipB.addEventListener('click', (e) => { if (e.detail) skipB.blur(); skip(); });
   foldB.addEventListener('click', (e) => { if (e.detail) foldB.blur(); fold(true); });
   mini.addEventListener('click', (e) => { if (e.detail) mini.blur(); fold(false); });
-  const kcap = (t) => h('kbd', { class: ['tn-b-kc', 'tn-l-k'], dataset: { k: t } }, t);
+  const kcap = (t) => (t === 'mouse' ? h('span', { class: 'tn-l-mouse', dataset: { k: t } }, uiIcon('pix:mouse')) : kbd(t));     /* 野外动手是按左键：画个小鼠标 */
+  const kbd = (t) => h('kbd', { class: ['tn-b-kc', 'tn-l-k'], dataset: { k: t } }, t);
 
   function mount() {
     const row = document.querySelector('.tn-v-leftrow'), root = uiRoot();
@@ -150,6 +151,7 @@ export default function register(ui, game) {
     for (const b of m.btns || []) sub.appendChild(button({ small: true, ...b }));
     sub.hidden = !sub.firstChild;
     /* 上面一行：这是哪一课，一共几课，学到第几课（一课一小格） */
+    skipB.hidden = !save.one && !!(ui.keys && ui.keys.need());          /* 跳过去就等于白拿房子：没领到钥匙之前，这四步不能跳 */
     head.hidden = !!m.plain; name.textContent = ''; pips.textContent = '';
     const now = lessonOf(save.at); if (now && !m.plain) name.append(anyIcon(now.icon), h('b', null, now.name));
     pips.hidden = !!save.tail || !!save.one || save.list.length < 2;
@@ -247,7 +249,7 @@ export default function register(ui, game) {
   }
 
   // ================================================================ 每一拍：现在该说哪一句
-  let waiting = false;
+  let waiting = false, againAt = 0;
   function tick() {
     if (!game.state || !game.world) return;
     /* 开头剧情在放：这一课从放完那一刻才开始算 */
@@ -259,11 +261,12 @@ export default function register(ui, game) {
     mini.hidden = !(save.fold && (save.on || save.tail));
     const quiet = Date.now() < hold;
     /* 开场走完：手头没开着东西了，摆出三张大画 */
-    if (pickSoon && !quiet && !f && !p) { pickSoon = false; ui.open('choose'); return; }
+    if (pickSoon && !quiet && !f && !p && !(ui.keys && ui.keys.busy())) { pickSoon = false; ui.open('choose'); return; }
     if (quiet) panelWas = p ? p.el : null;
     if (f || p || quiet || !(cur || bye || offer)) {
       show(null); aim(!cur || quiet ? null : f ? inFishing(f) : p ? inPanel(p) : null);
       /* 老号：从不自己弹面板。只有最要紧的四件事里还差两件以上的，等手头没开着东西的时候在条上问一次 */
+      if (ui.keys && ui.keys.need() && !save.on && !bye && !f && !p && !quiet && Date.now() - againAt > 2e4 && Date.now() - panelAt > 1500) { againAt = Date.now(); begin(false); return; }   /* 还没领到房子：不问要不要学，接着教 */
       if (want && !f && !p && Date.now() - panelAt > 2000 && !(ui.today && ui.today.busy())) { want = false; if (!save.asked) { save.asked = true; write(); offer = true; } }
       return;
     }
@@ -352,7 +355,7 @@ export default function register(ui, game) {
   /* 以前的课表学到一半的：按现在的四步接着来 */
   else if (save.v !== 2) { save.v = 2; if (save.on) { save.at = null; save.list = plan(save, game.state, game.now(), {}); } }
   /* 自己挑的那一件，隔了一天还没学完：不拖着，今天想玩什么再说（开场那四步接着走） */
-  if (save.on && save.one && game.state && game.rules.dayIndex(game.now()) > (game.state.staminaDay || 0)) { Object.assign(save, { on: false, one: null, at: null, list: [] }); write(); }
+  if (save.on && save.one && game.state && game.rules.dayIndex(game.now()) > (game.rules.playedDay(game.state) || 0)) { Object.assign(save, { on: false, one: null, at: null, list: [] }); write(); }
   dress();
   Promise.resolve(ui.ready).then(() => {
     mount(); panelAt = Date.now();

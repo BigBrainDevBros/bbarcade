@@ -13,12 +13,11 @@
        icon   画在指路牌里的图：要去拿 / 去做的那样东西
    env = { scene, xmas, project, help: [[x,y]], gone: Set(节点 id), offers: { 物品: { price } | null } }，都可以没有。
    env.today = 今天的小事里的一件（rules.todayView 的 id）：只算去哪儿做这一件；env.lesson = 课的名字（+ hits）：新手教程正在带的那一课。这两种都只回这一件（最多一个目标，做不了就是空的）。
-   体力用光了也照样能干（经验减半），所以指路从来不看体力。
 
    pick(list, prev, ctx) 从里面挑一件：没做完就不换，免得走到一半目标变了。 */
 import {
   ITEMS, CROPS, NODES, NODES2, NODES3, RECIPES, TAGS, CRAFTS, CRAFT_KINDS, MASTERY, TRIAL, WILD_LEVELS,
-  MOB_KINDS, MOBS, WEAPONS, SHOES, PROJECTS, FURNITURE, PLOT, HELP, HOME_START, CONTESTS,
+  MOB_KINDS, MOBS, WEAPONS, SHOES, PROJECTS, FURNITURE, PLOT, HOME_START, CONTESTS,
 } from '../data/content.js';
 import * as rules from '../rules/index.js';
 
@@ -60,7 +59,7 @@ export function goals(st, now, env = {}) {
     else { field.growing++; if (!v.wet) field.dry.push([x, y, v.crop.id]); }
   }
   const cellsAt = (cells, tool, icon) => ({ scene: 'town', cells: cells.map((c) => [c[0], c[1]]), tool, icon });
-  const canGrow = (crop) => own(CROPS, crop) && rules.canPlant(st, crop) && rules.plantable('seed_' + crop, now) !== false && inSeason(crop, now);
+  const canGrow = (crop) => own(CROPS, crop) && rules.canPlant(st, crop) && rules.plantable('seed_' + crop, now, st) !== false;
   const seeds = Object.keys(CROPS).filter((c) => count('seed_' + c) > 0 && canGrow(c));
   /** 种一格 crop（不给就随便种一样）：有种子就种、没锄就先锄、没种子就去买 */
   function sowStep(crop) {
@@ -294,8 +293,7 @@ export function goals(st, now, env = {}) {
     else if (theme === 'cook') { const d = dishNow(); step = d && d.step; }
     if (c && step) add(4, 'contest', 'ui:trophy', c.name, [{ icon: { flower: 'item:flower', fish: 'item:crucian', harvest: 'ui:craft_farm', cook: 'ui:cook' }[theme] || 'ui:trophy', n: c.score }], step);
     if (rules.partyView(st, now).left > 0 && todo.every((x) => x.id !== 'party' || x.done)) add(4, 'bell', 'pix:bell', '敲钟一起玩', [], bellStep());
-    const helped = st.helps && st.helps.day === rules.dayIndex(now) ? st.helps.n || 0 : 0;
-    if (env.help && env.help.length && helped < HELP.daily) add(4, 'help', 'ui:help_water', '帮邻居浇水', [{ icon: it('can'), have: helped, need: HELP.daily }], { scene: 'town', points: env.help, tool: 'can', icon: it('can') });
+    if (env.help && env.help.length) add(4, 'help', 'ui:help_water', '帮邻居浇水', [], { scene: 'town', points: env.help, tool: 'can', icon: it('can') });
     for (const k of mine) {
       if (k === 'cook') { const d = dishNow(); if (d) add(4, 'd:cook', it(d.id), '做' + nameOf(d.id), d.parts, d.step); }
       else if (k === 'mine') { const s = fromNodes('ore_iron') || fromNodes('ore_copper') || fromNodes('stone'); if (s) add(4, 'd:mine', s.icon, '挖矿', [], s); }
@@ -366,7 +364,6 @@ export function goals(st, now, env = {}) {
   }
 }
 
-const inSeason = (crop, now) => CROPS[crop].seasons.includes(rules.season(now));
 /** 体验日的标题到第一个逗号为止：「种一颗萝卜，浇浇水」→「种一颗萝卜」 */
 const shortTitle = (s) => String(s).split('，')[0];
 function tally(cells) {

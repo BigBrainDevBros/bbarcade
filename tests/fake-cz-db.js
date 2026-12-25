@@ -62,6 +62,19 @@
   };
   /* 留言、告示的屏蔽词（zhapiville-words2.sql）：同一个替身。挡下来只报 bad_words */
   const textCheck = (r, c) => { if (!c.noNames && !nameOk(r.text)) throw pg('P0001', 'bad_words'); };
+  /* 做完新手教学才占门牌（zhapiville-eve-tutor.sql）。S.keySaves：uid → 云存档（{ 'town.save.v1': '…' }）；没给 = 库里还没跑那份脚本 */
+  const keyOk = (save) => {
+    const raw = save && save['town.save.v1']; if (raw == null) return false;
+    try {
+      const st = JSON.parse(raw); if (!isObj(st)) return true;
+      const l = st.lodge, s = st.stats || {}, pet = st.pet || {}, n = (v) => Number(v) || 0;
+      if (!isObj(l)) return n(st.xp) > 0 || (st.crafts || []).length > 0 || Object.values(s).some((v) => v > 0);
+      const did = l.did || [];
+      return n(s.harvested) > 0 && n(s.sold) > 0 && (n(pet.egg && pet.egg.warm) > 0 || (pet.patDay == null ? -1 : pet.patDay) >= 0 || (pet.own || []).length > 0)
+        && ((did.includes('plant') && did.includes('water')) || ((st.trial || {}).done || []).includes('farm') || n(s.harvested) > 10);
+    } catch (e) { return true; }
+  };
+  const keyCheck = (r, c) => { if (c.keySaves && !keyOk(c.keySaves(r.uid))) throw pg('P0001', 'no_key'); };
   const SCHEMA = {
     cz_players: {
       cols: { uid: 'uuid', name: 'text', look: 'jsonb', town: 'text', slot: 'int2', plot: 'jsonb', home: 'jsonb', week: 'int4', score: 'int4', last_week: 'int4', last_score: 'int4', invited_by: 'uuid', scene: 'text', x: 'int4', y: 'int4', dir: 'text', seen_at: 'tstz', created_at: 'tstz', must_rename: 'bool' },
@@ -81,7 +94,7 @@
       ],
       fks: [['uid', 'auth.users']],
       grants: { select: true, insert: ['uid', 'name', 'look', 'town', 'slot', 'plot', 'home', 'week', 'score', 'last_week', 'last_score', 'invited_by', 'scene', 'x', 'y', 'dir'], update: ['name', 'look', 'town', 'slot', 'plot', 'home', 'week', 'score', 'last_week', 'last_score', 'scene', 'x', 'y', 'dir'] },
-      before: { insert: (r, c) => { r.seen_at = iso(c.now); nameCheck(r, null, c); }, update: (r, c, old) => { r.seen_at = iso(c.now); nameCheck(r, old, c); } },
+      before: { insert: (r, c) => { r.seen_at = iso(c.now); nameCheck(r, null, c); keyCheck(r, c); }, update: (r, c, old) => { r.seen_at = iso(c.now); nameCheck(r, old, c); } },
       policy: { select: () => true, insert: (r, c) => r.uid === c.me, updUsing: (r, c) => r.uid === c.me, updCheck: (r, c) => r.uid === c.me },
     },
     cz_helps: {
@@ -165,7 +178,16 @@
       checks: [['cz_wild_town', (r) => TOWN.test(r.town)], ['cz_wild_node', (r) => between(len(r.node), 1, 40)]],
       fks: [['uid', 'cz_players']],
       grants: { select: true, insert: true, delete: true },
-      policy: { select: () => true, insert: (r, c) => r.uid === c.me && r.town === c.myTown() && between(r.day, c.day - 1, c.day + 1), del: (r, c) => r.uid === c.me },
+      policy: { select: () => true, insert: (r, c) => r.uid === c.me && ((r.town === c.myTown() && between(r.day, c.day - 1, c.day + 1)) || (r.day === c.day && c.rows('cz_tickets').some((t) => t.uid === c.me && t.town === r.town && t.day === r.day))), del: (r, c) => r.uid === c.me },
+    },
+    // 门票（zhapiville-eve-shop.sql）。S.noTickets：库里还没跑那份脚本
+    cz_tickets: {
+      cols: { uid: 'uuid', town: 'text', day: 'int4', at: 'tstz' },
+      defaults: (now) => ({ at: iso(now) }),
+      uniques: [['cz_tickets_pkey', ['uid', 'town', 'day']]],
+      checks: [['cz_tickets_town', (r) => TOWN.test(r.town)]], fks: [['uid', 'cz_players']],
+      grants: { select: true },
+      policy: { select: (r, c) => r.uid === c.me },
     },
   };
   const INT = { int2: ['smallint', 32767], int4: ['integer', 2147483647], int8: ['bigint', Number.MAX_SAFE_INTEGER] };
@@ -230,9 +252,9 @@
     }
     function ctxOf(me) {
       const now = nowOf(S);
-      return { me, now, noNames: !!S.noNames, day: Math.floor((now - DAY0) / 86400000), rows: (t) => S.tables[t], myTown: () => { const p = S.tables.cz_players.find((r) => r.uid === me); return p ? p.town : null; } };
+      return { me, now, noNames: !!S.noNames, keySaves: S.keySaves || null, day: Math.floor((now - DAY0) / 86400000), rows: (t) => S.tables[t], myTown: () => { const p = S.tables.cz_players.find((r) => r.uid === me); return p ? p.town : null; } };
     }
-    const tableOf = (name) => { if (!has(SCHEMA, name)) throw pg('42P01', 'relation "public.' + name + '" does not exist'); return SCHEMA[name]; };
+    const tableOf = (name) => { if (name === 'cz_tickets' && S.noTickets) throw pg('PGRST205', "Could not find the table 'public.cz_tickets' in the schema cache"); if (!has(SCHEMA, name)) throw pg('42P01', 'relation "public.' + name + '" does not exist'); return SCHEMA[name]; };
     const colOf = (def, table, c) => { if (!has(def.cols, c)) throw pg('42703', 'column ' + table + '.' + c + ' does not exist'); return def.cols[c]; };
     function pick(def, table, sel) {
       const cols = !sel || sel.trim() === '*' ? Object.keys(def.cols) : sel.split(',').map((s) => s.trim()).filter(Boolean);
@@ -473,6 +495,17 @@
             return { ok: true, slot, until };
           });
         }
+        if (name === 'cz_ticket' && !S.noTickets) {
+          need(['p_op', 'p_town']);
+          return once('ticket', () => {
+            const p = mine(), town = args.p_town;
+            if (!p) return no('no_auth');
+            if (!TOWN.test(town || '') || town === p.town || !S.tables.cz_players.some((r) => r.town === town)) return no('bad_ticket');
+            const have = S.tables.cz_tickets.some((r) => r.uid === me && r.town === town && r.day === c.day);
+            if (!have) put('cz_tickets', { uid: me, town, day: c.day });
+            return Object.assign({ ok: true, town, day: c.day }, have ? { have: true } : {});
+          });
+        }
         if (name === 'cz_ack') {
           need(['p_ops']);
           const ops = (args.p_ops || []).map((x) => cast('uuid', x));
@@ -500,6 +533,8 @@
         }
         // 聊天（zhapiville-chat.sql）。S.noChat：库里还没跑那份脚本；S.mustRename：{ uid: true } 名字不合规、还没换的人；屏蔽词用 badword 当替身
         if ((name === 'cz_chat_send' || name === 'cz_chat_list') && !S.noChat) return ok(chat(name, args, me, fnDenied));
+        // 信箱里的字条（zhapiville-eve-mail.sql）。S.noPost：库里还没跑那份脚本
+        if (/^cz_post_(put|list|sent|mark)$/.test(name) && !S.noPost) return ok(post(name, args, me, fnDenied));
         // 名字屏蔽词（zhapiville-names.sql）：cz_name_ok 没登录也能问（注册页），cz_text_ok 要登录
         if ((name === 'cz_name_ok' || name === 'cz_text_ok') && !S.noNames) {
           if (name === 'cz_text_ok') need(['p_text']); else if (!has(args, 'p_name')) throw pg('PGRST202', 'Could not find the function public.cz_name_ok in the schema cache');
@@ -535,6 +570,38 @@
       const here = box.rows.filter((r) => r.room === room);
       if (here.length > 200) { const cut = here[here.length - 201].id; box.rows = box.rows.filter((r) => r.room !== room || r.id > cut); }
       return { ok: true, id: row.id, room: a.p_room, text, at: t };
+    }
+
+    function post(name, a, me, fnDenied) {
+      if (!me) throw fnDenied();
+      const no = (code, more) => Object.assign({ ok: false, code }, more);
+      const box = S.post || (S.post = { seq: 0, rows: [] }), t = nowOf(S), day = Math.floor((t - DAY0) / 86400000), P = S.tables.cz_players, who = P.find((p) => p.uid === me);
+      if (name === 'cz_post_sent') { const l = box.rows.find((r) => r.to_uid === a.p_to && r.from_uid === me && r.day === day); return { ok: true, note: l ? { text: l.text, at: l.at } : null }; }
+      if (name === 'cz_post_mark') {
+        const ids = a.p_ids || [], hit = box.rows.filter((r) => r.to_uid === me && ids.includes(r.id));
+        if (ids.length > 100) return no('too_many');
+        for (const r of hit) { r.seen = true; r.tossed = r.tossed || !!a.p_toss; }
+        return { ok: true, n: hit.length };
+      }
+      if (!who) return no('no_player');
+      if (name === 'cz_post_list') {
+        const rows = box.rows.filter((r) => r.to_uid === me && !r.tossed).sort((x, y) => x.seen - y.seen || y.id - x.id).slice(0, 50).sort((x, y) => y.id - x.id)
+          .map((r) => { const p = P.find((x) => x.uid === r.from_uid); return p && { id: r.id, uid: p.uid, name: p.name, look: clone(p.look), town: p.town, text: r.text, at: r.at, seen: r.seen }; }).filter(Boolean);
+        return { ok: true, day, rows, sent: box.rows.filter((r) => r.from_uid === me && r.day === day).map((r) => r.to_uid) };
+      }
+      if (who.must_rename || (S.mustRename || {})[me]) return no('rename');
+      if (a.p_to === me) return no('self');
+      if (!P.some((p) => p.uid === a.p_to)) return no('no_home');
+      const text = String(a.p_text || '').slice(0, 400).replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u00ad\u0300-\u036f]/g, '').replace(/[\u0000-\u001f\u007f-\u00a0\u3000]/g, ' ').replace(/(https?:\/\/|www\.)\S+/gi, '…').replace(/ {2,}/g, ' ').trim();
+      if (!text) return no('empty');
+      if (len(text) > 60) return no('too_long');
+      if (/badword/i.test(text)) return no('bad_words');
+      const old = box.rows.find((r) => r.to_uid === a.p_to && r.from_uid === me && r.day === day);
+      if (old) return no('today', { text: old.text, at: old.at });
+      if (box.rows.filter((r) => r.to_uid === a.p_to && !r.seen && !r.tossed).length >= 50) return no('full');
+      const row = { id: ++box.seq, to_uid: a.p_to, from_uid: me, text, day, at: t, seen: false, tossed: false };
+      box.rows.push(row);
+      return { ok: true, id: row.id, text, at: t };
     }
 
     /* ---- Realtime：每个名字一个房间。presence 报谁在，broadcast 互相发消息（不发给自己） ---- */

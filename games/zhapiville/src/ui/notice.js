@@ -3,7 +3,7 @@
    - 同城的人：住在这座城的玩家（都是真人；小头像、名字、住几号地、在不在线）。game.backend.town.members() → [我, …别的玩家]
      城里只有自己时照实说，并给一个“邀请朋友”的按钮。
    都是异步的：加载中 / 出错都有样子。 */
-import { h, openPanel, itemIcon, uiIcon, badge, button, iconButton, tabs, tooltip, loadingState, errorState, emptyState, SEASON_ZH, currentPanel, avatar, agoText, errText, sfx } from './core.js';
+import { h, openPanel, itemIcon, uiIcon, badge, button, iconButton, tabs, tooltip, loadingState, errorState, emptyState, SEASON_ZH, dayText, currentPanel, avatar, agoText, errText, sfx } from './core.js';
 import { cssV2 } from './info.js';
 import { textField } from './social.js';
 import { aloneBox } from './invite.js';
@@ -48,13 +48,14 @@ export default function register(ui, game) {
 
   function render(body) {
     const C = game.content, R = game.rules, T = R.time || R, now = game.now();
-    const season = T.season(now), day = T.seasonDay(now);
+    const season = T.season(now);
     const msLeft = T.msToNextSeason ? T.msToNextSeason(now) : 0;
     const daysLeft = Math.max(0, Math.ceil(msLeft / 86400000));
     const crops = Object.keys(C.CROPS).filter((id) => C.CROPS[id].seasons.includes(season));
     const next = NEXT[season];
     const nextNew = Object.keys(C.CROPS).filter((id) => C.CROPS[id].seasons.includes(next) && !C.CROPS[id].seasons.includes(season));
 
+    if (ui.villageRow) body.appendChild(ui.villageRow());   // 村庄几级、今天有什么活动
     // ---------------- 公告
     const seeds = h('div', { class: 'tn-b-seeds' });
     for (const id of crops) {
@@ -66,7 +67,7 @@ export default function register(ui, game) {
     body.appendChild(h('div', { class: 'tn-card tn-b-board' },
       h('div', { class: 'tn-inset tn-b-season s-' + season }, uiIcon(season)),
       h('div', { class: 'tn-col tn-b-boardinfo' },
-        h('div', { class: 'tn-row' }, h('b', { class: 'tn-b-big' }, SEASON_ZH[season] + '天 · 第 ' + (day + 1) + ' 天'), h('span', { class: 'tn-gap' }), badge(left)),
+        h('div', { class: 'tn-row' }, h('b', { class: 'tn-b-big' }, dayText(T, now)), h('span', { class: 'tn-gap' }), badge(left)),
         h('span', { class: 'tn-muted tn-small' }, '这一季能种：'),
         seeds,
         nextNew.length ? h('span', { class: 'tn-muted tn-small tn-b-next' }, '下一季是' + SEASON_ZH[next] + '天，' + nextNew.map((id) => C.CROPS[id].name).join('、') + '就能种了') : null,

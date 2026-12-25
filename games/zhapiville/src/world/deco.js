@@ -82,6 +82,9 @@ function makeDeco(gfx, art, { xmas = false } = {}) {
     /* 矿石顶上、蘑菇怪的帽子上也落一层雪（史莱姆戴的圣诞帽是画好的，在 combat 图集里） */
     const cb = art.byName.combat;
     if (cb && !cb.missing) { try { reprocess(cb, (img) => snowCaps(img, cb.frames, (n) => /^(ore_(copper|iron|gold)$|shroom_(idle|walk)_)/.test(n))); } catch (e) { console.warn('[deco] 矿上的雪没盖上：' + e.message); } }
+    /* 村庄成长的新房子（盖好的、搭着架子的）也落雪；徽章、烟花、活动的画不落 */
+    const vb = art.byName.village;
+    if (vb && !vb.missing) { try { reprocess(vb, (img) => snowCaps(img, vb.frames, (n) => /^v_(bakery|market|greenhouse|lighthouse|observatory|garden|fountain2|clock2|boat2)/.test(n), () => 2)); } catch (e) { console.warn('[deco] 新房子的雪没盖上：' + e.message); } }
     snowCaps(d.img, d.frames);
   }
   const dc = document.createElement('canvas'); dc.width = d.img.width; dc.height = d.img.height;

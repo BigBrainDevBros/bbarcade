@@ -10,7 +10,7 @@
    出错就只关掉这一块：钟还在，别的照常玩。 */
 import { TILE, Z, zOf } from '../engine/gfx.js';
 import { T as G } from './maps.js';
-import { PARTY } from '../data/content.js';
+import { PARTY, townName } from '../data/content.js';
 import { STAR, BOSS, slimePlan, starPlan } from '../rules/party.js';
 import { createFun } from '../net/fun.js';
 import { createLit, nightOf } from './lit.js';
@@ -18,12 +18,13 @@ import { createNear, dxOf, dyOf } from './near.js';
 
 /* ---------------- 位置：只看地图，不看图集，也不看运行时加的东西 ---------------- */
 /* 高的东西背后别落星星（会被挡住）：[多宽, 往上多高]。没写的按小东西算 */
-const TALL = { station: [70, 60], seed_shop: [58, 58], market_board: [56, 44], well: [60, 44], bell: [46, 52], tree_oak_a: [34, 42], tree_oak_b: [34, 42], tree_pine: [26, 40], tram_stop: [26, 40], lamp: [14, 34], fence_v: [10, 22], fence_h: [22, 16] };
+const TALL = { station: [70, 60], seed_shop: [58, 58], market_board: [56, 44], well: [60, 44], bell: [46, 52], tree_oak_a: [34, 42], tree_oak_b: [34, 42], tree_pine: [26, 40], tram_stop: [26, 40], lamp: [14, 34], fence_v: [10, 22], fence_h: [22, 16], fence_h_l: [22, 16], fence_h_r: [22, 16] };   /* 栅栏头尾和中间量得一样：星星落哪儿不能变，新旧网页要对得上 */
 const LATER = [['clock', 36, 72, 'clock_tower'], ['tree', 42, 66, 20.25, 27.6]];      /* 以后会盖的钟楼、圣诞树 */
 const centre = (map) => { const s = (map.spots || []).find((p) => p.kind === 'bell'); return s ? { x: s.x, y: s.y } : { x: (map.w * TILE) / 2, y: (map.h * TILE) / 2 }; };
 export function starSpots(map) {
   const c = centre(map), boxes = [];
-  for (const p of map.props) { if (p.deco || p.flat || p.fx) continue; const b = TALL[p.frame] || [30, 26]; boxes.push([p.x - b[0] / 2 - 4, p.y - b[1], p.x + b[0] / 2 + 4, p.y + 7]); }
+  for (const p of map.props) { if (p.deco || p.flat || p.fx || p.look) continue;   /* 每个镇自己立的东西（looks.js）不算：没刷新的老页面不知道有它，两边的星星得落在同样的地方 */
+    const b = TALL[p.frame] || [30, 26]; boxes.push([p.x - b[0] / 2 - 4, p.y - b[1], p.x + b[0] / 2 + 4, p.y + 7]); }
   for (const [, w, h, a, b] of LATER) { const s = typeof a === 'string' ? (map.projectSites || {})[a] : { x: a * TILE, y: b * TILE }; if (s) boxes.push([s.x - w / 2 - 4, s.y - h, s.x + w / 2 + 4, s.y + 7]); }
   const farm = (x, y) => map.plots.some((p) => x > (p.farm.x - 1) * TILE && x < (p.farm.x + 9) * TILE && y > (p.farm.y - 1) * TILE && y < (p.farm.y + 7) * TILE);
   const out = [];
@@ -341,7 +342,11 @@ function make(ctx, near) {
   }
 
   /* ---------------- 敲钟 ---------------- */
+  /** 这口钟是别的镇的：那个镇叫什么；是自己镇的就是 '' */
+  const foreign = () => { const mine = String((game.state && game.state.town) || ''), t = wantTown(); return mine && t && t !== mine ? townName(t) : ''; };
+  const notMine = (n) => '这是' + n + '的钟，回自己镇敲';
   function ring(which) {
+    const n = foreign(); if (n) { game.ui.toast(notMine(n), 'info'); return false; }
     const f = bindHere(), w = f.waitMs(), v = f.view();
     if (w > 0) { if (v.phase === 'after') game.ui.toast('歇一下，' + Math.ceil(w / 1000) + ' 秒以后再敲', 'info'); else game.ui.toast('这一局还没完', 'info'); return false; }
     if (!which) { if (self.picker) return self.picker(); which = (game.state && game.state.party && game.state.party.n % 2) ? 'slime' : 'star'; }
@@ -349,7 +354,7 @@ function make(ctx, near) {
     game.emit('ring');
     player.play('use', 260); return true;
   }
-  function bellHint() { const f = bindHere(), v = f.view(); if (v.phase === 'after') return { text: '钟 · 歇一下', can: false }; return v.phase === 'none' ? { text: '敲钟玩一局', can: true } : { text: PARTY.games[v.game].name, can: false }; }
+  function bellHint() { const f = bindHere(), v = f.view(), n = foreign(); if (n) return { text: notMine(n), can: false }; if (v.phase === 'after') return { text: '钟 · 歇一下', can: false }; return v.phase === 'none' ? { text: '敲钟玩一局', can: true } : { text: PARTY.games[v.game].name, can: false }; }
 
   /* ---------------- “去”：走回广场。在家、野外就一道门一道门地走出来，在大广场就坐电车 ---------------- */
   function go() {

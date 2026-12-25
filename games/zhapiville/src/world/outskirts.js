@@ -7,6 +7,7 @@
    人走着走着就会来要一块 16×16 的，所以地形按块存着，算过的不再算。 */
 import { T, riverX, PLAZA_RIVER } from './maps.js';
 import { SIZE, regionsIn, townY } from './atlas.js';
+import { tagAt, westProp, westWater } from './looks.js';
 
 const B = 16, REACH = 24;                 /* 一块多大；离地方多远以内还接着它的地面长 */
 const RAIL = [34, 35];                    /* 电车轨道占的两行（和广场里一样，铁轨在下面那行） */
@@ -67,6 +68,8 @@ export function createOutskirts({ towns, regionTerrain }) {
           /* 离得远了，草地底下慢慢暗成林地：看着就是走不进去的老林子 */
           if (v === T.grass && best > 4 + noise(x * 0.21, y * 0.21, 5) * 3) v = T.forest;
         } else v = T.forest;
+        /* 镇子西边：有的镇是一大片湖、一片芦苇荡（最贴边的那一格不是水：站在镇里不会对着一片钓不了的水） */
+        if (bp && bp.kind === 'town' && x < bp.x && y >= bp.y && y < bp.y + bp.h && westWater(bp.n, bp.x - x, y - bp.y, noise)) v = T.water;
         /* 水：大河和小溪。两边各一格沙 */
         if (c === c) { const e = Math.abs(x - c); if (e <= 2) v = T.water; else if (e === 3) v = T.sand; }
         for (const p of near) if (p.kind === 'wild') {
@@ -106,7 +109,8 @@ export function createOutskirts({ towns, regionTerrain }) {
       const low = inside(tx, ty - 1) || inside(tx, ty - 2) || rail(tx, ty) || !open(tx - 1, ty) && !inside(tx - 1, ty) || !open(tx + 1, ty) && !inside(tx + 1, ty);
       if (!low) {
         const l = t === T.snow ? SNOW_T : t === T.forest ? DEEP_T : GRASS_T, f = l[(h * 997 | 0) % l.length];
-        out.push({ frame: f, x, y, border: 1, foot: FOOT[f] || [10, 6] }); return;
+        const home = b.near.find((p) => p.kind === 'town' && tx < p.x && ty >= p.y && ty < p.y + p.h), own = home && westProp(home.n, hash(tx, ty, 41));   /* 镇子西边的林子里夹着自己的石山、芦苇 */
+        out.push(own ? { frame: own, x, y, border: 1, foot: [28, 14], alt: f } : { frame: f, x, y, border: 1, foot: FOOT[f] || [10, 6] }); return;
       }
       if (t === T.snow) { if (h < 0.7) out.push({ frame: 'rock_snow', x, y }); } else if (h < 0.85) out.push({ frame: h < 0.6 ? 'bush' : h < 0.72 ? 'rock_a' : 'bush', x, y });
       return;
@@ -119,7 +123,7 @@ export function createOutskirts({ towns, regionTerrain }) {
   }
   /* 轨道南边三格以内不长高树，不然树冠把铁轨盖住了 */
   const rail = (tx, ty) => ty > RAIL[1] && ty <= RAIL[1] + 3 && tx >= RAIL_X[0] && tx < RAIL_X[1];
-  function propsOf(b) { if (!b.props) { const l = []; for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) if (b.d[j * B + i]) grow(b.x0 + i, b.y0 + j, l); b.props = l; } return b.props; }
+  function propsOf(b) { if (!b.props) { const l = []; for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) if (b.d[j * B + i]) grow(b.x0 + i, b.y0 + j, l); for (const p of l) { const t = tagAt(p.x / 16, p.y / 16, n); if (t) p.tag = t; } b.props = l; } return b.props; }
 
   function props(x0, y0, x1, y1) {
     const out = [];

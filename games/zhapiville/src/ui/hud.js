@@ -2,10 +2,11 @@
    完整版：右上角多了比赛、好友；手机上放不下就把声音 / 账号 / 帮助收进“更多”。
    邀请朋友的小按钮放在状态卡下面、手艺入口旁边：手机上右上角那一排已经满了，这里正好空着一格。
    快捷栏跟着场景变：自己家里列背包里的家具；广场、别人城里、别人家里只留四件工具。 */
-import { h, uiRoot, uiIcon, itemIcon, anyIcon, iconButton, tooltip, itemName, num, sfx, bindKey, isOpen, onPanelChange, currentPanel, SEASON_ZH, openByName, closePanel, toast } from './core.js';
+import { h, uiRoot, uiIcon, itemIcon, anyIcon, iconButton, tooltip, itemName, num, sfx, bindKey, isOpen, onPanelChange, currentPanel, SEASON_ZH, openByName, closePanel, toast, dayText } from './core.js';
 import { cssV2, craftInfo, THEME_ICON, trialOn, runText } from './info.js';
 import { inviteIcon, canInvite } from './invite.js';
 import { createLevelRow, initLevelBanner } from './level.js';
+import { createFull } from './full.js';
 
 const TOOLS = ['hand', 'hoe', 'can', 'rod'];
 const TOOL_NAME = { hand: '空手 · 收菜、开门', hoe: '锄头 · 锄地', can: '水壶 · 浇水', rod: '鱼竿 · 钓鱼' };
@@ -23,9 +24,7 @@ export function initHud(ui, game) {
   if (coarse) hud.classList.add('tn-coarse');
 
   // ------------------------------------------------------------ 左上角
-  const fill = h('i');
-  const bar = h('span', { class: 'tn-bar', role: 'meter', 'aria-label': '体力：还有的时候经验是满的，用完了慢一半' }, fill);
-  const stN = h('b', { class: 'tn-st-n tn-num' });
+  const full = ui.full = createFull(game);   // 吃饱了：一只小碗，外面一圈是还剩多久
   const coinN = h('b', { class: 'tn-st-coins tn-num' });
   const seasonIco = h('span');
   const dayT = h('b', { class: 'tn-st-day' });
@@ -42,9 +41,8 @@ export function initHud(ui, game) {
   initLevelBanner(game);
   const status = h('div', { class: 'tn-status' },
     level.el,
-    h('div', { class: 'tn-row tn-st-stam' }, uiIcon('stamina'), bar, stN),
     h('div', { class: 'tn-row tn-st-coin' }, uiIcon('coin'), coinN, timeT),
-    h('div', { class: 'tn-row tn-st-date' }, seasonIco, dayT, h('span', { class: 'tn-gap' }), themeB),
+    h('div', { class: 'tn-row tn-st-date' }, seasonIco, dayT, h('span', { class: 'tn-gap' }), full.el, themeB),
     hearts,
   );
   let lastHearts = '', lastHp = null;
@@ -60,6 +58,7 @@ export function initHud(ui, game) {
     hearts.setAttribute('aria-valuenow', v.hp); hearts.setAttribute('aria-valuemax', v.max);
     if (lastHp !== null && v.hp < lastHp) { hearts.classList.remove('hit'); void hearts.offsetWidth; hearts.classList.add('hit'); }
     hearts.classList.toggle('low', v.hp <= 2);
+    hearts.classList.toggle('many', v.max > 20);   // 十一颗要挤一挤才排得下一行
     lastHp = v.hp;
   }
   game.on('hp', drawHearts);
@@ -111,7 +110,7 @@ export function initHud(ui, game) {
     try { const m = (await game.backend.town.members()) || []; inviteB.classList.toggle('need', m.filter((x) => x && !x.me && x.uid !== game.state.uid).length === 0); }
     catch (e) { /* 没问到：样子先不变 */ }
   }
-  let lastDay = null, lastSeason = null, lastSt = '', lastCoins = null, lastTheme = '', lastCrafts = null;
+  let lastDay = null, lastSeason = null, lastCoins = null, lastTheme = '', lastCrafts = null;
 
   function contest() { try { return R.contestView ? R.contestView(game.state, game.now()) : null; } catch (e) { return null; } }
 
@@ -120,22 +119,12 @@ export function initHud(ui, game) {
     if (!s) return;
     level.draw();
     const now = game.now();
-    const cur = R.staminaNow(s, now), max = R.staminaMax(s);
-    const key = cur + '/' + max;
-    if (key !== lastSt) {
-      lastSt = key;
-      stN.textContent = cur + '/' + max;
-      const f = max > 0 ? cur / max : 0;
-      fill.style.width = 'calc(' + f.toFixed(4) + ' * (100% + 4 * var(--u)))';
-      bar.classList.toggle('low', f > 0 && f <= 0.25);
-      bar.classList.toggle('empty', cur <= 0);
-      bar.setAttribute('aria-valuenow', cur); bar.setAttribute('aria-valuemax', max);
-    }
+    full.draw();
     if (s.coins !== lastCoins) { lastCoins = s.coins; coinN.textContent = num(s.coins); }
     const day = T.dayIndex ? T.dayIndex(now) : 0;
     const season = T.season ? T.season(now) : 'spring';
     if (season !== lastSeason) { seasonIco.textContent = ''; seasonIco.appendChild(uiIcon(season)); }
-    dayT.textContent = (SEASON_ZH[season] || '') + ' · 第 ' + ((T.seasonDay ? T.seasonDay(now) : 0) + 1) + ' 天';
+    dayT.textContent = dayText(T, now);
     const d = new Date(now + 8 * 3600e3);
     timeT.textContent = String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
     const c = contest();
@@ -238,9 +227,10 @@ export function initHud(ui, game) {
 
   // ------------------------------------------------------------ 快捷栏 + 提示条
   const hintKey = h('span', { class: 'tn-key' }, 'E');
+  const hintMouse = h('span', { class: 'tn-hint-m', style: { display: 'none' } }, uiIcon('pix:mouse'));     /* 野外砍树、采矿、打怪：按左键 */
   const hintT = h('span');
   const hintHold = h('span', { class: 'tn-hint-hold', style: { display: 'none' } }, uiIcon('pix:mouse'), '按住');     /* 身边不止一格能种（浇）：按住左键连着来 */
-  const hint = h('div', { class: 'tn-hint off', 'aria-live': 'polite' }, hintKey, hintT, hintHold);
+  const hint = h('div', { class: 'tn-hint off', 'aria-live': 'polite' }, hintKey, hintMouse, hintT, hintHold);
   const hotbar = h('div', { class: 'tn-hotbar', role: 'toolbar', 'aria-label': '快捷栏' });
   hud.appendChild(h('div', { class: 'tn-dock' }, hint, hotbar));
   let slots = [];        // 当前快捷栏里的 id，按顺序
@@ -270,7 +260,7 @@ export function initHud(ui, game) {
     }
     if (m === 'away') return ids;
     const now = game.now();
-    const seeds = Object.keys(s.inv || {}).filter((id) => id.startsWith('seed_') && s.inv[id] > 0 && R.plantable(id, now));
+    const seeds = Object.keys(s.inv || {}).filter((id) => id.startsWith('seed_') && s.inv[id] > 0 && R.plantable(id, now, s));
     // 按种子铺的顺序（CROPS 的顺序）排，位置稳定
     const order = Object.keys(game.content.CROPS || {});
     seeds.sort((a, b) => order.indexOf(a.slice(5)) - order.indexOf(b.slice(5)));
@@ -339,12 +329,13 @@ export function initHud(ui, game) {
   function drawHint() {
     let hh = null;
     try { hh = !isOpen() && game.world && game.world.hint ? game.world.hint() : null; } catch (e) { hh = null; }
-    const key = hh ? (hh.can ? '1' : '0') + (hh.hold ? '2' : '') + hh.text : '';
+    const key = hh ? (hh.can ? '1' : '0') + (hh.hold ? '2' : '') + (hh.mouse ? '3' : '') + hh.text : '';
     if (key === lastHint) return;
     lastHint = key;
     hint.classList.toggle('off', !hh);
     hint.classList.toggle('no', !!hh && !hh.can);
-    hintKey.style.display = hh && hh.can ? '' : 'none';
+    hintKey.style.display = hh && hh.can && !hh.mouse ? '' : 'none';
+    hintMouse.style.display = hh && hh.can && hh.mouse ? '' : 'none';
     hintT.textContent = hh ? hh.text : '';
     hintHold.style.display = hh && hh.hold ? '' : 'none';
     drawTouch(hh);
@@ -405,9 +396,7 @@ export function initHud(ui, game) {
   game.on('events', (evs) => {
     for (const e of evs || []) {
       if (e.type === 'helped' && e.n) toast((e.by || '有人') + '帮你浇了 ' + e.n + ' 格地', 'good');
-      else if (e.type === 'tired') toast('力气用完了，接着玩没事，经验慢一半', 'info');
-      else if (e.type === 'help_given') toast('帮了一把！今天还能帮 ' + e.left + ' 次', 'good');
-      else if (e.type === 'project_done') toast((e.name || '工程') + '盖好了！全镇都有好处', 'good');
+      else if (e.type === 'help_given') toast('帮了一把！', 'good');
       // 邀请：我请的人搬进来了 / 我是被人请来的（两边都已经自动加好友）。名字是别的玩家起的，只当文字用
       else if (e.type === 'invite_joined') {
         const where = townOf(e.town);
@@ -430,12 +419,12 @@ export function initHud(ui, game) {
   drawStatus(); drawHotbar(); drawHint(); drawInvite();
   setInterval(drawInvite, 120000); // 城里来没来人：两分钟看一眼就够
   setInterval(drawHint, 150);
-  setInterval(() => { drawStatus(); drawHotbar(); }, 1000); // 体力换日、钟、季节换了种子要变
+  setInterval(() => { drawStatus(); drawHotbar(); }, 1000); // 钟、换日、换季、吃饱了还剩多久要变
   if (game.world) setTimeout(nagOnce, 0);
 
   // 收获、卖钱之类的飘字由世界调 ui.floatText；这里只在钱变多的时候让铜板跳一下
   let prevCoins = game.state ? game.state.coins : 0;
   game.on('state', (s) => { if (s && s.coins > prevCoins) sfx('coin'); prevCoins = s ? s.coins : prevCoins; });
 
-  return { el: hud, redraw() { sig = ''; lastSt = ''; lastCrafts = null; drawStatus(); drawHotbar(); }, slots: () => slots.slice() };
+  return { el: hud, redraw() { sig = ''; lastCrafts = null; drawStatus(); drawHotbar(); }, slots: () => slots.slice() };
 }
