@@ -77,7 +77,7 @@ console.log('报给别的玩家');
 ok(TIERS.every((t) => H.tierOf(H.tierNo(t)) === t) && H.tierNo(null) === 0, '号码来回换得对');
 ok([0, 8, -1, 1.5, '3', null, undefined, NaN, {}].every((v) => H.tierOf(v) === null), '乱七八糟的号码当没拿');
 const net = fs.readFileSync(path.join(G, 'src/net/town-live.js'), 'utf8');
-const lines = net.split('\n'), clean = new Function('const petTag = () => "";' + lines.find((l) => /const small =/.test(l)) + 'const num = (v) => (Number.isFinite(v) ? v : 0);' + lines.find((l) => /const cleanPos =/.test(l)) + 'return cleanPos;')();
+const lines = net.split('\n'), clean = new Function('const petTag = () => "", bikeTag = petTag;' + lines.find((l) => /const small =/.test(l)) + 'const num = (v) => (Number.isFinite(v) ? v : 0);' + lines.find((l) => /const cleanPos =/.test(l)) + 'return cleanPos;')();
 ok(clean({ x: 1, y: 2, w: 4, s: 17 }).w === 4 && clean({ w: 4, s: 17 }).s === 17, '拿着哪一档、挥到第几下：带得过去');
 ok([99, -1, 2.5, '4', null, { a: 1 }, Infinity].every((v) => { const c = clean({ w: v, s: v === 99 ? 1000 : v }); return c.w === 0 && c.s === 0; }) && clean({}).w === 0, '别人乱发的：当 0；老页面不发这两个：也是 0');
 
