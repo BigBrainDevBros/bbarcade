@@ -19,7 +19,7 @@ const DAY = ['锄地', '播种', '浇水', '收菜', '卖钱'];
 // 图标：item: 物品，ui: 图标，pix: 就地画的小图，prop: 场景里的东西，key: 键帽，> 是小箭头
 const PAGES = [
   { id: 'day', i: 'ui:sprout', t: '一天' },
-  { id: 'pat', i: 'pix:egg', t: '蛋和小动物', s: [[['pix:nest', 'pix:egg'], '自家门口的窝里有颗蛋'], [['ui:hand', '>', 'ui:heart'], '每天摸一下，热一点'], [['pix:bell', 'item:rod', '>', 'pix:egg'], '做完今天的小事，也热一点'], [['pix:egg', '>', 'pix:paw'], '热够了就破壳，跟着你走']] },
+  { id: 'pat', i: 'pix:egg', t: '蛋和小动物', s: [[['pix:nest', 'pix:egg'], '自己家的窝里有颗蛋'], [['ui:hand', '>', 'ui:heart'], '每天摸一下，热一点'], [['pix:bell', 'item:rod', '>', 'pix:egg'], '做完今天的小事，也热一点'], [['pix:egg', '>', 'pix:paw'], '热够了就破壳，跟着你走']] },
   { id: 'bell', i: 'pix:bell', t: '敲钟', s: [[['pix:bell'], '喷泉边上的钟，自己镇的才敲得响'], [['ui:friends'], '全镇的人跑过来玩一小局'], [['ui:star', 'ui:heart', '>', 'ui:coin'], '玩完大家都有奖']] },
   { id: 'bike', i: 'pix:bike', t: '自行车', s: [[['pix:bike', 'prop:stove'], '停在自家灶台左边，每人一辆'], [['key:E', '>', 'pix:bike'], '走到旁边按 E 骑上，再按下车'], [['key:R', '>', 'pix:bell'], '骑着按 R 响铃'], [['pix:bike', '>', 'ui:home'], '丢在外头十分钟，它自己回家']] },
   { id: 'full', i: 'pix:bowl', t: '吃饱了', s: [[['ui:bag', '>', 'item:grilled_fish'], '背包里挑一样吃的'], [['pix:full', '>', 'pix:xp'], '饱着的时候，经验多两成'], [['ui:heart_empty', '>', 'ui:heart'], '在野外吃，还能回心'], [['item:bread', 'item:pumpkin_pie'], '越好的菜，饱得越久']] },

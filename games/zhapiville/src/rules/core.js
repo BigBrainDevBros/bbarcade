@@ -58,7 +58,7 @@ export const MSG = {
   not_wearable: '这个不能穿',
   need_kit: '要有野外工具包才能来这里',
   wild_full: '今天采够了，明天再来',
-  bad_spot_home: '这里放不下',
+  bad_spot_home: '这里放不下', pet_corner: '这儿是小动物的角落',
   not_furniture: '这不是家具',
   fixed: '床和衣柜不能收',
   home_full: '家里摆满了',
@@ -95,6 +95,7 @@ export const MSG = {
   too_fast_hunt: '打得太快了，歇口气',
   // 蛋和小动物、敲钟
   no_egg: '窝里现在没有蛋',
+  fed: '今天喂过了，它们饱饱的', no_pet: '家里还没有小动物', no_petfood: '包里没有能喂的',
   patted: '今天摸过了，明天再来',
   not_warm: '还不够热',
   bad_egg: '没有这种蛋',

@@ -182,6 +182,7 @@ export function createGuide({ gfx, art, game, w, base }) {
     const scene = w.cur(), id = scene.map.id;
     if (id !== 'home' && w.atlas && w.regions && scene.map.key) return locateFar(scene, s);
     const away = id === 'town' && w.view.visiting && (s.own || s.slot !== undefined || s.spot === 'bell' || s.cells || s.points || s.scene !== 'town');
+    if (id === 'home' && s.scene === 'home' && w.view.home && !w.view.home.mine) return hop(scene, id, 'town');      /* 要去的是自己家，这会儿在别人家串门：先出门 */
     if (s.scene && (s.scene !== id || away)) return hop(scene, id, s.scene);
     if (s.exit) return exitTo(scene, s.exit);
     return locateIn(scene, s, null);

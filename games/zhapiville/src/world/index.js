@@ -11,7 +11,8 @@
    城里不放假人：画出来的人只有自己和 presence 里的真人玩家。没人在线，城就是空的；没人住的房子、没人租的摊位就空着。 */
 import { createGfx, loadAtlas, createArt, Layer, TILE, Z, zOf } from '../engine/gfx.js';
 import { createInput } from '../engine/input.js';
-import { buildHome, NODE_EMPTY, PLOT_W, PLOT_H, HOME_W, HOME_H, HOME_ORIGIN } from './maps.js';
+import { buildHome, NODE_EMPTY, PLOT_W, PLOT_H } from './maps.js';
+import { createHomeView } from './homeview.js';
 import * as atlas from './atlas.js';
 import { Scene } from './scene.js';
 import { createOutdoor } from './outdoor.js';
@@ -63,7 +64,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   const base = new URL('../../assets/', import.meta.url).href;
   /* 每个镇自己那套画：自己镇的和别的图一起取，别的镇走近了再取（looks-art.js） */
   const looks = createLooksArt({ base, snow: !!window.TOWN_XMAS }), mineArt = looks.need(atlas.townNo((game.state && game.state.town) || 'T1') || 1);
-  const [terrain, props, crops, items, fx, chars, combatArt, xmasArt, charsXmas, heldArt, shoeArt, petArt, partyArt, storyArt, ...moreArt] = await Promise.all(['terrain', 'props', 'crops', 'items', 'fx', 'chars', 'combat', 'xmas', 'chars_xmas', 'held', 'shoes', 'pets', 'party', 'story', 'tools', 'post', 'village', 'bike'].map((n) => loadAtlas(base, n)));
+  const [terrain, props, crops, items, fx, chars, combatArt, xmasArt, charsXmas, heldArt, shoeArt, petArt, partyArt, storyArt, ...moreArt] = await Promise.all(['terrain', 'props', 'crops', 'items', 'fx', 'chars', 'combat', 'xmas', 'chars_xmas', 'held', 'shoes', 'pets', 'party', 'story', 'tools', 'post', 'village', 'bike', 'house'].map((n) => loadAtlas(base, n)));
   /* combat：矿、怪、剑光（打怪用）。没加载出来时是空的，矿用石头顶着、野外不放怪 */
   const art = createArt([terrain, props, crops, items, fx, combatArt, xmasArt, heldArt, shoeArt, petArt, partyArt, storyArt, ...moreArt]);
   await mineArt; looks.join(art); const air = createAir({ art, gfx });
@@ -82,7 +83,9 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   const ask = async (fn, fallback) => { try { const r = await fn(); return r == null ? fallback : r; } catch (e) { return fallback; } };
 
   /* 屋里那一间，用到才搭；外头一张大地图，走到哪儿搭到哪儿 */
-  let house = null; const homeScene = () => house || (house = new Scene(gfx, art, deco.decorate(buildHome())));
+  let house = null; const homeScene = () => house || (house = new Scene(gfx, art, deco.decorate(roomMap())));
+  /* 屋里的摆设画没加载出来：那几样就不立了，别立一块缺图 */
+  const roomMap = () => { const m = buildHome(); m.props = m.props.filter((p) => p.kind === 'guestbook' || art.has(p.frame)); return m; };
   const myTown = () => (game.state && game.state.town) || 'T1';
   const out = createOutdoor({ gfx, art, deco, towns: atlas.townNo((game.state && game.state.town) || 'T1') || 1, gear: (id) => { const pass = toll.gate(id); return pass === undefined ? inv(id) > 0 : pass; }, toll: true, onLoad: dress, onDrop: undress, keep: (key) => key === 'town:' + myTown() });
   /* 去别的镇的野外要门票：亭子、杆子、在那边采和打算谁的 */
@@ -129,7 +132,11 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   const atHomeTown = () => !view.visiting;
   /* pets.js 和 party.js 用的：都是现取现用的函数，别存下来 */
   const ctx = { game, art, gfx, effects, player, peers, view, cur: () => cur, time: () => time, myUid, atHomeTown, plot: myPlot, bySlot: () => here().bySlot, atlas, towns: () => nearTowns, regions: around, region: (key) => out.get(key), townCount: () => out.count, blocked: (x0, y0, x1, y1) => cur.blocked(x0, y0, x1, y1), say: (e, s) => player.say(e, s) };
-  const pets = createPets(ctx);         /* 门口的蛋、跟在身后的小动物（自己的、别的玩家的） */
+  const homeMine = () => !!(cur && cur === house && view.home && view.home.mine);
+  ctx.pinned = () => { const g = world.guide && world.guide.info(); return !!(g && g.on && String(g.id).startsWith('spot:door')); };   /* 指路的牌子正插在门口 */
+  ctx.homeMine = homeMine; ctx.guest = () => guest(); ctx.furn = () => furn;
+  const rooms = createHomeView({ game, art, player, inside: () => !!cur && cur === house, mine: homeMine, items: () => homeItems(), hour: () => hourNow(), snow: !!window.TOWN_XMAS });   /* 窗外的天、炉火、摆家具的样子 */
+  const pets = createPets(ctx);         /* 家里的蛋和小动物、跟在身后的小动物（自己的、别的玩家的） */
   const deed = createDeed(ctx);         /* 还没拿到钥匙：自己那间的门上挂一把锁 */
   const mayor = createMayorArt(ctx);    /* 村长的绶带、头顶的金章、家门口的旗 */
   const letters = createLetters(ctx);   /* 有信没看：自家信箱竖小红旗 */
@@ -202,11 +209,12 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     if (t.type === 'mob') return combat.hint(t.mob);
     if (t.type === 'party') return party.hint(t);
     if (t.type === 'water') return { text: '钓鱼', can: game.tool === 'rod' };
-    if (t.type === 'floor') return { text: furnMeta(game.tool).wall ? '挂在这儿' : '摆在这儿', can: true };
+    if (t.type === 'floor') return t.bad ? { text: t.bad === 'pet_corner' ? '这儿留给小动物' : '这里放不下', can: false } : { text: (furnMeta(t.id).wall ? '挂在这儿' : '摆在这儿') + (t.i >= 0 ? ' · 按 R 放回去' : ''), can: true };
+    if (t.type === 'pet') return pets.petHint(t.pet);
     if (t.type === 'furn') {
       const mine = view.home && view.home.mine;
-      if (t.item.id === 'f_wardrobe') return mine ? { text: '换衣服', can: true } : { text: '衣柜', can: false };
-      if (t.item.id === 'f_bed') return { text: '床', can: false };
+      if (t.item.id === 'f_wardrobe') return mine ? { text: '换衣服 · 按 R 挪地方', can: true } : { text: '衣柜', can: false };
+      if (t.item.id === 'f_bed') return mine ? { text: '给床挪个地方', can: true } : { text: '床', can: false };
       return mine ? { text: '收起' + itemName(t.item.id), can: true } : { text: itemName(t.item.id), can: false };
     }
     if (t.type === 'spot') {
@@ -215,7 +223,8 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       if (plain) return { text: plain, can: true };
       if (k === 'toll') return toll.hint(t.spot);
       if (k === 'xmas_tree') return { text: xm.hint(), can: true };
-      if (k === 'nest') return pets.hint(t.spot, mine, owner);
+      if (k === 'nest') return pets.hint(t.spot, mine || homeMine(), owner);
+      if (k === 'bowl') return pets.bowlHint();
       if (k === 'bell') return party.bellHint();
       if (k === 'village') return village.hint(t.spot, home);
       if (k === 'stall') { const st = stalls.find((x) => x.slot === t.spot.slot); return st && st.uid ? { text: (st.mine ? '我' : st.name) + '的摊位', can: true } : { text: '空摊位 · 可以租', can: true }; }
@@ -251,7 +260,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   }
   /* 传送：电车、进出屋、被打晕、刚打开 */
   function enter(name, spawn, dir) {
-    if (name === 'home') { const h = homeScene(); out.setActive(false); h.setActive(true); cur = h; }
+    if (name === 'home') { const h = homeScene(); out.setActive(false); h.setActive(true); cur = h; hideOld(h); }
     else {
       const key = keyFor(name), n = atlas.place(key).n; if (n > out.count && atlas.place(key).kind !== 'road') out.setTowns(n);
       if (house) house.setActive(false); out.setActive(true); out.go(key); cur = out.cur;
@@ -339,7 +348,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     const got = await ask(() => (t.mine ? api.town.members() : api.town.members(town)), null);
     /* 没问到（断网）：先用着上一份，别让邻居的房子忽然变成空房子 */
     if (Array.isArray(got)) { t.members = got.filter((m) => m && m.uid != null && Number.isInteger(m.slot)); t.bySlot = new Map(t.members.map((m) => [m.slot, m])); }
-    if (t.region) deco.setHomes(t.region, t.bySlot, game.state && game.state.slot, t.mine && !guest());
+    if (t.region) { deco.setHomes(t.region, t.bySlot, game.state && game.state.slot, t.mine && !guest()); hideOld(t.region); }      /* 刚领到钥匙：门口那个窝也跟着搬进屋 */
     farmDirty = true;
   }
   /* 一共有几个镇：路修到哪儿看这个 */
@@ -359,8 +368,14 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       deco.setHomes(r, t.bySlot, game.state && game.state.slot, t.mine && !guest()); farmDirty = true;
       if (!t.got || performance.now() - t.got > 40000) refreshTown(r.town);
     }
-    toll.dress(r); r.nodeSig = ''; syncNodes(r, true); fill(r);
+    toll.dress(r); r.nodeSig = ''; syncNodes(r, true); hideOld(r); fill(r);
   }
+  /* 地图自带、现在不该露面的：盖了喷泉的水井；院门口的窝（蛋和小动物都住进屋里了）。
+     只有还没拿到钥匙的新玩家，进不了屋，自己那颗蛋先放在门口的窝里 */
+  function petSpot(r, sp) { return r === house ? homeMine() : guest() && r.town === myTown() && !!game.state && sp.slot === game.state.slot; }
+  function hideOld(r) { r.setHidden((p) => (p.kind === 'well' && !!r.done && r.done.has('fountain')) || (p.kind === 'nest' && !petSpot(r, p))); }
+  /* 整件挪：床、衣柜收不回背包，也能换地方。再按一次就不挪了 */
+  function shiftFurn(t) { rooms.lift(t.i); game.sfx.play('gather'); buildFurniture(); }
   function undress(r) { if (r.kind !== 'town') return; const t = burg(r.town); if (t.farm) t.farm.dispose(); t.farm = null; t.region = null; }
   const ours = (t) => !(t.region && t.region.town) || t.region.town === myTown();
   /* 别的镇的野外要今天的门票（toll.js）：采不了就是一句为什么 */
@@ -381,7 +396,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       else if (project && project.key === 'clock_tower' && art.has('clock_tower_site')) extra.push({ frame: 'clock_tower_site', x: sites.clock_tower.x, y: sites.clock_tower.y });
       if (done.has('fountain') && !redo.has('fountain')) extra.push({ frame: art.has('fountain_0') ? 'fountain_0' : 'fountain', anim: 'fountain', x: sites.fountain.x, y: sites.fountain.y, kind: 'well' });
       if (done.has('boat') && !redo.has('boat')) extra.push({ frame: 'boat', x: sites.boat.x, y: sites.boat.y, flat: true });
-      r.setHidden((p) => p.kind === 'well' && done.has('fountain'));
+      r.done = done; hideOld(r);
       setExtra(r, extra.concat(toll.extras(r)));
     } else if (r.kind === 'plaza') {
       const rows = await ask(() => B().stalls.list(), []);
@@ -400,17 +415,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
   function furnMeta(id) { const F = game.content.FURNITURE || {}; return F[id] || { w: 1, h: 1 }; }
   function buildFurniture() {
     const home = house; if (!home) return;
-    furn = []; const extra = [];
-    homeItems().forEach((it, i) => {
-      const m = furnMeta(it.id), w = m.w || 1, h = m.h || 1;
-      const x = (HOME_ORIGIN.x + it.x + w / 2) * TILE;
-      const y = m.wall ? 2 * TILE - 1 : (HOME_ORIGIN.y + it.y + h) * TILE - (m.flat ? 0 : 2);
-      const p = { frame: m.fish ? 'f_giant_' + m.fish : it.id, x, y, flat: !!m.flat, nofoot: !!m.wall || !!m.flat, foot: [w * TILE - 4, Math.min(10, h * TILE - 4)] };
-      /* 大鱼木牌正好挂在窗上：先把那格窗糊成墙，免得牌子底下露出半截窗框 */
-      if (m.fish) for (let wx = it.x; wx < it.x + w; wx++) if (wx === 2 || wx === 6) extra.push({ frame: 'wall_in', x: (HOME_ORIGIN.x + wx + 0.5) * TILE, y: 2 * TILE - 1, flat: true, nofoot: true, foot: [0, 0] });
-      extra.push(p);
-      furn.push({ i, item: it, meta: m, px: x, py: y, x, y: m.wall ? y + 10 : y - (m.flat ? h * TILE / 2 : 4) });
-    });
+    const { list, extra } = rooms.build(); furn = list;
     home.setExtra(extra);
     if (cur === home) unstick();
   }
@@ -502,24 +507,23 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     }
     return null;
   }
-  function floorAt(wx, wy) {
-    if (cur !== house || !view.home || !view.home.mine || !(game.content.FURNITURE || {})[game.tool]) return null;
-    const x = Math.floor(wx / TILE) - HOME_ORIGIN.x, y = Math.floor(wy / TILE) - HOME_ORIGIN.y, m = furnMeta(game.tool);
-    if (m.wall) { if (x < 0 || x >= HOME_W || y > 0) return null; return { type: 'floor', x, y: 0, wx: (HOME_ORIGIN.x + x) * TILE + 8, wy: TILE + 8 }; }
-    if (x < 0 || y < 0 || x >= HOME_W || y >= HOME_H) return null;
-    return { type: 'floor', x, y, wx: (HOME_ORIGIN.x + x) * TILE + 8, wy: (HOME_ORIGIN.y + y) * TILE + 8 };
+  /* 拿着家具对着的地板（墙）。放不下的时候让给那儿的东西：手里拿着一件，也还能去收另一件 */
+  function floorAt(wx, wy, dir, badToo) {
+    if (cur !== house) return null;
+    const q = rooms.spotAt(wx, wy, dir); return q && (!q.bad || badToo || q.i >= 0) ? { type: 'floor', ...q } : null;
   }
   function thingAt(wx, wy, slack) {
     let best = null, bd = 1e9;
     for (const r of around()) {
       const x = wx - r.dx, y = wy - r.dy; if (x < -40 || y < -40 || x > r.pxW + 40 || y > r.pxH + 40) continue;
-      for (const list of [r.map.spots, village.spots(r)]) for (const sp of list) { const d = Math.hypot(sp.x - x, sp.y - y); if (d < sp.r + slack && d < bd) { bd = d; best = mark({ type: 'spot', spot: sp }, r, sp.x, sp.y); } }
+      for (const list of [r.map.spots, village.spots(r)]) for (const sp of list) { if ((sp.kind === 'nest' || sp.kind === 'bowl') && !petSpot(r, sp)) continue; const d = Math.hypot(sp.x - x, sp.y - y); if (d < sp.r + slack && d < bd) { bd = d; best = mark({ type: 'spot', spot: sp }, r, sp.x, sp.y); } }
       for (const n of r.map.nodes) { const d = Math.hypot(n.x - x, n.y - 6 - y); if (d < 13 + slack && d < bd) { bd = d; best = mark({ type: 'node', node: n }, r, n.x, n.y - 2); } }
     }
     /* 别的真人玩家：能打招呼 */
     for (const [uid, p] of peers) { const a = p.actor; if (!a) continue; const d = Math.hypot(a.x - wx, a.y - 10 - wy); if (d < 11 + slack && d < bd) { bd = d; best = peerTarget(uid, p); } }
     const bk = bike.near(wx, wy, slack); if (bk && bk.d < bd) { bd = bk.d; best = bk.t; }
     if (cur === house) for (const f of furn) { const d = Math.hypot(f.x - wx, f.y - wy); if (d < 12 + slack + (f.meta.w > 1 ? 6 : 0) && d < bd) { bd = d; best = { type: 'furn', i: f.i, item: f.item, wx: f.x, wy: f.y }; } }
+    if (cur === house) { const q = pets.at(wx, wy, slack); if (q && q.d < bd) { bd = q.d; best = q.t; } }
     return best;
   }
   function waterAt(wx, wy) {
@@ -538,7 +542,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     const fun = party.ahead(); if (fun) return fun;
     const v = DIRV[player.dir], cx = player.x, cy = player.y - 3;
     const fx = cx + v[0] * 13, fy = cy + v[1] * 13;
-    const near = cellAt(fx, fy) || floorAt(fx, fy) || thingAt(fx, fy, 4) || thingAt(cx, cy, -2);
+    const near = cellAt(fx, fy) || floorAt(fx, fy, player.dir) || thingAt(fx, fy, 4) || thingAt(cx, cy, -2) || floorAt(fx, fy, player.dir, true);
     if (near || game.tool !== 'rod') return near;
     /* 拿着鱼竿：面前两格以内有水就算对着水 */
     for (const d of [10, 18, 26, 34]) { const w = waterAt(cx + v[0] * d, cy + v[1] * d); if (w) return w; }
@@ -550,7 +554,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     const mob = mobTarget(combat.mobAt(wx, wy, Math.max(5, 14 / gfx.view.css))); if (mob) return mob;
     const fun = party.at(wx, wy); if (fun) return fun;
     let tree = null; if (cur !== house) for (const r of out.near()) { const q = xm.treeAt(r, wx - r.dx, wy - r.dy); if (q) { tree = mark({ type: 'spot', spot: q }, r, q.x, q.y); break; } }
-    return cellAt(wx, wy) || floorAt(wx, wy) || thingAt(wx, wy, 6) || thingAt(wx, wy + 14, 4) || tree || (game.tool === 'rod' ? waterAt(wx, wy) : null);
+    return cellAt(wx, wy) || floorAt(wx, wy) || thingAt(wx, wy, 6) || thingAt(wx, wy + 14, 4) || floorAt(wx, wy, '', true) || tree || (game.tool === 'rod' ? waterAt(wx, wy) : null);
   }
   const inReach = (t) => Math.hypot(t.wx - player.x, t.wy - (player.y - 3)) <= (t.type === 'water' ? REACH + 16 : t.type === 'floor' ? REACH + 8 : t.type === 'mob' ? REACH - 4 : t.type === 'party' ? t.reach || REACH : REACH);
 
@@ -612,17 +616,18 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     }
     if (t.type === 'floor') {
       player.play('use', 260);
-      const res = await game.act({ type: 'home_place', id: game.tool, x: t.x, y: t.y });
-      if (res.ok) { game.sfx.play('plant'); buildFurniture(); }
+      const res = await game.act(t.i >= 0 ? { type: 'home_move', i: t.i, x: t.x, y: t.y } : { type: 'home_place', id: t.id, x: t.x, y: t.y });
+      if (res.ok) { if (t.i >= 0) rooms.drop(); game.sfx.play('plant'); buildFurniture(); }
       return;
     }
+    if (t.type === 'pet') return pets.pat(t.pet);
     if (t.type === 'furn') {
       const mine = view.home && view.home.mine;
       if (t.item.id === 'f_wardrobe') return mine ? ui.open('look') : ui.toast(view.home.name + '的衣柜，不能乱翻', 'info');
-      if (t.item.id === 'f_bed') return ui.toast(mine ? '床铺得整整齐齐' : view.home.name + '的床', 'info');
+      if (t.item.id === 'f_bed') return mine ? shiftFurn(t) : ui.toast(view.home.name + '的床', 'info');
       if (!mine) return ui.toast(itemName(t.item.id), 'info');
       const res = await game.act({ type: 'home_take', i: t.i });
-      if (res.ok) { game.sfx.play('gather'); buildFurniture(); }
+      if (res.ok) { game.sfx.play('gather'); game.setTool(t.item.id); buildFurniture(); }      /* 收起来就拿在手上：接着点哪儿，就摆到哪儿 */
       return;
     }
     if (t.type === 'spot') {
@@ -630,7 +635,8 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       if (k === 'station' || k === 'seedshop' || k === 'market' || k === 'notice' || k === 'tram' || k === 'project' || k === 'lux') return ui.open(k);
       if (k === 'toll') return ui.open('toll', { town: t.spot.town });
       if (k === 'xmas_tree') return ui.open('xmas');
-      if (k === 'nest') return pets.use(t.spot, mine, owner);
+      if (k === 'nest') return pets.use(t.spot, mine || homeMine(), owner);
+      if (k === 'bowl') return pets.feed();
       if (k === 'bell') return party.ring();
       if (k === 'village') return village.use(t.spot, home);
       if (k === 'workbench') return ui.open('craft', { by: 'wood' });
@@ -809,6 +815,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
       else if (target) { use(target); lastUsed = cellKey(target); }
     }
     else if (bike.on()) { if (input.pressed('KeyR')) bike.ring(); }
+    else if (homeMine() && input.pressed('KeyR')) { if (rooms.drop()) { game.sfx.play('plant'); buildFurniture(); } else if (target && target.type === 'furn') shiftFurn(target); }
     /* 按住交互键对着怪：一刀接一刀 */
     else if ((input.held('KeyE') || input.held('Space')) && target && target.type === 'mob') combat.swing();
     /* 按住交互键一路走过去：换到新的一格、而且那格有活可干，就自动干（一排锄地、浇水不用连按） */
@@ -856,7 +863,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     for (const [uid, p] of peers) if (p.actor) drawActor(p.actor, WILD_LEVEL[NAME_OF(p.at)] ? p.tier : null, p.swing, uid);
     if (!combat.hidePlayer()) drawActor(player, chop.tool() || combat.weapon(), chop.swinging() || combat.swinging(), myUid());   /* 挨打以后闪一秒 */
     xm.draw(dyn, cur, furn, around());
-    pets.draw(dyn, soft); party.draw(dyn, soft); letters.draw(dyn); deed.draw(dyn); mayor.draw(dyn); bike.draw(dyn, soft);
+    rooms.draw(dyn, soft, time, game.paused ? null : target); pets.draw(dyn, soft); party.draw(dyn, soft); letters.draw(dyn); deed.draw(dyn); mayor.draw(dyn); bike.draw(dyn, soft);
     guide.draw(dyn, soft); air.draw(soft);
     lvup.draw(dyn, soft, player); village.draw(dyn);
     mobLayer.begin(); chop.draw(mobLayer); combat.draw(dyn, mobLayer); mobLayer.end();
@@ -865,7 +872,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     if (hold.spots.length && !game.paused && art.has('cursor_tile_0')) for (const t of hold.spots) soft.add(art.frame('cursor_tile_0'), t.wx - 8, t.wy - 8, Z.ground + 0.55, { noAnchor: true, alpha: 0.6 * hold.glow });
     /* 好锄头：这一下会带上的另外两格也淡淡地框出来 */
     if (target && target.type === 'cell' && game.tool === 'hoe' && !game.paused && art.has('cursor_tile_0')) for (const c of rules.tillCells(game.state, target.x, target.y, upright(target))) if (c.x !== target.x || c.y !== target.y) soft.add(art.frame('cursor_tile_0'), target.wx + (c.x - target.x) * TILE - 8, target.wy + (c.y - target.y) * TILE - 8, Z.ground + 0.55, { noAnchor: true, alpha: 0.6 });
-    if (target && !game.paused && (art.has('cursor_tile_0') || art.has('cursor_tile'))) {
+    if (target && !game.paused && !(target.type === 'floor' && rooms.ready) && (art.has('cursor_tile_0') || art.has('cursor_tile'))) {
       const a = art.anim('cursor_tile'); const f = a ? art.frame(a.frames[Math.floor(time * (a.fps || 3)) % a.frames.length]) : art.frame('cursor_tile');
       const grid = target.type === 'cell' || target.type === 'helpcell' || target.type === 'water' || target.type === 'floor';
       dyn.add(f, target.wx - 8, (grid ? target.wy : target.wy - 4) - 8, grid && target.type !== 'water' ? Z.ground + 0.6 : Z.fx - 1, { noAnchor: true });

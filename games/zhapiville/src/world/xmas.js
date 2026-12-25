@@ -9,7 +9,7 @@ import { HOME_W, HOME_H, HOME_ORIGIN } from './maps.js';
 import { dxOf, dyOf } from './near.js';
 
 const BOX = ['mini_r', 'mini_g', 'mini_b'];
-const FLAKES = 54;                       /* 屋里同时飘着几片雪 */
+const FLAKES = 110;                      /* 屋里同时飘着几片雪 */
 const CARS = 3;                          /* 车头 + 两节车厢 */
 
 export function createXmasWorld({ game, art, gfx, effects }) {

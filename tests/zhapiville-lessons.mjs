@@ -15,7 +15,8 @@ const C = R.CONTENT, LOG = process.argv.includes('--log');
 let pass = 0, fail = 0;
 const ok = (c, what) => { if (c) { pass++; console.log('  ✓ ' + what); } else { fail++; console.log('  ✗ ' + what); } };
 const T0 = Date.parse('2026-12-22T14:00:00+08:00'), MIN = 60e3, DAY = 864e5;
-const fresh = (now = T0) => R.newState({ uid: 'u_test', name: '小禾', now });
+/* 新来的人还没拿到钥匙，蛋先放在院门口（真进镇时 net/local.js 就是这么开头的）；拿到钥匙以后窝在屋里 */
+const fresh = (now = T0) => { const s = R.newState({ uid: 'u_test', name: '小禾', now }); return R.newLodge ? { ...s, lodge: { ...R.newLodge(), at: now } } : s; };
 const newBook = (all = false) => ({ all, skip: [], hits: {}, tail: false });
 const WALK = ['W', 'A', 'S', 'D'].join();
 const LV = { wild: 1, wild2: 2, wild3: 3 }, pics = new Set();

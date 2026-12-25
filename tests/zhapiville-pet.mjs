@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 《扎啤小镇》门口的蛋和小动物的测试：前半是规则（摸蛋、暖度、破壳、买蛋、早上的礼物、旧存档），后半把真的镇子在 jsdom 里开起来，走到窝边按 E。
+/* 《扎啤小镇》家里的蛋和小动物的测试：前半是规则（摸蛋、暖度、破壳、买蛋、早上的礼物、旧存档），后半把真的镇子在 jsdom 里开起来，进屋走到窝边按 E。
    “假的浏览器”那一段和 tests/zhapiville-shoes-town.mjs 是同一套写法（那边改了，这边照着改）。
    后半不真的画画面，好不好看要开真浏览器看。
 
@@ -209,7 +209,7 @@ async function town(modules) {
 
   const device = (init) => { const m = new Map(Object.entries(init)); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } }; };
   /* ---- 进镇 ---- */
-  section('在镇里：窝、破壳、跟着走');
+  section('在屋里：窝、破壳、跟着走');
   const d0 = dayOf(NOW), save = withPet({ egg: { kind: 'star', warm: 8, need: 10 } }, { coins: 5000, trial: null });
   const { createGame } = await mod('game.js'), { createWorld } = await mod('world/index.js'), { initUI } = await mod('ui/index.js');
   const game = await createGame({ mode: 'local', storage: device({ 'town.save.v1': JSON.stringify(save) }) });
@@ -219,14 +219,15 @@ async function town(modules) {
   if (!w) { ok(false, '镇子开不起来：' + problems.join(' | ')); return; }
   game.world = w; game.ui = initUI(game); w.start(); game.emit('ready'); const boot = doc.getElementById('boot'); if (boot) boot.remove();
   await go(1500); if (game.ui.isOpen()) game.ui.close(); await go(400);
-  const me = w.player, nest = () => w.scenes.town.map.plots[game.state.slot].nest, dbg = () => w.pets.debug();
+  const me = w.player, nest = () => w.scenes.home.map.nest,      /* 蛋和小动物都住在自己屋里 */
+     dbg = () => w.pets.debug();
   const stand = async (dx, dy, dir) => { me.x = nest().x + dx; me.y = nest().y + dy; me.dir = dir; await go(300); };
   const E = async () => { key('KeyE'); await go(60); key('KeyE', false); await go(400); };
   const setPet = async (p) => { const s = game.state; s.pet = { ...petRules.newPet(), ...p }; game.emit('state', s); await go(1200); };
   const show = () => doc.querySelector('.tn-pt-show');
 
-  await stand(-14, 6, 'right');
-  ok(w.hint && w.hint().text === '摸摸蛋', '站在自家的窝边：摸摸蛋'); await E();
+  w.travel({ to: 'home' }); await go(1500); await stand(-14, 6, 'right');
+  ok(w.scene === 'home' && w.hint && w.hint().text === '摸摸蛋', '进了自己家，站在窝边：摸摸蛋'); await E();
   ok(game.state.pet.egg.warm === 9 && game.state.pet.patDay === d0, '按 E：蛋热了一点');
   ok(w.hint().text === '看看小动物', '摸过了：看看小动物'); await E(); ok(game.ui.isOpen() && doc.querySelectorAll('.tn-pt-cell').length === 24, '再按 E：打开收藏册，24 格'); game.ui.close(); await go(400);
   await setPet({ egg: { kind: 'star', warm: 10, need: 10 } }); ok(w.hint().text === '蛋要破壳了', '热够了：蛋要破壳了');
@@ -242,7 +243,7 @@ async function town(modules) {
   ok(seenAt > 90 && trod === 0, '人从窝上走过去，它贴着边绕，不从蛋上踩（踩着的有 ' + trod + ' 拍）');
   game.act({ type: 'pet_out', i: -1 }); await go(1500); ok(!dbg().me && w.pets.tag() === '' && dbg().yard.length === 1, '留在家：在窝边待着');
 
-  section('在镇里：早上的礼物、别人带的');
+  section('在屋里：早上的礼物、别人带的');
   await setPet({ egg: { kind: 'gold', warm: 3, need: 12 }, own: [{ id: 'fox', c: 2, day: d0 - 1 }], out: 0 }); await stand(-14, 6, 'right');
   ok(dbg().waiter && w.pets.tag() === '' && w.hint().text === '收下它叼来的东西', '叼着东西在窝边等'); await E(); await go(800);
   ok(game.state.pet.giftDay === d0 && !dbg().waiter && w.pets.tag() === 'fox:2', '收下了，跟着走');
@@ -258,8 +259,8 @@ async function town(modules) {
   const b = cards[0] && [...cards[0].querySelectorAll('button')].pop(); if (b) b.click(); await go(600);
   ok(game.state.pet.next.join() === 'star' && game.state.coins === c0 - EGGS.star.coins, '点一下就买到，排着队'); game.ui.close(); await go(300);
 
-  section('在镇里：减少动画');
-  globalThis.__still = true; await setPet({ egg: { kind: 'plain', warm: 8, need: 8 } }); await stand(-14, 6, 'right'); await E(); await go(300);
+  section('在屋里：减少动画');
+  w.travel({ to: 'home' }); await go(1500); globalThis.__still = true; await setPet({ egg: { kind: 'plain', warm: 8, need: 8 } }); await stand(-14, 6, 'right'); await E(); await go(300);
   ok(show() && show().classList.contains('named'), '开了“减少动画”：直接到最后一幕'); await go(12000); ok(!show(), '不按键，过一会儿自己收掉');
   ok(!dbg().broken, '小动物这一块没出过错');
   ok(problems.length === 0, '控制台没有报错' + (problems.length ? '：' + problems.slice(0, 4).join(' | ') : ''));
