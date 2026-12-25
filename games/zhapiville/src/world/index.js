@@ -39,7 +39,7 @@ import { createBike } from './bike.js';
 import { BIKE } from '../data/bike.js';
 import { homeKey, plotOf, isHomes, sceneOf } from './homekey.js';
 import { paceAt, easePace } from './pace.js';
-import { streetOf, streetsFor, capacity, homeLabel, streetLookOf } from '../data/homes.js';
+import { streetOf, streetsFor, capacity, homeLabel, isHome, streetLookOf } from '../data/homes.js';
 import { cleanPlan } from '../data/townplan.js';
 
 const REACH = 30;                       /* 离目标多近才够得着 */
@@ -177,7 +177,7 @@ export async function createWorld(game, { canvas, scene: startScene = 'town' }) 
     townState() {
       const plan = atlas.townPlan(), streets = atlas.streetCount(), b = burg('T1'), s = game.state, cap = capacity(streets, plan);
       const members = b.members.map((m) => ({ uid: m.uid, name: m.name, slot: m.slot, look: m.look, online: !!m.online }));
-      return { town: 'T1', streets, plan, members, capacity: cap, free: Math.max(0, cap - b.bySlot.size), me: s && b.mine ? s.uid : null };
+      return { town: 'T1', streets, plan, members, capacity: cap, free: Math.max(0, cap - [...b.bySlot.keys()].filter((k) => isHome(plan, k)).length), me: s && b.mine ? s.uid : null };
     },
     /** 门牌怎么写：'枫林街 3 号'。别的镇没有街，只写几号 */
     homeLabel: (slot, town = myTown()) => (town === 'T1' ? homeLabel(slot, atlas.townPlan()) : (slot + 1) + ' 号'),

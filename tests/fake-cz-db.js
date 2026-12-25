@@ -19,6 +19,7 @@
      lag        毫秒：presence 的变化晚这么久才传到别人那儿（服务器不同机器之间要攒 1.5 秒），广播不晚
      meter      给一个空对象就开始数：msgs 按收费的算法一共多少条（广播 = 1 + 收到的人数；presence 按 1 + 通知到的人数估），
                 bcast / pres 分开数，joins 进频道几次，sec { 第几秒 → 条数 }，psec 只数 presence 的
+     maxSlot    门牌放到多大（默认 9 = 库里还没跑 zhapiville-bigtown.sql，也没有 cz_max_slot 这个函数；跑了就是 409）
      calls      每个请求记一笔：{ kind, table, op, uid, cols }
      inflight   还没回信的请求数（测试用它等“都回来了”） */
 (function (root, factory) {
@@ -85,7 +86,7 @@
         ['cz_players_name_len', (r) => between(len(r.name), 1, 24)],
         ['cz_players_look', LOOK_OK],
         ['cz_players_town', (r) => TOWN.test(r.town)],
-        ['cz_players_slot', (r) => between(r.slot, 0, 9)],
+        ['cz_players_slot', (r, S) => between(r.slot, 0, S.maxSlot || 9)],
         ['cz_players_plot', (r) => isObj(r.plot) && bytes(r.plot) <= 20000],
         ['cz_players_home', (r) => Array.isArray(r.home) && bytes(r.home) <= 8000],
         ['cz_players_scores', (r) => between(r.week, 0, 1e7) && between(r.last_week, 0, 1e7) && between(r.score, 0, 1e9) && between(r.last_score, 0, 1e9)],
@@ -279,7 +280,7 @@
     }
     function constraints(def, table, r, rows, self) {
       for (const c of Object.keys(def.cols)) if (r[c] === null && !(def.nullable || []).includes(c)) throw pg('23502', 'null value in column "' + c + '" of relation "' + table + '" violates not-null constraint');
-      for (const [name, fn] of def.checks) if (!fn(r)) throw pg('23514', 'new row for relation "' + table + '" violates check constraint "' + name + '"');
+      for (const [name, fn] of def.checks) if (!fn(r, S)) throw pg('23514', 'new row for relation "' + table + '" violates check constraint "' + name + '"');
       for (const [name, cols] of def.uniques) {
         if (rows.some((o) => o !== self && cols.every((c) => o[c] === r[c]))) throw pg('23505', 'duplicate key value violates unique constraint "' + name + '"', 'Key (' + cols.join(', ') + ')=(' + cols.map((c) => r[c]).join(', ') + ') already exists.');
       }
@@ -537,6 +538,7 @@
         if (/^cz_post_(put|list|sent|mark)$/.test(name) && !S.noPost) return ok(post(name, args, me, fnDenied));
         if (/^cz_mayor_(view|ballot|vote|note|fest)$/.test(name) && !S.noMayor) return ok(mayor(name.slice(9), args, me, fnDenied));
         // 名字屏蔽词（zhapiville-names.sql）：cz_name_ok 没登录也能问（注册页），cz_text_ok 要登录
+        if (name === 'cz_max_slot' && (S.maxSlot || S.saysWide)) return ok(S.saysWide || S.maxSlot);
         if ((name === 'cz_name_ok' || name === 'cz_text_ok') && !S.noNames) {
           if (name === 'cz_text_ok') need(['p_text']); else if (!has(args, 'p_name')) throw pg('PGRST202', 'Could not find the function public.cz_name_ok in the schema cache');
           return ok(nameOk(name === 'cz_name_ok' ? args.p_name : args.p_text));

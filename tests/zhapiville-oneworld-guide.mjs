@@ -29,7 +29,7 @@ const trailURL = js(swap('src/world/trail.js'));
 globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {} }) }) };
 const { Ground } = await import(url('src/world/ground.js'));
 const { makeRoute } = await import(trailURL);
-const { createGuide } = await import(js(swap('src/world/guide.js', (s) => s.replace("'./trail.js'", `'${trailURL}'`).replace("'../ui/pix.js'", `'${url('src/ui/pix.js')}'`))));
+const { createGuide } = await import(js(swap('src/world/guide.js', (s) => s.replace("'./homekey.js'", `'${url('src/world/homekey.js')}'`).replace("'./trail.js'", `'${trailURL}'`).replace("'../ui/pix.js'", `'${url('src/ui/pix.js')}'`))));
 const maps = await import(url('src/world/maps.js')), atlas = await import(url('src/world/atlas.js')), T = maps.T;
 const frames = {}; for (const f of fs.readdirSync(path.join(G, 'assets')).filter((n) => n.endsWith('.json'))) Object.assign(frames, JSON.parse(read('assets/' + f)).frames);
 const art = { has: (n) => n in frames, frame: (n) => ({ ax: 0, ay: 20, ...frames[n] }), anim: () => null };
