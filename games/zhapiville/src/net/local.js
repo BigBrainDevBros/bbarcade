@@ -299,6 +299,8 @@ export function createLocal(opts = {}) {
       if (guest && all.some((m) => m.slot === state.slot)) setTimeout(() => { if (rules.lodging(state)) hello(true); }, 0);   // 借住的这间先被别人领走了：换旁边一间
       return [me].concat(others);
     },
+    /** 这个镇能住几户（Infinity = 住满了会再长一条街） */
+    capacity: (townId) => P.capacity(townId || state.town),
     list: () => v2.town2.list(),
     project: () => v2.town2.project(),
     village: (townId) => v2.town2.village(townId || state.town),
@@ -424,6 +426,7 @@ export function createLocal(opts = {}) {
     return { ok: true, ...ev };
   }
   backend.ready = hello(false);
+  if (P.onMoved) P.onMoved(() => { joined = false; hello(true); });       /* 并镇：门牌在库里换了，照“门牌对不上”整页重来，一开门就在新家 */
   /** createBackend 等够了、不等了：之后才认下门牌的话，按“晚到”处理（门牌变了就整页重来） */
   backend.started = () => { started = true; };
   const tickAll = () => {

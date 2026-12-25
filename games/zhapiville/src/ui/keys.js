@@ -4,6 +4,8 @@
    - 领到了：放一段拿到钥匙（keyscene.js），放完人就站在自己家门口。
    - 还没领到之前，要跟别人打交道的面板先不开，只说一句短话。
    早就有房子的人（老玩家）backend.lodge.view() 一直是 null，这些全都不出现。 */
+import { homeKey, plotOf } from '../world/homekey.js';
+import { exists } from '../world/atlas.js';
 import { h, uiRoot, uiIcon, anyIcon, useCss, toast, sfx, tooltip, currentPanel, setDoorman } from './core.js';
 import { sheet2d } from './sheet2d.js';
 import { playKeys } from './keyscene.js';
@@ -77,8 +79,8 @@ export default function register(ui, game) {
   async function home(e) {
     const w = game.world; if (!w) return;
     await w.refreshMembers();
-    const map = w.outdoor.mapOf('town:' + e.town), p = map && map.plots[e.slot];
-    if (p) await w.goto('town:' + e.town, { x: p.gate.x, y: p.gate.y + 12 }, 'up');
+    const key = homeKey(e.town, e.slot), p = exists(key, w.outdoor.count) && plotOf(w.outdoor.mapOf(key), e.slot);     /* 名单先看过一遍，新长出来的街已经修好了 */
+    if (p) await w.goto(key, { x: p.gate.x, y: p.gate.y + 12 }, 'up');
     await w.refreshMembers();
   }
   game.on('events', (list) => { const e = (list || []).find((x) => x && x.type === 'deed'); if (e) got(e); });

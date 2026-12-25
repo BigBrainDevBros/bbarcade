@@ -68,7 +68,7 @@ export function playOpening(game, o) {
   const cache = new Map(), memo = (key, fn) => { if (!cache.has(key)) cache.set(key, fn()); return cache.get(key); };
   /** 灰的图染个色 */
   const tinted = (f, color) => memo(f + color, () => { const r = fr(f), [c, q] = mk(r.w, r.h); q.drawImage(A.img, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h); q.globalCompositeOperation = 'multiply'; q.fillStyle = color; q.fillRect(0, 0, r.w, r.h); q.globalCompositeOperation = 'destination-in'; q.drawImage(A.img, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h); return c; });
-  const house = () => HOUSE[((game.state && game.state.slot) || 0) % 5];
+  const house = () => { const w = game.world, s = (game.state && game.state.slot) || 0; return HOUSE[w && w.houseLook ? w.houseLook(s, game.state && game.state.town) : s % 5]; };
   const me = (f) => { try { return game.world.charSprite(game.state.look, f); } catch (e) { return null; } };
   /** 自己：脚踩在 (x, y)；hh = 只画上面多少行 */
   function hero(f, x, y, flip, hh) {

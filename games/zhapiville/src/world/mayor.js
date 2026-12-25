@@ -3,6 +3,7 @@
    绶带每个发型、每个动作一张，照着人物图里上衣的像素画的（tools/zv-mayor-art/build.py），直接叠在人上面就行。 */
 import { loadAtlas, Z, zOf } from '../engine/gfx.js';
 import { createNear, dxOf, dyOf } from './near.js';
+import { plotOf } from './homekey.js';
 
 export function createMayorArt(ctx) {
   const { game, art, gfx, time, myUid } = ctx, around = createNear(ctx);
@@ -33,7 +34,7 @@ export function createMayorArt(ctx) {
         if (!t.region) continue;
         let slot = -1;
         if (w.uid === String(myUid())) { if (t.mine) slot = game.state.slot; } else if (t.bySlot) for (const m of t.bySlot.values()) if (m && String(m.uid) === w.uid) { slot = m.slot; break; }
-        const p = slot >= 0 && (t.region.map.plots || [])[slot]; if (!p) continue;
+        const p = slot >= 0 && plotOf(t.region.map, slot); if (!p) continue;
         const x = Math.round(p.door.x + dxOf(t.region)) + 21, y = Math.round(p.door.y + dyOf(t.region)) - 2;          // 立在门右边的墙角，自行车后头
         dyn.add(at('my_flag', 5, time()), x, y, zOf(y));
       }

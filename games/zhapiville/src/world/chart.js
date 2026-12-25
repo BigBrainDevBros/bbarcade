@@ -11,7 +11,7 @@
      pixels(name)   游戏图集里的一帧：{ w, h, ax, ay, data: RGBA }，没有就是 null
    extent(towns, y) → { x0, y0, x1, y1 }：地图拖到哪儿为止（格） */
 import { T } from './maps.js';
-import { SIZE, exists, place, regionAt, regionsIn, townY } from './atlas.js';
+import { SIZE, exists, place, regionAt, regionsIn, streetCount, townPlan, townY } from './atlas.js';
 import { buildMap } from './outdoor.js';
 import { LOOKS } from '../data/looks.js';
 import { createOutskirts } from './outskirts.js';
@@ -68,19 +68,22 @@ function outline(s) {
   return { w: W, h: H, ax: s.ax + 1, ay: s.ay + 1, data: out };
 }
 
+/* 世界摆成什么样，写成一句话：修了几条街、镇规划是哪一份。变了，画好的块就都作废。规划没换就不重新算 */
+let planWas = null, planSig = '';
+export const layoutSig = () => { const p = townPlan(); if (p !== planWas) { planWas = p; planSig = JSON.stringify(p); } return streetCount() + '|' + planSig; };
 const MARGIN = 12, FAR_TOWNS = 24, WINDOW = 420;
 /** 地图能拖到哪儿。镇的号码离谱地大时（库里混进去过这样的一行），只给自己周围那一截，不然要拖上几千屏 */
 export function extent(towns, y = 0) {
-  const x0 = -MARGIN, x1 = place('wild3:T1').x + SIZE.wild3[0] + MARGIN; let lo = 0, hi = SIZE.plaza[1];
+  const x0 = -SIZE.street[0] * streetCount() - MARGIN, x1 = place('wild3:T1').x + SIZE.wild3[0] + MARGIN; let lo = 0, hi = SIZE.plaza[1];
   for (let n = 1; n <= Math.min(towns, FAR_TOWNS) + 2; n++) for (const k of ['road:' + n, 'town:T' + n, 'wild:T' + n, 'wild3:T' + n]) if (exists(k, towns)) { const p = place(k); lo = Math.min(lo, p.y); hi = Math.max(hi, p.y + p.h); }
   if (towns > FAR_TOWNS) { lo = Math.max(Math.min(lo, townY(towns | 1)), y - WINDOW); hi = Math.min(Math.max(hi, townY(towns + (towns & 1)) + SIZE.town[1]), y + WINDOW); if (hi - lo < 200) { lo = y - WINDOW; hi = y + WINDOW; } }
   return { x0, y0: Math.floor(lo) - MARGIN, x1, y1: Math.ceil(hi) + MARGIN };
 }
 
 export function createChart({ towns, pixels, trees = null }) {
-  const maps = new Map(), small = new Map(); let lp = null, n = -1;
+  const maps = new Map(), small = new Map(); let lp = null, n = -1, laid = '';
   const count = () => Math.max(1, towns() | 0);
-  const fresh = () => { const c = count(); if (c !== n) { n = c; maps.clear(); lp = null; } };
+  const fresh = () => { const c = count(), s = layoutSig(); if (c !== n || s !== laid) { n = c; laid = s; maps.clear(); lp = null; } };
   /** 一个地方的数据：地形、上头的东西（大地图的像素坐标，按块分好）、铺在地上的（桥、轨道、码头） */
   function map(key) {
     let m = maps.get(key); if (m) return m;

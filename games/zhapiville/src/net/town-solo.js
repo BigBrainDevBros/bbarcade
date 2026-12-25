@@ -6,6 +6,8 @@
      hello(state)                 → { town, slot, invited[] } | null   进城时认领自己的门牌
      publish(state, now, force)   把自己的公开资料（名字、外观、地、家、比赛分）交出去
      members(town)                → [{ uid, name, slot, look, online, plot, week, score, lastWeek, lastScore }]（不含自己）
+     capacity(town)               → 这个镇能住几户；会往外长街的那一个是 Infinity
+     onMoved(fn)                  库里我的门牌被挪了就叫 fn（没联网时没有）
      towns(week)                  → [{ id, pop, score }]
      find(name) / people(uids)    → 按名字 / 按 uid 找人：{ uid, name, look, town, online }
      home(uid)                    → { uid, name, look, items } | null
@@ -28,6 +30,7 @@
    读的方法失败时抛错（调用方当成“没连上”）；写的方法返回 { ok } 或 { ok:false, code }。 */
 
 import { soloXmas } from './xmas.js';
+import { CENTER_HOMES } from '../data/homes.js';
 
 export const MARKET_KEY = 'town.market.v1';
 
@@ -43,6 +46,7 @@ export function createSolo({ store }) {
     async hello(state) { me = { uid: state.uid, name: state.name }; return null; },
     publish(state) { if (state) me = { uid: state.uid, name: state.name }; },
     async members() { return []; },
+    async capacity() { return CENTER_HOMES; },
     async towns() { return []; },
     async find() { return null; },
     async people() { return []; },

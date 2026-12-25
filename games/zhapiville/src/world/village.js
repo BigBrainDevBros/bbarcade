@@ -8,6 +8,7 @@
    会发光的都画在天色层上面的一张小画布上（和 lit.js 一样的道理：天色盖着整张画布，画在里头再亮也是暗的）。出错只关掉自己。 */
 import { TILE, zOf } from '../engine/gfx.js';
 import { nightOf } from './lit.js';
+import { isHomes } from './homekey.js';
 import { UPGRADE, MORE_PROJECTS } from '../data/village.js';
 
 const WARM = '#FFE08A', GREEN = '#D8F28A';
@@ -116,7 +117,10 @@ export function createVillage(ctx) {
     for (let i = shots.length - 1; i >= 0; i--) { const s = shots[i], was = s.t; s.t += dt; if (was < 0 && s.t >= 0 && s.loud) game.sfx.play('pop'); if (s.t > 1) shots.splice(i, 1); }
     /* 大钟楼整点报时：在自己镇上听得见，离得近是钟声，远是闷闷的一下 */
     const h = Math.floor((game.now() / 3600000 + 8) % 24), c = ctx.cur();
-    if (hourWas !== null && h !== hourWas && c && c.kind === 'town' && ((projectOf(c) || {}).done || []).includes('clock2')) { const s = c.map.projectSites.clock_tower; game.sfx.play(Math.hypot(player.x - c.dx - s.x, player.y - c.dy - s.y) < 260 ? 'bell' : 'farbell'); }
+    if (hourWas !== null && h !== hourWas && c && isHomes(c.kind) && ((projectOf(c) || {}).done || []).includes('clock2')) {
+      const r = ctx.regions().find((q) => q.key === 'town:' + c.town), s = r && r.map.projectSites.clock_tower;       /* 街上离钟远，听见的是闷闷的那一下；镇中心没拼进来也一样 */
+      game.sfx.play(s && Math.hypot(player.x - r.dx - s.x, player.y - r.dy - s.y) < 260 ? 'bell' : 'farbell');
+    }
     hourWas = h;
     fxT += dt; if (fxT > 0.28) { fxT = 0; if (outside()) festive(); }
   }
@@ -125,7 +129,7 @@ export function createVillage(ctx) {
   function festive() {
     const c = ctx.cur(), e = event(c.town); if (!e) return;
     if (e === 'ore') { for (const r of ctx.regions()) if (r.kind === 'wild') { const l = r.map.nodes.filter((n) => (n.kind === 'rock' || n.kind === 'copper' || n.kind === 'iron') && n.ready !== false && inView(n.x + r.dx, n.y + r.dy)); if (l.length) { const n = l[(Math.random() * l.length) | 0]; shine(n.x + r.dx + (Math.random() * 12 - 6), n.y + r.dy - 6 - Math.random() * 8); } } }
-    else if (e === 'harvest') { for (const r of ctx.regions()) if (r.kind === 'town') for (const p of r.map.plots) if (Math.random() < 0.2) shine(r.dx + (p.farm.x + Math.random() * 8) * TILE, r.dy + (p.farm.y + Math.random() * 6) * TILE); }
+    else if (e === 'harvest') { for (const r of ctx.regions()) if (isHomes(r.kind)) for (const p of r.map.plots) if (Math.random() < 0.2) shine(r.dx + (p.farm.x + Math.random() * 8) * TILE, r.dy + (p.farm.y + Math.random() * 6) * TILE); }
     else if (e === 'tide' && fish.length < 5) {
       const v = gfx.view; for (let i = 0; i < 6; i++) { const x = v.x + Math.random() * v.w, y = v.y + Math.random() * v.h, d = Math.random() < 0.5 ? -1 : 1, w = (a) => c.isWater(Math.floor((x + a) / TILE), Math.floor(y / TILE)); if (w(0) && w(d * 15)) { fish.push({ x, y, d, t: 0, f: FISH[(Math.random() * FISH.length) | 0] }); effects.push({ anim: 'splash', x: Math.round(x), y: Math.round(y), t: 0 }); break; } }
     }

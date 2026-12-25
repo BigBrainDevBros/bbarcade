@@ -75,6 +75,12 @@
 .tn-mp-bike canvas { image-rendering: pixelated; }
 .tn-mp-flag { width: 28px !important; height: 32px !important; margin: -32px 0 0 -4px; image-rendering: pixelated; animation: tn-mp-bob 1.2s steps(2) infinite; }
 
+/* 三种区的颜色是什么意思：左下角一小块纸 */
+.tn-mp-key { position: absolute; left: calc(5 * var(--f) + 4 * var(--u)); bottom: calc(5 * var(--f) + 4 * var(--u)); display: flex; gap: calc(4 * var(--u)); padding: 7px 12px 9px; pointer-events: none; font-size: 13px; font-weight: 800; line-height: 1; color: var(--text); background: #FFF4DF;
+  box-shadow: inset 0 0 0 2px #2B2228, inset 0 -4px 0 #E0C79B; clip-path: polygon(2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px), 0 2px, 2px 2px); }
+.tn-mp-key span { display: inline-flex; align-items: center; gap: 6px; }
+.tn-mp-key i { width: 12px; height: 12px; box-shadow: inset 0 0 0 2px #2B2228; }
+
 .tn-mp-tools { position: absolute; right: calc(5 * var(--f) + 4 * var(--u)); bottom: calc(5 * var(--f) + 4 * var(--u)); display: grid; gap: calc(1 * var(--u)); }
 .tn-mp-gap { height: calc(3 * var(--u)); }
 .tn-mp-find.call { animation: tn-flash 1.2s steps(2) infinite; }

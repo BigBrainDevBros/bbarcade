@@ -10,6 +10,7 @@
 import { THREE, loadAtlas, TILE, Z } from '../engine/gfx.js';
 import { makeRoute, createTrail } from './trail.js';
 import { paintPix } from '../ui/pix.js';
+import { homeKey, isHomes, plotOf, sceneOf } from './homekey.js';
 
 const NEAR = 40;             // 离目的地这么近：牌子换成按键
 const OFF = 26;              // 离线这么远算走岔了，重新找路
@@ -162,10 +163,10 @@ export function createGuide({ gfx, art, game, w, base }) {
   function seek(scene, s) {
     if (s.spot) return atSpot(scene, s.own ? spotOf(scene, s.spot, game.state && game.state.slot) : spotOf(scene, s.spot, s.slot));
     if (s.cells) {
-      const plot = (scene.map.key && scene.map.plots && scene.map.plots[game.state && game.state.slot]) || w.plot(); if (!plot) return null;
+      const plot = scene.map.key ? plotOf(scene.map, game.state && game.state.slot) : w.plot(); if (!plot) return null;
       const f = plot.farm; return cellAt('cell', scene, s.cells.map(([x, y]) => ({ id: x + ',' + y, x: (f.x + x) * TILE + 8, y: (f.y + y) * TILE + 8 })));
     }
-    if (s.points) return cellAt('helpcell', scene, s.points.map(([x, y]) => ({ id: x + ',' + y, x, y })));
+    if (s.points) return cellAt('helpcell', scene, s.points.filter((q) => !q[2] || !scene.map.key || q[2] === scene.map.key).map(([x, y]) => ({ id: x + ',' + y, x, y })));
     if (s.nodes) {
       const t = nearest(scene.map.nodes.filter((n) => s.nodes.includes(n.kind) && n.ready !== false && !n.gone), 'node:');
       return t && { id: t.id, kind: 'node', x: t.x, y: t.y + 6, top: t.y - (t.prop && art.has(t.prop.frame) ? art.frame(t.prop.frame).ay : 16) };
@@ -215,11 +216,25 @@ export function createGuide({ gfx, art, game, w, base }) {
     }
     return best && bd + RIDE < foot ? best : null;
   }
+  /** 在哪一块：一个镇有好几张图，家在哪条街就去哪条街；收购站、公告板这些只有镇中心有 */
+  function destOf(scene, from, kind, s, town) {
+    const { atlas } = w, slot = game.state && game.state.slot;
+    if (kind === 'home' || (kind === 'town' && (s.own || s.cells))) return homeKey(town, slot);
+    if (kind === 'town' && s.slot !== undefined) return homeKey(town, s.slot);
+    if (s.points) {                                                    /* 要帮忙的菜可能在好几条街上：先帮眼前这条，再去门最少的那条 */
+      const keys = [...new Set(s.points.map((q) => q[2]).filter(Boolean))]; if (keys.includes(from)) return from;
+      const far = (k) => { const r = atlas.route(from, k, towns()); return r ? r.length : 99; };
+      if (keys.length) return keys.sort((a, b) => far(a) - far(b))[0];
+      return homeKey(town, slot);
+    }
+    if (s.water && scene.map.id === 'street' && kind === 'town' && atlas.place(from).town === town && shoreOf(scene).length) return from;     /* 这条街自己有水 */
+    return atlas.keyOf(kind, town);
+  }
   function locateFar(scene, s) {
     const from = placeKey(scene), { atlas } = w;
     /* 串门的时候，收购站、水边这些谁都能用的，就用眼前这个镇的；钟只能敲自己镇的 */
-    const here = scene.map.id === 'town' && w.view.visiting && s.scene === 'town' && !s.own && s.slot === undefined && s.spot !== 'bell' && !s.cells && !s.points;
-    const kind = s.exit || s.scene, dest = here ? from : atlas.keyOf(kind === 'home' ? 'town' : kind, myTown());
+    const here = isHomes(scene.map.id) && w.view.visiting && s.scene === 'town' && !s.own && s.slot === undefined && s.spot !== 'bell' && !s.cells && !s.points;
+    const kind = s.exit || s.scene, dest = destOf(scene, from, kind, s, here ? atlas.place(from).town : myTown());
     const all = atlas.route(from, dest, towns()); if (!all) return null;
     const stop = rideFrom(from, all, dest); riding = !!stop;
     const route = stop ? atlas.route(from, stop, towns()) : all, last = route.length - 1;
@@ -290,7 +305,7 @@ export function createGuide({ gfx, art, game, w, base }) {
   const dist = () => (T ? Math.hypot((T.wx || T.x) - w.player.x, (T.wy || T.y) - w.player.y) : 1e9);
   const near = () => !!T && !T.gate && dist() < (T.kind === 'water' ? NEAR + 8 : NEAR);
   /** 目的地就是眼下要做事的地方（不是路过的出口） */
-  const arrived = () => !!(near() && step && (T.final !== undefined ? T.final : !step.scene || step.scene === w.cur().map.id));
+  const arrived = () => !!(near() && step && (T.final !== undefined ? T.final : !step.scene || step.scene === sceneOf(w.cur().map.id)));
   function facing() { const t = w.target(); if (!t || !T) return false; return T.kind === t.type && (T.kind === 'spot' ? t.spot === T.spot : T.kind === 'node' ? !t.node || 'node:' + t.node.id === T.id : T.py !== undefined ? Math.abs(t.wx - T.wx) < 2 && Math.abs(t.wy - T.wy) < 2 : true); }
 
   /** 站在那格旁边、只是脸没朝着它：按哪边就对上了（'up' | 'down' | 'left' | 'right'；转个身也对不上 = null，得先挪一步）。
@@ -392,7 +407,7 @@ export function createGuide({ gfx, art, game, w, base }) {
     /** 哪些地方被界面挡着（CSS 像素的 [左, 上, 右, 下]），牌子别画到底下 */
     avoid(list) { avoid = list || []; },
     keys(fn) { keyOf = fn; },
-    env: safe(() => ({ scene: w.cur().map.id, place: placeKey(w.cur()), gone: w.gone(), help: w.help(), project: w.project(), visiting: w.view.visiting }), {}),
+    env: safe(() => ({ scene: sceneOf(w.cur().map.id), place: placeKey(w.cur()), gone: w.gone(), help: w.help(), project: w.project(), visiting: w.view.visiting }), {}),
     tick: safe(tick), draw: safe(draw),
   };
 }

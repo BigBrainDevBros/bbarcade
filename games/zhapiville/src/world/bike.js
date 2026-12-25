@@ -9,6 +9,7 @@ import { Z, zOf } from '../engine/gfx.js';
 import { hashStr } from '../rules/rng.js';
 import { BIKE, BIKE_COLORS, parked, tagOf } from '../data/bike.js';
 import { createRiders } from './bike-art.js';
+import { homeKey, plotOf } from './homekey.js';
 
 const HOME = { x: 112, y: 73 };          /* 停在家的时候：离这块地左上角多少像素（灶台在它右边，房子在它左后面） */
 const TURN = 13;                         /* 走几像素换一拍脚踏（一圈八拍） */
@@ -36,13 +37,13 @@ export function createBike(ctx) {
   /** 自己的车停在外头哪儿；在家、正骑着都是 null */
   const away = () => (riding ? null : local ? (local.at ? local : null) : game.rules.bikeView(game.state, game.now()));
   const homeOf = (plot) => ({ x: plot.ox * 16 + HOME.x, y: plot.oy * 16 + HOME.y });
-  const homeKey = () => 'town:' + ((game.state && game.state.town) || 'T1');
+  const homeAt = () => homeKey((game.state && game.state.town) || 'T1', game.state && game.state.slot);
   /** 自己的车，换成活动坐标 { x, y, f, home }；那个地方没搭出来（离得远）、正骑着都是 null */
   function mine() {
     if (!ok || riding || !outdoors() || !game.state) return null;
-    const b = away(), r = ctx.region(b ? b.at : homeKey()); if (!r) return null;
+    const b = away(), r = ctx.region(b ? b.at : homeAt()); if (!r) return null;
     if (b) return { x: b.x + r.dx, y: b.y + r.dy, f: b.f, home: false };
-    const p = r.map.plots[game.state.slot]; if (!p) return null;
+    const p = plotOf(r.map, game.state.slot); if (!p) return null;
     const h = homeOf(p); return { x: h.x + r.dx, y: h.y + r.dy, f: 0, home: true };
   }
   /** 下车的时候停哪儿：脚边；在自家院子里、离车位不远，就停回车位；在别人家地里，推到人家门口外头，别压着菜 */
@@ -51,7 +52,7 @@ export function createBike(ctx) {
     const f = player.dir === 'left' ? 1 : player.dir === 'right' ? 0 : player.ride && player.ride.face === 'left' ? 1 : 0;
     const inside = (x, y) => ({ at: c.key, x: Math.max(0, Math.min(c.pxW, x)), y: Math.max(0, Math.min(c.pxH, y)), f });
     for (const p of c.map.plots || []) {
-      const own = c.key === homeKey() && p.slot === game.state.slot, h = homeOf(p);
+      const own = c.key === homeAt() && p.slot === game.state.slot, h = homeOf(p);
       if (own && (yard(p) || Math.hypot(px - h.x, py - h.y) < 44)) return { at: '' };
       if (yard(p)) return inside(p.ox * 16 + 142, p.oy * 16 + 204);
     }
@@ -215,7 +216,7 @@ export function createBike(ctx) {
     /** 报给别人的那一小截 */
     tag: safe(() => (riding ? 'r' + ringN : tagOf(away())), ''),
     /** 地图上标的：{ at, x, y, home }（那个地方自己的坐标）；正骑着是 null */
-    where: safe(() => { if (riding || !game.state) return null; const b = away(); return b ? { at: b.at, x: b.x, y: b.y, home: false } : { at: homeKey(), x: 0, y: 0, home: true }; }, null),
+    where: safe(() => { if (riding || !game.state) return null; const b = away(); return b ? { at: b.at, x: b.x, y: b.y, home: false } : { at: homeAt(), x: 0, y: 0, home: true }; }, null),
     /** 自己这辆停着的样子（图集里的名字） */
     frame: safe(() => 'bike_' + colors[colorOf(ctx.myUid())] + '_0', ''),
     /** 给“怎么玩”的小画用：这身打扮骑着自己的车的某一帧。{ canvas, x, y, w, h, ax, ay } */

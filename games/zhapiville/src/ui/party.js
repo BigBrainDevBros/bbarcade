@@ -80,7 +80,8 @@ export default function register(ui, game) {
     const b = world() && world().bellAt ? world().bellAt() : null; if (!b) return false;
     return Math.hypot(m.x - b.x, m.y - b.y) < NEAR * 16;
   }
-  const away = () => { try { return !!(game.world && game.world.scene !== 'town'); } catch (e) { return false; } };
+  const away = () => { try { const w = game.world; return !!w && (w.scene !== 'town' || String(w.place || '').startsWith('street:')); }     /* 钟在镇中心：在街上也得走过去 */
+     catch (e) { return false; } };
 
   function build(v, m) {
     top.textContent = ''; ring = ringN = barI = hpI = hpT = faces = who = null; folkSig = ''; lastSec = -1;

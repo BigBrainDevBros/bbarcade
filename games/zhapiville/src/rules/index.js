@@ -5,6 +5,7 @@
    规则深处遇到不行的情况直接 deny(code) 抛出，这里接住变成 { ok:false, error:{ code, msg } }，
    所以半路失败也不会留下改了一半的状态。 */
 import { CONTENT, ITEMS, STARTER, LOOK, NODES, NODES2, NODES3, LIMITS, WARDROBE_FREE, CRAFT_KINDS, MASTERY, CRAFT_UP, PERKS, TRIAL } from '../data/content.js';
+import { MAX_SLOT } from '../data/homes.js';
 import * as time from './time.js';
 import { hashStr } from './rng.js';
 import {
@@ -117,7 +118,7 @@ export function newState({ uid, name, look, town, slot, now } = {}) {
     name: cleanName(name) || '新来的',
     look: goodLook(look),
     town: typeof town === 'string' && town ? town : 'T1',
-    slot: Number.isInteger(slot) && slot >= 0 && slot <= 9 ? slot : 0,
+    slot: Number.isInteger(slot) && slot >= 0 && slot <= MAX_SLOT ? slot : 0,
     coins: STARTER.coins,
     inv: kitPlus(STARTER.inv, TRIAL.kit),
     plot: { cells: ripeCells(now) },

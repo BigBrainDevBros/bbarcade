@@ -18,6 +18,8 @@
    Realtime 连不上时退一步：每 5 秒把位置写进 cz_players，
    别人每 4 秒读一次 —— 慢一点，但还是看得见。 */
 import { CROPS, FURNITURE, ITEMS, LOOK, PLOT, ECON, PETS } from '../data/content.js';
+import { CENTER_HOMES, MAX_SLOT, isHome, streetOf } from '../data/homes.js';
+import { townPlan } from '../world/atlas.js';
 import { cleanText } from '../rules/text.js';
 import { bikeTag } from '../data/bike.js';
 import { liveXmas } from './xmas.js';
@@ -29,7 +31,8 @@ import { askName, peerNames } from './names.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOWN_RE = /^T[1-9][0-9]{0,3}$/;
-const SLOTS = 10;
+const HOMETOWN = 'T1';        // 大家住的那一个镇：住满了往西长街（data/homes.js）。别的镇还是老样子，一个镇十户
+const SLOTS = CENTER_HOMES;
 const ONLINE_MS = 75000;      // 多久没动静算不在线
 const BEAT_MS = 25000;        // Realtime 通着时多久报一次“我还在”
 const BEAT_SLOW_MS = 5000;    // Realtime 不通时多久把位置写一次库
@@ -131,13 +134,32 @@ export function createLive(opts) {
   async function findInviter(inv) {
     if (!inv) return null;
     let rows = [];
-    if (typeof inv.u === 'string' && UUID.test(inv.u) && inv.u !== uid) rows = (await q(T('cz_players').select('uid,name,town').eq('uid', inv.u).limit(1))) || [];
-    else if (typeof inv.from === 'string' && inv.from.trim()) rows = (await q(T('cz_players').select('uid,name,town').eq('name', inv.from.trim().slice(0, 24)).limit(1))) || [];
+    if (typeof inv.u === 'string' && UUID.test(inv.u) && inv.u !== uid) rows = (await q(T('cz_players').select('uid,name,town,slot').eq('uid', inv.u).limit(1))) || [];
+    else if (typeof inv.from === 'string' && inv.from.trim()) rows = (await q(T('cz_players').select('uid,name,town,slot').eq('name', inv.from.trim().slice(0, 24)).limit(1))) || [];
     const r = rows[0];
-    return r && String(r.uid) !== uid && TOWN_RE.test(r.town) ? { uid: String(r.uid), name: cleanName(r.name), town: r.town } : null;
+    return r && String(r.uid) !== uid && TOWN_RE.test(r.town) ? { uid: String(r.uid), name: cleanName(r.name), town: r.town, slot: r.slot } : null;
+  }
+  /** 库里放没放开门牌（supabase/zhapiville-bigtown.sql）：没跑那份脚本时 cz_players_slot 只让 0..9，照从前那样一个镇十户、住满了开新镇。
+      问一次记住。只有“没有这个函数”才算没放开；断网照旧抛出去，不能当成没放开、把人分到别的镇去 */
+  let wide = null;
+  const missing = (err, status) => /^(PGRST202|42883|42501)$/.test(String((err && err.code) || '')) || status === 404;
+  async function isWide() {
+    if (wide !== null) return wide;
+    const r = await db.rpc('cz_max_slot');
+    if (r && r.error) { if (!missing(r.error, r.status)) return q(r); wide = false; } else wide = Number(r && r.data) >= MAX_SLOT;
+    return wide;
+  }
+  const taken = async (town) => new Set(((await q(T('cz_players').select('slot').eq('town', town).limit(MAX_SLOT + 41))) || []).map((r) => r.slot));
+  /** 那一个镇里空着的房子，先挑的在前：先住满靠近镇中心的街；朋友请来的先挑朋友那条街，离他越近越好 */
+  function freeHomes(used, inviter) {
+    const plan = townPlan(), out = []; for (let i = 0; i <= MAX_SLOT; i++) if (isHome(plan, i) && !used.has(i)) out.push(i);
+    if (!inviter || inviter.town !== HOMETOWN || !isHome(plan, inviter.slot)) return out;
+    const s = streetOf(inviter.slot), near = (i) => (streetOf(i) === s ? Math.abs(i - inviter.slot) : 1000 + i); return out.sort((a, b) => near(a) - near(b));
   }
   /** 借住的时候给他看哪一间空房子：按 uid 挑，两个新人同时来不会总挤在同一间 */
   const pickFree = (free) => free[[...uid].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % free.length];
+  /** 借住看房子：没人请就在最近的那条街上挑；有人请就在离他最近的三户里挑 */
+  const handy = (free, inviter) => (inviter && inviter.town === HOMETOWN ? free.slice(0, 3) : free.filter((i) => streetOf(i) === streetOf(free[0])));
   /** 正常开出来的城：号码是一座挨一座开的（最多隔一个）。凭空冒出来的大号码（有人改了自己那一行）不算，新人不往那儿分 */
   function realTowns(towns) {
     let last = 0; const out = [];
@@ -161,23 +183,26 @@ export function createLive(opts) {
       const towns = realTowns(((await q(db.rpc('cz_towns', { p_week: c.week }))) || []).map((t) => ({ id: String(t.town), pop: t.pop | 0 })).filter((t) => TOWN_RE.test(t.id)));
       const maxN = towns.reduce((a, t) => Math.max(a, Number(t.id.slice(1)) || 0), 0);
       // 先去请我来的人那座城；再挑还有空房、人最多的城（真人凑在一起才热闹）；都满了就开一座新城
-      const order = [];
-      if (inviter) order.push(inviter.town);
+      const big = await isWide(), order = [];
+      if (big) order.push(HOMETOWN);                                            // 只有一个镇：谁来都住这儿，住满了街往西长
+      if (inviter && !order.includes(inviter.town)) order.push(inviter.town);
       const kept = lodge && lodge.at > 0 && (towns.some((t) => t.id === state.town) || state.town === 'T' + (maxN + 1)) ? state.town : null;   // 借住过的那一间还空着就还是它
       if (kept && !order.includes(kept)) order.push(kept);
       for (const t of towns.filter((t) => t.pop < SLOTS).sort((a, b) => b.pop - a.pop || a.id.localeCompare(b.id, undefined, { numeric: true }))) if (!order.includes(t.id)) order.push(t.id);
       order.push('T' + (maxN + 1), 'T' + (maxN + 2));
       for (const town of order) {
-        const used = new Set(((await q(T('cz_players').select('slot').eq('town', town).limit(40))) || []).map((r) => r.slot));
-        const free = Array.from({ length: SLOTS }, (_, i) => i).filter((i) => !used.has(i));
+        const used = await taken(town), grows = wide && town === HOMETOWN;
+        const free = grows ? freeHomes(used, inviter) : Array.from({ length: SLOTS }, (_, i) => i).filter((i) => !used.has(i));
         if (town === kept && free.includes(state.slot)) free.sort((a, b) => (b === state.slot) - (a === state.slot) || a - b);
         if (lodge && !claim) {
           if (!free.length) continue;
-          return { town, slot: town === kept && free[0] === state.slot ? state.slot : pickFree(free), guest: true, inviter: inviter ? { uid: inviter.uid, name: inviter.name, sameTown: inviter.town === town } : null };
+          return { town, slot: town === kept && free[0] === state.slot ? state.slot : pickFree(grows ? handy(free, inviter) : free), guest: true, inviter: inviter ? { uid: inviter.uid, name: inviter.name, sameTown: inviter.town === town } : null };
         }
         for (const slot of free) {
           const ins = await T('cz_players').insert({ uid, town, slot, invited_by: inviter ? inviter.uid : null, ...c }).select('uid,town,slot,invited_by');
           if (!ins.error) { row = (ins.data || [])[0] || { uid, town, slot }; fresh = true; break; }
+          /* 说是放开了，这一户还是不让住（脚本退回去了）：记住，照从前那样从头挑一遍 */
+          if (slot >= SLOTS && String(ins.error.code) === '23514') { wide = false; return hello(state, claim); }
           if (String(ins.error.code) !== '23505') { const e = new Error(ins.error.message || 'db'); e.code = String(ins.error.code || ''); throw e; }
           // 撞了：要么这一户刚被别人占了（试下一户），要么我自己已经有一行了（别的设备刚建的）
           const mine = await q(T('cz_players').select('uid,town,slot,invited_by').eq('uid', uid).maybeSingle());
@@ -215,11 +240,12 @@ export function createLive(opts) {
     if (!TOWN_RE.test(town)) return [];
     const hit = cache.members.get(town);
     if (hit && Date.now() - hit.at < 3000) return hit.rows;
-    const rows = (await q(T('cz_players').select('uid,name,look,town,slot,plot,week,score,last_week,last_score,scene,seen_at').eq('town', town).limit(20))) || [];
+    const rows = (await q(T('cz_players').select('uid,name,look,town,slot,plot,week,score,last_week,last_score,scene,seen_at').eq('town', town).limit(MAX_SLOT + 41))) || [];
     const ids = rows.map((r) => String(r.uid)).filter((id) => id !== uid);
     let helps = [];
-    if (ids.length) { try { helps = (await q(T('cz_helps').select('to_uid,from_uid,x,y,at,by_name').in('to_uid', ids).order('at', { ascending: false }).limit(1000))) || []; } catch (e) { helps = []; } }
-    const out = rows.filter((r) => String(r.uid) !== uid && Number.isInteger(r.slot) && r.slot >= 0 && r.slot < SLOTS).map((r) => ({
+    /* 名单写在网址里，人多了一条装不下：一百个一问 */
+    for (let i = 0; i < ids.length; i += 100) { try { helps = helps.concat((await q(T('cz_helps').select('to_uid,from_uid,x,y,at,by_name').in('to_uid', ids.slice(i, i + 100)).order('at', { ascending: false }).limit(1000))) || []); } catch (e) { /* 这一批没问到就算了 */ } }
+    const out = rows.filter((r) => String(r.uid) !== uid && Number.isInteger(r.slot) && r.slot >= 0 && r.slot <= (town === HOMETOWN ? MAX_SLOT : SLOTS - 1)).map((r) => ({
       ...person(r), slot: r.slot, plot: cleanPlot(r.plot),
       week: int(r.week, 0, 1e7, 0), score: int(r.score, 0, 1e9, 0), lastWeek: int(r.last_week, 0, 1e7, 0), lastScore: int(r.last_score, 0, 1e9, 0),
       helps: helps.filter((h) => String(h.to_uid) === String(r.uid) && Number.isInteger(h.x) && Number.isInteger(h.y)).map((h) => ({ x: h.x, y: h.y, by: cleanName(h.by_name), at: num(h.at), mine: String(h.from_uid) === uid })),
@@ -547,7 +573,7 @@ export function createLive(opts) {
     const cs = [...places.values()].filter((c) => c.up && c !== own && [...c.folk.values()].some((e) => !e.heard));
     if (!cs.length) return;
     let rows = null;
-    try { rows = await q(T('cz_players').select('uid,scene,x,y,dir').in('scene', cs.map((c) => c.key)).gt('seen_at', new Date(serverNow() - ONLINE_MS).toISOString()).limit(80)); } catch (e) { return; }
+    try { rows = await q(T('cz_players').select('uid,scene,x,y,dir').in('scene', cs.map((c) => c.key)).gt('seen_at', new Date(serverNow() - ONLINE_MS).toISOString()).limit(200)); } catch (e) { return; }
     if (dead) return;
     const at = new Map((rows || []).map((r) => [String(r.uid), r]));
     let changed = false;
@@ -626,7 +652,7 @@ export function createLive(opts) {
   }
   const rowText = () => { const p = cleanPos(pos); return sceneKey + '|' + p.x + '|' + p.y; };
   /** 隔一阵报一次“我还在这儿”（顺便对一下服务器的钟）。Realtime 不通时报得勤一点，别人靠它看见我 */
-  let beatGen = 0;
+  let beatGen = 0, movedFn = null;
   function beat(now) {
     if (dead || away) return;
     if (beatTimer) { clearTimeout(beatTimer); beatTimer = null; }
@@ -637,9 +663,11 @@ export function createLive(opts) {
         const p = cleanPos(pos);
         beatAt = Date.now(); rowAt = rowText();
         try {
-          const rows = await q(T('cz_players').update({ scene: sceneKey.slice(0, 60), x: p.x, y: p.y, dir: p.dir }).eq('uid', uid).select('seen_at'));
+          const rows = await q(T('cz_players').update({ scene: sceneKey.slice(0, 60), x: p.x, y: p.y, dir: p.dir }).eq('uid', uid).select('seen_at,town,slot'));
           const t = Date.parse(rows && rows[0] && rows[0].seen_at);
           if (Number.isFinite(t)) skew = t - Date.now();
+          /* 两个镇并成一个的时候人正在玩：库里的门牌换了，页面要跟着搬过去 */
+          const at = rows && rows[0]; if (me && at && at.town && Number.isInteger(at.slot) && (at.town !== me.town || at.slot !== me.slot)) { me = null; if (movedFn) movedFn(); }
         } catch (e) { rowAt = ''; /* 没写进去，下次再报 */ }
       }
       // 等回话的当口又起了新的一轮（换了地方）或者已经关了：这一轮到此为止，不然每换一次地方就多一轮，越报越勤
@@ -792,6 +820,10 @@ export function createLive(opts) {
 
   return {
     kind: 'live', uid,
+    /** 一个镇能住几户：那一个镇会长街，没有数（Infinity） */
+    async capacity(town) { return town === HOMETOWN && (await isWide()) ? Infinity : SLOTS; },
+    /** 库里我的门牌被挪了（并镇）：叫一声，重新认一遍 */
+    onMoved(fn) { movedFn = fn; },
     hello, publish, members, towns, find, people, invited, home, signs, sign,
     async helpsFor() { return []; }, helpWater, takeHelps, ackHelps,
     listings, list, buy, cancel, takeSales, ackSales, openOps, ackOps, stalls, rent, tickets, ticket, gifts, give, wildTaken, wildTake,

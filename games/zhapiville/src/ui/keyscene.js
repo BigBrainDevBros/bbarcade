@@ -19,7 +19,7 @@ export function playKeys(game, o) {
   const cv = h('canvas', { class: 'tn-kd-cv', 'aria-hidden': 'true' }), say = h('p', { class: 'tn-kd-say', 'aria-live': 'polite' });
   const layer = h('div', { id: 'keys', class: 'tn-kd', role: 'dialog', 'aria-label': '拿到钥匙了', tabindex: '-1' }, cv, say);
   document.body.append(layer); document.documentElement.classList.add('tn-story-on');
-  const release = hold(), slot = o.slot || 0, tint = HOUSE[slot % 5];
+  const release = hold(), slot = o.slot || 0, tint = HOUSE[game.world && game.world.houseLook ? game.world.houseLook(slot, o.town) : slot % 5];
   let over = false, leaving = false, raf = 0, last = performance.now(), t = 0, cued = 0, W = 0, H = 0, k = 3, g = null, A = null, K = null, board = null, go = null;
   layer.focus({ preventScroll: true });
 
@@ -129,7 +129,7 @@ export function playKeys(game, o) {
     if (t > AT.fly + 200 && t < AT.board && say.classList.contains('on')) say.classList.remove('on');
     if (t > AT.text && !board) {
       const name = (game.state && game.state.name) || '', wide = [...name].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e7f ? 1 : 0.6), 0);
-      board = h('div', { class: 'tn-kd-board' }, h('b', { class: 'tn-kd-name' }, name + '的家'), h('span', { class: 'tn-kd-addr' }, town() + ' · ' + (slot + 1) + ' 号'));
+      board = h('div', { class: 'tn-kd-board' }, h('b', { class: 'tn-kd-name' }, name + '的家'), h('span', { class: 'tn-kd-addr' }, town() + ' · ' + (game.world && game.world.homeLabel ? game.world.homeLabel(slot, o.town) : (slot + 1) + ' 号')));
       board.style.setProperty('--fs', Math.min(22, Math.floor(138 / Math.max(1, wide + 2))));
       say.dataset.n = '2'; say.textContent = '这间是你的家了'; say.classList.remove('on'); void say.offsetWidth; say.classList.add('on'); layer.appendChild(board); seat();
     }

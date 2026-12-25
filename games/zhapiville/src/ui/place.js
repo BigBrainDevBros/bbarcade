@@ -6,6 +6,9 @@
    听 game.on('scene')，在哪儿看 world.place（'town:T1'）；从前的一张图一张图的版本没有 place，就用 scene 和 view 拼一个。 */
 import { h, uiRoot, uiIcon, useCss, isOpen } from './core.js';
 import { sheet2d, reduceMotion } from './sheet2d.js';
+import { homeKey } from '../world/homekey.js';
+import { streetName } from '../data/homes.js';
+import { townPlan } from '../world/atlas.js';
 
 const DWELL = 1100, AGAIN = 20e3, SHOW = 2800, LATE = 6000;
 const NAME = { plaza: '广场', wild: '野外', wild2: '深林', wild3: '雪山' };
@@ -19,7 +22,7 @@ export function createTeller() {
       if (!key || kindOf(key) === 'home') { if (cur) seen.set(cur, now); return null; }      /* 在屋里：还算在这个镇 */
       if (key !== cur) {
         const first = cur === null, last = seen.get(key);
-        cur = key; since = now; told = first || !(NAME[kindOf(key)] || kindOf(key) === 'town') || (last !== undefined && now - last < AGAIN);
+        cur = key; since = now; told = first || !(NAME[kindOf(key)] || kindOf(key) === 'town' || kindOf(key) === 'street') || (last !== undefined && now - last < AGAIN);
       }
       if (now - since >= DWELL || told) seen.set(key, now);          /* 踩了一脚就退回去的，不算来过 */
       return !told && now - since >= DWELL ? key : null;
@@ -59,7 +62,7 @@ export function paintPlace(g, P, T, key, t, hour) {
     sky.forEach((c, i) => { px(X0, Y0 + i * step, SW, SH, c); if (i) for (let x = i & 1; x < SW; x += 2) px(X0 + x, Y0 + i * step - 1, 1, 1, c); });      /* 两层之间隔一个点掺着，不是硬边 */
     if (night) for (let i = 0; i < 16; i++) { if (Math.floor(t * 2 + i) % 7) px(X0 + Math.floor(rnd(i + n) * SW), Y0 + Math.floor(rnd(i + 40) * 16), 1, 1, i % 3 ? '#B9C9EE' : '#FFF4DF'); }
     const drift = Math.floor(t * 2);
-    if (kind === 'town') {
+    if (kind === 'town' || kind === 'street') {
       cloud(8 + drift, 5, 20); cloud(72 + drift, 9, 16);
       hill(27, 4, 13, n * 17, HILL[when][0]); hill(31, 3, 9, n * 29 + 8, HILL[when][1]); ground('grass', 33);
       for (let x = 44; x < 66; x++) px(X0 + x, Y0 + 33, 1, SH, x === 44 || x === 65 ? '#C39468' : '#DDB483');
@@ -93,7 +96,7 @@ export function paintPlace(g, P, T, key, t, hour) {
     }
     /* 天色盖在地上的东西上；夜里灯和窗子还亮着 */
     if (night) { g.globalAlpha = kind === 'wild2' ? 0.3 : 0.42; px(X0, Y0, SW, SH, '#1C2752'); g.globalAlpha = 1; } else if (when === 'dusk') { g.globalAlpha = 0.14; px(X0, Y0, SW, SH, '#E0703C'); g.globalAlpha = 1; }
-    if (night) for (const [x, y] of kind === 'town' ? [[54, SH - 21]] : kind === 'plaza' ? [[7, SH - 22]] : []) { g.fillStyle = '#FFD977'; for (const [r, a] of [[11, 0.1], [8, 0.14], [5, 0.22]]) { g.globalAlpha = a; for (let v = -r; v <= r; v++) { const w = Math.floor(Math.sqrt(r * r - v * v)); g.fillRect(X0 + x - w, Y0 + y + v, w * 2 + 1, 1); } } g.globalAlpha = 1; px(X0 + x - 2, Y0 + y - 3, 5, 6, '#FFF1C4'); }
+    if (night) for (const [x, y] of kind === 'town' || kind === 'street' ? [[54, SH - 21]] : kind === 'plaza' ? [[7, SH - 22]] : []) { g.fillStyle = '#FFD977'; for (const [r, a] of [[11, 0.1], [8, 0.14], [5, 0.22]]) { g.globalAlpha = a; for (let v = -r; v <= r; v++) { const w = Math.floor(Math.sqrt(r * r - v * v)); g.fillRect(X0 + x - w, Y0 + y + v, w * 2 + 1, 1); } } g.globalAlpha = 1; px(X0 + x - 2, Y0 + y - 3, 5, 6, '#FFF1C4'); }
     if (kind === 'wild2') for (let i = 0; i < 7; i++) if (Math.sin(t * 2.4 + i * 2) > -0.2) { const x = X0 + 8 + Math.floor((rnd(i + 3) * 92 + Math.sin(t + i) * 4)), y = Y0 + 9 + Math.floor(rnd(i + 9) * 20 + Math.sin(t * 1.3 + i * 3) * 2); px(x, y, 1, 1, '#F6F3A2'); g.globalAlpha = 0.35; px(x - 1, y, 3, 1, '#D6F08A'); px(x, y - 1, 1, 3, '#D6F08A'); g.globalAlpha = 1; }      /* 萤火虫：自己会亮，盖在天色上头 */
     /* 上沿一道影子：画在框里头，不是贴在外面 */
     g.globalAlpha = 0.22; px(X0, Y0, SW, 1, INK); px(X0, Y0, 1, SH, INK); g.globalAlpha = 1;
@@ -120,7 +123,7 @@ export default function register(ui, game) {
   let P = null, T = null, box = null, cv = null, name = null, key = '', t0 = 0, timer = 0, bye = 0, out = 0;
   const where = () => { const w = game.world || {}; return w.place || (w.scene === 'town' ? 'town:' + ((w.view && w.view.town) || (game.state && game.state.town) || 'T1') : w.scene || ''); };
   const hour = () => { try { return game.world.hour(); } catch (e) { return 12; } };
-  const nameOf = (k) => (kindOf(k) === 'town' ? game.content.townName(k.slice(5)) : NAME[kindOf(k)] || '');
+  const nameOf = (k) => (kindOf(k) === 'town' ? game.content.townName(k.slice(5)) : kindOf(k) === 'street' ? streetName(townPlan(), Number(k.split('-')[1])) : NAME[kindOf(k)] || '');
   /* 顶上正中有别的在说话，或者人正忙着 */
   const seen = (q) => [...document.querySelectorAll(q)].some((e) => !e.hidden);
   const busy = () => isOpen() || game.paused || document.documentElement.classList.contains('tn-story-on') || uiRoot().classList.contains('tn-z-play') || seen('.tn-b-fishing, .tn-z-top, .tn-z-res, .tn-y-back, .tn-lv-ban, .tn-pt-show, .tn-l-paid');
@@ -132,7 +135,7 @@ export default function register(ui, game) {
   function show(k) {
     if (!box) build();
     clearInterval(timer); clearTimeout(bye); clearTimeout(out); key = k; t0 = performance.now();
-    name.textContent = ''; if (k === 'town:' + (game.state && game.state.town)) name.append(uiIcon('home')); name.append(h('b', null, nameOf(k))); if (kindOf(k) === 'town' && ui.villageBadge) name.append(ui.villageBadge(k.slice(5)));
+    name.textContent = ''; if (game.state && k === homeKey(game.state.town, game.state.slot)) name.append(uiIcon('home')); name.append(h('b', null, nameOf(k))); if (kindOf(k) === 'town' && ui.villageBadge) name.append(ui.villageBadge(k.slice(5)));
     box.classList.remove('out', 'in'); box.hidden = false; void box.offsetWidth; box.classList.add('in');
     paint(); if (!still) timer = setInterval(paint, 125);
     bye = setTimeout(hide, SHOW);

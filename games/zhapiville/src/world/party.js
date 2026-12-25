@@ -121,7 +121,7 @@ function make(ctx, near) {
   /** 每帧、每次传送以后找一下；它挪了位置（传送过来、漏了一次 shift）就把记着的都挪过去 */
   function findGround() {
     const t = (bound && bound.town) || (view && view.town); ground = null;
-    for (const n of near.towns()) if (n.town === t) { ground = n.region; break; }
+    for (const n of near.towns()) if (n.town === t && n.region.map.id === 'town') { ground = n.region; break; }     /* 钟和场子在镇中心，街上没有 */
     if (!ground) return;
     if (!spots) { spots = starSpots(ground.map); mid = centre(ground.map); }       /* 每个镇的地都一样，算一次就够 */
     const dx = dxOf(ground) - ox, dy = dyOf(ground) - oy; if (dx || dy) slide(dx, dy);

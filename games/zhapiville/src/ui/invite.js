@@ -71,11 +71,10 @@ const STEPS = [
   { art: () => uiIcon('door'), text: '朋友登录' },
   { art: () => uiIcon('home'), text: '搬来做邻居' },
 ];
-const TOWN_SLOTS = 10; // 一座城住几户（和后端一样；只用来说一句“住满了”）
 
 export default function register(ui, game) {
   cssV2();
-  const st = { status: 'idle', rows: [], others: null, copied: false };
+  const st = { status: 'idle', rows: [], others: null, room: 10, copied: false };
   let copiedT = 0, gen = 0;
   const townName = (id) => { const C = game.content; try { return C && C.townName ? C.townName(id) : String(id || ''); } catch (e) { return String(id || ''); } };
   const canShare = () => typeof navigator !== 'undefined' && typeof navigator.share === 'function';
@@ -98,6 +97,7 @@ export default function register(ui, game) {
     let rows = [], others = null;
     try { rows = (await inviteApi(game).list()) || []; } catch (e) { rows = []; }
     try { const m = (await game.backend.town.members()) || []; others = m.filter((x) => x && !x.me && x.uid !== game.state.uid).length; } catch (e) { others = null; }
+    try { st.room = await game.backend.town.capacity(); } catch (e) { /* 没问到就还按上一次的说 */ }        /* 会长街的镇是 Infinity：永远住得下 */
     if (my !== gen) return;
     st.rows = rows.filter((x) => x && x.uid); st.others = others; st.status = 'ok';
     rerender();
@@ -139,7 +139,7 @@ export default function register(ui, game) {
       shareB.dataset.key = 'invshare';
     }
     body.appendChild(h('div', { class: 'tn-v-cta tn-v-invcta' }, copyB, shareB));
-    const full = st.others !== null && st.others + 1 >= TOWN_SLOTS;
+    const full = st.others !== null && st.others + 1 >= st.room;
     body.appendChild(h('p', { class: 'tn-hint-line tn-v-invhint' }, uiIcon('home'),
       full ? townName(game.state.town) + '住满了，新朋友会住到别的镇，你们照样是好友，坐电车、走着去都能串门。'
         : '新朋友从这条链接登录，就搬进' + townName(game.state.town) + '，和你成为好友。'));

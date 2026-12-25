@@ -83,7 +83,7 @@ function registerFriends(ui, game) {
       h('div', { class: 'tn-inset tn-b-avabox' }, avatar(m.look, { class: 'tn-b-ava' })),
       h('div', { class: 'tn-col' },
         h('span', { class: 'tn-row' }, h('span', { class: 'tn-name' }, m.name), more),
-        h('span', { class: 'tn-muted tn-small tn-row' }, uiIcon(same ? 'home' : 'tram'), same ? (m.slot >= 0 ? (m.slot + 1) + ' 号地' : '同镇') : C.townName ? C.townName(m.town) : m.town,
+        h('span', { class: 'tn-muted tn-small tn-row' }, uiIcon(same ? 'home' : 'tram'), same ? (m.slot >= 0 ? (game.world && game.world.homeLabel ? game.world.homeLabel(m.slot, m.town || game.state.town) : (m.slot + 1) + ' 号') : '同镇') : C.townName ? C.townName(m.town) : m.town,
           n.length ? h('span', { class: 'tn-b-crops' }, itemIcon(mainCrop(n)), n.length + ' 格') : null)),
       h('span', { class: ['tn-b-on', m.online && 'yes'] }, h('i'), m.online ? '在线' : '不在'),
       iconButton({ icon: 'home', title: '去 ' + m.name + ' 家串门', class: 'tn-v-visit', onClick: () => visit(game, m) }),
