@@ -133,7 +133,7 @@ export function applyHelpsMut(st, helps, now, ev) {
     if ((cell.wetUntil || 0) > t) continue;
     settle(cell, t);
     cell.wetUntil = t + WATER.wetMs;
-    const by = String(h.by || '邻居').slice(0, 16);
+    const by = String(h.by || '邻居').slice(0, 24);
     got.set(by, (got.get(by) || 0) + 1);
   }
   for (const [by, n] of got) ev.push({ type: 'helped', by, n });

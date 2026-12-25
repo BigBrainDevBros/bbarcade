@@ -3,6 +3,7 @@
    断网、存档、榜、对台戏、首页的账号按钮。
    用法：node tests/run.mjs <拼好的网站文件夹> <jsdom 所在的 node_modules>
    这里不连真的 Supabase（测试环境连不上），只检查页面这边的逻辑；真后台的权限另外在数据库里测过。 */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -91,12 +92,17 @@ try {
     eq(L('Luffy'), 'p-luffy', '英文名转小写');
     eq(L(' 路飞 '), 'p-_8def_98de', '汉字按编码写，去掉两头空格');
     eq(L('A_b9'), 'p-a_005fb9', '下划线也按编码写');
-    ok(E('a') && E('x'.repeat(17)) && E('a b') && E('名'.repeat(13)) && !E('路飞_01') && !E('名'.repeat(12)), '长度和字符的限制');
+    ok(E('a') && E('x'.repeat(25)) && E('名'.repeat(25)) && E('a b') && !E('路飞_01') && !E('x'.repeat(24)) && !E('名'.repeat(24)) && !E('_'.repeat(24)), '长度和字符的限制');
+    /* 老账号的地址一个都不能变；放不下的长名字换成一串指纹 */
+    eq(L('名'.repeat(12)), 'p-' + '_540d'.repeat(12), '以前最长的十二个汉字：地址和以前一模一样');
+    eq(L('名'.repeat(13)), 'q-' + crypto.createHash('sha256').update('名'.repeat(13)).digest('hex').slice(0, 40), '更长的汉字名：用指纹做地址');
+    eq(L(' ' + '路'.repeat(20) + 'ABC '), L('路'.repeat(20) + 'abc'), '长名字也不分大小写、去两头空格');
+    ok(L('名'.repeat(24)).length === 42 && L('名'.repeat(23) + '飞') !== L('名'.repeat(24)), '二十四个汉字放得进邮箱地址，差一个字就是另一个号');
     const src = process.argv[4] && fs.existsSync(process.argv[4]) ? fs.readFileSync(process.argv[4], 'utf8') : '';
-    const m = /function local\(n\) \{[\s\S]*?\n  \}/.exec(src);
+    const m = /function local\(n\) \{[\s\S]*?\n  \}/.exec(src), dg = /function digest\(\w+\) \{[\s\S]*?\n  \}/.exec(src);
     if (m) {
-      const theirs = new Function('cleanName', m[0] + '; return local;')(n => String(n == null ? '' : n).trim());
-      const names = ['Luffy', '路飞', 'A_b9', 'ZORO_99', '娜美Nami', '  x1  ', '一二三四五六七八九十十一', 'aB_cD', '鿿一'];
+      const theirs = new Function('cleanName', (dg ? dg[0] : '') + m[0] + '; return local;')(n => String(n == null ? '' : n).trim());
+      const names = ['Luffy', '路飞', 'A_b9', 'ZORO_99', '娜美Nami', '  x1  ', '一二三四五六七八九十十一', 'aB_cD', '鿿一'].concat(dg ? ['名'.repeat(13), '名'.repeat(24), 'Aa_路'.repeat(6)] : []);
       ok(names.every(n => theirs(n) === L(n)), '和 FaceOff 源码里的 local() 逐个对照一致（' + names.length + ' 个名字）');
     } else console.log('  （没给 FaceOff 的 account.js，跳过源码对照）');
     w.close();

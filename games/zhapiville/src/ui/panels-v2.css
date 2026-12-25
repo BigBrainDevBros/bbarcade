@@ -191,6 +191,7 @@
 .tn-v-rava { width: calc(16 * var(--u)); height: calc(16 * var(--u)); border-width: calc(2 * var(--u)); overflow: hidden; --as: calc((var(--px) - 1) * 1px); }
 .tn-v-rava .tn-ico { --s: calc(var(--px) - 1); }
 .tn-v-rname { display: inline-flex; align-items: center; gap: calc(2 * var(--u)); font-size: 15px; font-weight: 800; min-width: 0; white-space: nowrap; }
+.tn-v-rn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tn-v-rscore { font-size: 17px; color: var(--orange2); min-width: 2.5em; text-align: right; }
 .tn-v-rrow .tn-item { --s: calc(var(--px) - 1); }
 .tn-v-lastline { margin: calc(4 * var(--u)) 0 0; }

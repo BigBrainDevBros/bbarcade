@@ -109,3 +109,7 @@
 }
 @media (pointer: coarse) { .g-field input { font-size: max(16px, 1.12em); } }
 @media (prefers-reduced-motion: reduce) { .gate *, .gate *::before { animation: none !important; transition: none !important; } }
+/* 名字最长 24 个字：榜上、对台戏里的长名字自己折行，不把表撑出纸外 */
+table.board td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; min-width: 5em; }
+.peers li span:not(.seal) { min-width: 0; overflow-wrap: anywhere; }
+.racehud .rv > span:not(.seal) { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

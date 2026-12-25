@@ -312,6 +312,13 @@ export function createLocal(opts = {}) {
     get name() { return auth && auth.status === 'in' ? auth.name : state.name; },
     signIn: (n, p) => (auth && auth.signIn ? auth.signIn(n, p) : Promise.resolve(err('no_auth', NET_MSG.no_auth))),
     signUp: (n, p) => (auth && auth.signUp ? auth.signUp(n, p) : Promise.resolve(err('no_auth', NET_MSG.no_auth))),
+    /* 改用户名；镇上的名字一起换。没有 rename 的旧账号文件就当没有这回事 */
+    canRename: !!(auth && auth.rename),
+    async rename(n) {
+      const r = await auth.rename(n);
+      if (r.ok && state.name !== r.name) await backend.act({ type: 'set_name', name: r.name, quiet: true });
+      return r;
+    },
     signOut: () => (auth && auth.signOut ? auth.signOut() : Promise.resolve()),
   };
 

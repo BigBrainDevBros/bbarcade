@@ -11,12 +11,18 @@ const ROWS = ['s_house', 's_turnip', 's_egg', 's_bell'];       /* 第一封：�
 const BIG = { hatched: 'L_hatched', stars: 'L_stars', slime: 'L_slime', awake: 'L_awake' };
 const at = (x, y, w) => ({ left: 'calc(' + x + ' * var(--k))', top: 'calc(' + y + ' * var(--k))', width: 'calc(' + w + ' * var(--k))' });
 
+/* 信里那块门牌上的名字：牌子就那么宽，长名字小一号，再长就折成两行，写得全 */
+function plate(name) {
+  const units = Math.max(1, [...name].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e7f ? 1 : 0.62), 0)), two = units > 11;
+  return h('span', { class: ['tn-ls-plate', two && 'two'], style: { fontSize: 'calc(' + Math.min(8, 47 / (two ? units / 2 + 0.6 : units)).toFixed(2) + ' * var(--k))' }, 'aria-hidden': 'true' }, name);
+}
+
 export function letterSheet(game, id, o = {}) {
   const c = game.content.STORY.find((x) => x.id === id), still = reduceMotion(), big = BIG[id], n = c.text.length;
   const cv = h('canvas', { width: PAPER_W, height: PAPER_H, 'aria-hidden': 'true' }), g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
   const step = n > 3 ? 22 : n > 2 ? 26 : 32, y0 = big ? (n > 3 ? 101 : 108) : 0;
   const lines = c.text.map((t, i) => h('p', { class: ['tn-ls-l', !big && (i % 2 ? 'r' : 'l')], style: big ? at(20, y0 + i * step, 264) : at(i % 2 ? 24 : 94, 22 + i * 48, 188) }, t));
-  const name = id === 'awake' && game.state && game.state.name ? h('span', { class: 'tn-ls-plate', 'aria-hidden': 'true' }, game.state.name) : null;
+  const name = id === 'awake' && game.state && game.state.name ? plate(game.state.name) : null;
   const el = h('div', { class: ['tn-ls', big ? 'big' : 'rows'] }, cv, name, lines);
   /* 画：谁、摆哪、从什么时候开始画 */
   const pics = big ? [{ f: big, x: 86, y: 12, from: null }] : ROWS.map((f, i) => ({ f, x: i % 2 ? 220 : 24, y: 11 + i * 48, from: null }));

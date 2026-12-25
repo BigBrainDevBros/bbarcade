@@ -38,7 +38,7 @@
     var dd = d.daily && /^\d{8}$/.test(String(d.daily.day)) ? d.daily : null;
     return {
       user_id: uid,
-      name: String(d.name == null ? '' : d.name).slice(0, 12),
+      name: String(d.name == null ? '' : d.name).slice(0, 24),
       sigil: String(d.sigil == null ? '影' : d.sigil).slice(0, 2),
       best: int(d.best, 0, 99999), best_floor: int(d.bestFloor, 0, 99), best_won: !!d.bestWon,
       wins: int(d.wins, 0, 1e6), runs: int(d.runs, 0, 1e6),

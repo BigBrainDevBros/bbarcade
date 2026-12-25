@@ -19,14 +19,14 @@
   var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 
   /* ---- 邀请链接 ----
-     链接里的东西谁都能改，一律当不可信的：u 必须是一个账号编号的样子；from 只留 16 个字、去掉看不见的控制字符，
+     链接里的东西谁都能改，一律当不可信的：u 必须是一个账号编号的样子；from 只留 24 个字、去掉看不见的控制字符，
      而且只当文字放进页面（textContent），不当 HTML。这里不碰密码，也不往别处发任何东西。 */
   var INV_KEY = 'cz.invite', INV_MS = 7 * 86400000;
   var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   var memInvite = null; /* 这台设备存不了东西（隐私模式）时，至少这一页记得 */
   function cleanFrom(v) {
     var t = String(v == null ? '' : v).replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2060-\u206F\uFEFF]/g, '').trim();
-    return Array.from(t).slice(0, 16).join('').trim();
+    return Array.from(t).slice(0, 24).join('').trim();
   }
   function dropInvite() { memInvite = null; try { root.localStorage.removeItem(INV_KEY); } catch (e) { /* 不管 */ } }
   /* 地址栏里带着邀请：合格就记下来，并把这两个参数从地址栏拿掉（别的参数留着） */
@@ -128,7 +128,7 @@
       head(card);
       var inv = pendingInvite();
       if (inv) card.appendChild(inviteBanner(inv));
-      var user = el('input', 'cz-input'); user.type = 'text'; user.name = 'username'; user.autocomplete = 'username'; user.placeholder = '用户名'; user.maxLength = 16; user.setAttribute('aria-label', '用户名');
+      var user = el('input', 'cz-input'); user.type = 'text'; user.name = 'username'; user.autocomplete = 'username'; user.placeholder = '用户名'; user.maxLength = 24; user.setAttribute('aria-label', '用户名');
       user.autocapitalize = 'off'; user.spellcheck = false;
       var pass = el('input', 'cz-input'); pass.type = 'password'; pass.name = 'password'; pass.autocomplete = 'current-password'; pass.placeholder = '密码'; pass.maxLength = 64; pass.setAttribute('aria-label', '密码');
       var f1 = el('label', 'cz-field'); f1.appendChild(icon('user')); f1.appendChild(user);
@@ -190,7 +190,7 @@
       var card = el('form', 'cz-card'); card.setAttribute('novalidate', ''); card.setAttribute('aria-label', bad ? '换个名字' : '起个名字');
       head(card);
       card.appendChild(el('p', 'cz-note', bad ? '原来的名字不能用，换一个再进镇' : '镇上的人怎么叫你？'));
-      var i = el('input', 'cz-input'); i.type = 'text'; i.name = 'nickname'; i.autocomplete = 'off'; i.maxLength = 12; i.value = first; i.placeholder = bad ? '新名字' : '名字'; i.spellcheck = false; i.setAttribute('aria-label', bad ? '新名字' : '名字');
+      var i = el('input', 'cz-input'); i.type = 'text'; i.name = 'nickname'; i.autocomplete = 'off'; i.maxLength = 24; i.value = first; i.placeholder = bad ? '新名字' : '名字'; i.spellcheck = false; i.setAttribute('aria-label', bad ? '新名字' : '名字');
       var f = el('label', 'cz-field'); f.appendChild(icon('user')); f.appendChild(i); card.appendChild(f);
       var err = el('p', 'cz-err'); err.setAttribute('role', 'alert'); card.appendChild(err);
       var sub = el('p', 'cz-sub', bad ? '钱、地和东西都还在' : '大家都看得到，以后在衣柜里能改'); card.appendChild(sub);
@@ -205,7 +205,7 @@
       card.addEventListener('submit', function (e) {
         e.preventDefault();
         if (b.disabled) return;
-        var v = Array.from(cleanFrom(i.value)).slice(0, 12).join('').trim() || first;
+        var v = cleanFrom(i.value) || first;
         if (!v) { again('先起个名字'); return; }
         b.disabled = true; bT.classList.add('cz-dots'); tell('');
         Promise.resolve().then(function () { return game.act({ type: 'set_name', name: v, quiet: true }); }).then(function (r) {
@@ -322,9 +322,11 @@
      没问到（断网、库里还没装词表）就照常进：别人看到的名字由数据库把关 */
   CZ.afterBoot = function (game) {
     try {
-      var s = game && game.state, login = A && A.name ? Array.from(String(A.name)).slice(0, 12).join('') : '';
+      var s = game && game.state, login = A && A.name ? Array.from(String(A.name)).slice(0, 24).join('') : '';
       if (!s) return Promise.resolve();
       var fresh = !!login && s.name === '新来的' && !(s.xp > 0);
+      /* 在首页或别的游戏里改过用户名：镇上还叫着旧用户名的，跟着换（自己另起过名字的不动） */
+      if (!fresh && login && A.was && s.name === A.was && login !== s.name) return Promise.resolve(game.act({ type: 'set_name', name: login, quiet: true })).then(function () {}, function () {});
       return (fresh ? allowed(login) : asked && asked.name === s.name ? asked.p : allowed(s.name)).then(function (v) {
         /* 新号：不在这儿拦着问，名字在开头剧情里写在门牌上（ui/story.js），登录名先替他填好；写好之前别人看到的是“新来的” */
         if (fresh) { root.TOWN_LOGIN = v === false ? '' : login; return; }

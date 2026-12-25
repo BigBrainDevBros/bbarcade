@@ -41,6 +41,11 @@
           return { data: { user: s.user, session: s }, error: null };
         });
       },
+      refreshSession: function () {
+        return later().then(function () { net(); var u = session && Object.keys(B.users).map(function (k) { return B.users[k]; }).filter(function (x) { return x.id === session.user.id; })[0];
+          if (!u) return { data: { session: null }, error: { message: 'no session' } };
+          var s = sess(u); setSession(s, 'TOKEN_REFRESHED'); return { data: { user: s.user, session: s }, error: null }; });
+      },
       signOut: function () { return later().then(function () { setSession(null, 'SIGNED_OUT'); return { error: null }; }); },
     };
     function uid() { return session ? session.user.id : null; }
@@ -102,7 +107,23 @@
       };
       return q;
     }
-    function rpc(name, args) { return cz ? cz.rpc(name, args) : later({ data: null, error: { code: 'PGRST202', message: 'no function' } }); }
+    /* 改用户名：规矩照 supabase/bb-rename.sql（那一份在真的 Postgres 上另外测过，见 tests/bb-rename.sql） */
+    function rename(name) {
+      return later().then(function () {
+        try { net(); } catch (e) { return { data: null, error: { message: e.message }, status: 0 }; }
+        var all = Object.keys(B.users).map(function (k) { return B.users[k]; }), me = all.filter(function (x) { return x.id === uid(); })[0], log = (B.renames = B.renames || []);
+        var no = function (code, next) { return { data: { ok: false, code: code, next: next }, error: null, status: 200 }; }, low = name.toLowerCase();
+        if (!me) return no('auth');
+        if (low === 'dev' || /badword/.test(low.replace(/[^a-z]/g, ''))) return no('name');
+        if (log.filter(function (r) { return r.uid === me.id; }).length >= 3) return no('often', '2027-01-20T00:00:00Z');
+        if (all.some(function (x) { return x !== me && String(x.meta.username).toLowerCase() === low; }) || log.some(function (r) { return r.uid !== me.id && r.old.toLowerCase() === low; })) return no('taken');
+        var old = me.meta.username; delete B.users[me.email];
+        me.email = root.BB.auth._local(name) + '@' + me.email.split('@')[1]; me.meta = Object.assign({}, me.meta, { username: name, was: old }); B.users[me.email] = me;
+        log.push({ uid: me.id, old: old, name: name });
+        return { data: { ok: true, name: name, old: old }, error: null, status: 200 };
+      });
+    }
+    function rpc(name, args) { if (name === 'bb_rename' && !B.noRename) return rename(args.p_name); return cz ? cz.rpc(name, args) : later({ data: null, error: { code: 'PGRST202', message: 'no function' }, status: 404 }); }
     function channel(name, o) {
       if (cz && /^cz:/.test(name)) return cz.channel(name, o);
       var key = (o && o.config && o.config.presence && o.config.presence.key) || 'k' + Math.random();

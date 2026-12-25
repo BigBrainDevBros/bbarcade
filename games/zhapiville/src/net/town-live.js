@@ -65,7 +65,7 @@ export function cleanLook(l) {
   for (const k of Object.keys(LOOK)) out[k] = k === 'hat' ? int(l.hat, -1, LOOK.hat - 1, -1) : int(l[k], 0, LOOK[k] - 1, 0);
   return out;
 }
-export const cleanName = (n) => cleanText(typeof n === 'string' ? n : '', 16) || '邻居';
+export const cleanName = (n) => cleanText(typeof n === 'string' ? n : '', 24) || '邻居';
 export function cleanPlot(p) {
   const cells = {};
   const src = p && typeof p === 'object' && p.cells && typeof p.cells === 'object' && !Array.isArray(p.cells) ? p.cells : {};
@@ -131,7 +131,7 @@ export function createLive(opts) {
     if (!inv) return null;
     let rows = [];
     if (typeof inv.u === 'string' && UUID.test(inv.u) && inv.u !== uid) rows = (await q(T('cz_players').select('uid,name,town').eq('uid', inv.u).limit(1))) || [];
-    else if (typeof inv.from === 'string' && inv.from.trim()) rows = (await q(T('cz_players').select('uid,name,town').eq('name', inv.from.trim().slice(0, 16)).limit(1))) || [];
+    else if (typeof inv.from === 'string' && inv.from.trim()) rows = (await q(T('cz_players').select('uid,name,town').eq('name', inv.from.trim().slice(0, 24)).limit(1))) || [];
     const r = rows[0];
     return r && String(r.uid) !== uid && TOWN_RE.test(r.town) ? { uid: String(r.uid), name: cleanName(r.name), town: r.town } : null;
   }
@@ -232,7 +232,7 @@ export function createLive(opts) {
   }
   const PERSON = 'uid,name,look,town,scene,seen_at';
   async function find(name) {
-    const n = String(name || '').trim().slice(0, 16);
+    const n = String(name || '').trim().slice(0, 24);
     if (!n) return null;
     const rows = (await q(T('cz_players').select(PERSON).eq('name', n).limit(5))) || [];
     const r = rows.find((x) => String(x.uid) !== uid);

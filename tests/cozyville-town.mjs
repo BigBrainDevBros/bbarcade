@@ -251,7 +251,7 @@ section('别人写的东西，读进来先洗');
   const ms = await A.b.town.members();
   const g = ms.find((m) => m.uid === G), g2 = ms.find((m) => m.uid === G2);
   ok(ms.length === 10 && !ms.some((m) => m.uid === G3) && ms.every((m) => Number.isInteger(m.slot) && m.slot >= 0 && m.slot <= 9), '门牌号不对的那一户不算数');
-  ok(g && !/[<>]/.test(g.name) && !/http|evil/.test(g.name) && Array.from(g.name).length <= 16 && g.name.length > 0, '名字：标签和网址去掉，最多 16 个字');
+  ok(g && !/[<>]/.test(g.name) && !/http|evil/.test(g.name) && Array.from(g.name).length <= 24 && g.name.length > 0, '名字：标签和网址去掉，最多 24 个字');
   ok(g && Object.keys(g.look).sort().join() === Object.keys(C.LOOK).sort().join() && Object.entries(g.look).every(([k, v]) => Number.isInteger(v) && v < C.LOOK[k] && v >= (k === 'hat' ? -1 : 0)), '外观：只剩认识的那几项，值都在范围里');
   const cells = g ? g.plot.cells : {};
   ok(Object.keys(cells).sort().join('|') === '0,0|1,0' && cells['0,0'].crop === null && cells['0,0'].wetUntil === 0, '地：不在 8×6 里的格子、不成形的格子丢掉；不认识的作物当没种');
