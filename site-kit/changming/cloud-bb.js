@@ -9,7 +9,7 @@
    数据放在 Supabase 的两张表里（见 supabase/schema.sql）：
      cm_saves  每个账号一行：戏牌 profile、进行中的一局 run。只有本人读得到、写得了。
      cm_board  英雄榜：每个账号一行。谁都能读，只有本人能写自己那一行。
-   对台戏只用实时通道的“在场状态”，不存任何东西；不登录也能打。 */
+   对台戏只用实时通道的“在场状态”，不存任何东西；要登录才能进房，没登录的人在房里也不显示。 */
 (function (root) {
   'use strict';
   var BB = (root.BB = root.BB || {});
@@ -112,13 +112,14 @@
   var room = {
     join: function (name) {
       name = String(name).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24);
+      if (!uidNow()) { var e = new Error('not signed in'); e.code = 'auth'; return Promise.reject(e); }
       return new Promise(function (resolve, reject) {
         var ch = sb.channel('cm-' + name, { config: { presence: { key: tabId } } });
         var cbs = [], joined = false, gone = false, downTimer = null, last = null;
         function list() {
           var st = ch.presenceState ? ch.presenceState() : {}, me = uidNow(), out = [];
           Object.keys(st).forEach(function (key) {
-            var metas = st[key] || [], m = metas[metas.length - 1]; if (!m) return;
+            var metas = st[key] || [], m = metas[metas.length - 1]; if (!m || !m.u) return; /* 没登录的旧页面不算数 */
             out.push({ peer: key, sameTab: key === tabId, isMe: key === tabId || (!!me && m.u === me), kind: 'human', presence: m.p || {} });
           });
           return out;
@@ -158,7 +159,7 @@
       return A.ready.then(function () {
         if (name === 'user') return uidNow() ? user : null;
         if (name === 'db') return db;
-        if (name === 'room') return room;
+        if (name === 'room') return uidNow() ? room : null;
         return null;
       });
     },

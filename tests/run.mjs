@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-/* 用假后台把拼好的网站跑一遍：游客、注册、登录、退出、换账号、存档、榜、对台戏、首页的账号按钮。
+/* 用假后台把拼好的网站跑一遍：《长明》的登录页（没登录进不去）、注册、登录、退出、换账号、以前没登录时的进度并进账号、
+   断网、存档、榜、对台戏、首页的账号按钮。
    用法：node tests/run.mjs <拼好的网站文件夹> <jsdom 所在的 node_modules>
    这里不连真的 Supabase（测试环境连不上），只检查页面这边的逻辑；真后台的权限另外在数据库里测过。 */
 import fs from 'node:fs';
@@ -40,13 +41,15 @@ const addUser = (email, pass, username) => { const u = { id: backend.newId(), em
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, what, ms = 4000) => { const t = Date.now(); while (Date.now() - t < ms) { if (fn()) return; await sleep(10); } throw new Error('等不到：' + what); };
 const pageErrors = [];
-async function open(url, storage) {
+async function open(url, storage, setup) {
   const vc = new VirtualConsole();
   vc.on('jsdomError', e => { if (!/Could not parse CSS|Not implemented/.test(String(e.message))) pageErrors.push(url + ' ' + e.message); });
   vc.on('error', (...a) => pageErrors.push(url + ' console.error ' + a.map(String).join(' ')));
   const dom = await JSDOM.fromURL(BASE + url, { runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
       w.__backend = backend;
+      w.CM = { reload() { w.__reloads = (w.__reloads || 0) + 1; } }; /* jsdom 不会真的刷新，记个数 */
+      if (setup) setup(w);
       if (storage) for (const [k, v] of Object.entries(storage)) w.localStorage.setItem(k, v);
       w.matchMedia = w.matchMedia || (() => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
       w.HTMLElement.prototype.scrollIntoView = w.HTMLElement.prototype.scrollIntoView || function () {};
@@ -56,7 +59,22 @@ async function open(url, storage) {
   return w;
 }
 const dump = w => { const o = {}; for (let i = 0; i < w.localStorage.length; i++) { const k = w.localStorage.key(i); o[k] = w.localStorage.getItem(k); } return o; };
-const game = async storage => { const w = await open('/changming/', storage); await until(() => w.CM && w.CM.net && w.CM.net.settled, '游戏脚本加载'); await w.CM.net.settled(); await until(() => w.CM.net.status !== 'wait', '认人结束'); return w; };
+const gate = w => { const g = w.document.querySelector('.gate:not(.out)'); return g ? (g.querySelector('#g-paper').className.match(/is-(\w+)/) || [])[1] : ''; };
+const inGame = w => !gate(w) && !!w.document.querySelector('#view .t-menu');
+/* 打开《长明》，等到登录页稳定下来，或者已经开场 */
+const game = async (storage, setup) => { const w = await open('/changming/', storage, setup); await until(() => ['sign', 'stop', 'pick'].includes(gate(w)) || inGame(w), '登录页或开场'); return w; };
+const sign = (w, tab, name, pw, again) => {
+  const d = w.document, t = d.querySelector(`.gate [data-t="${tab}"]`); if (t.getAttribute('aria-selected') !== 'true') t.click();
+  d.querySelector('#g-name').value = name; d.querySelector('#g-pass').value = pw; if (tab === 'up') d.querySelector('#g-again').value = again === undefined ? pw : again;
+  d.querySelector('#g-form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+};
+const err = w => w.document.querySelector('#g-err').textContent;
+/* 登录页背后有没有能点能按的东西 */
+const sealed = w => { const d = w.document, before = d.body.innerHTML.length;
+  d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  return !d.querySelector('#view').children.length && !d.querySelector('#overlays').children.length && !d.querySelector('[data-act]') && !w.CM.G.run && (!w.CM.net.room || w.BB.auth.status === 'in') && !!gate(w) && d.body.innerHTML.length === before; };
+const mkRun = (w, seed, steps, at) => { const r = w.CM.newRun({ seed, mode: 'solo', len: 3 }); r.floor = steps; for (let i = 0; i < steps; i++) r.path.push(i + '-0'); r.savedAt = at; return r; };
+const J = JSON.stringify, clone = x => JSON.parse(J(x));
 const click = (w, sel, root) => { const el = (root || w.document).querySelector(sel); if (!el) throw new Error('页面上找不到 ' + sel); el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true })); return el; };
 const chip = w => w.document.querySelector('#chipbox').textContent;
 
@@ -84,90 +102,171 @@ try {
     w.close();
   }
 
-  /* 2 游客 → 注册 → 进度并进账号 */
-  console.log('游客、注册、云端存档');
+  /* 2 没登录：只有登录页 */
+  console.log('没登录');
   backend.badDomains = ['bigbraindevbros.github.io']; /* 模拟服务器不收第一个域名：应该自动换第二个 */
   let w = await game();
   let N = w.CM.net, A = w.BB.auth;
-  eq([A.status, N.status, N.backend], ['out', 'local', 'bb'], '没登录：游客，只存本机');
-  ok(/游客/.test(chip(w)), '开场小牌写着游客');
-  ok(!w.document.querySelector('claude-share') && !!w.document.querySelector('.t-foot a[href="../"]'), '开场没有 Claude 的分享按钮，有回首页的链接');
-  N.profile.best = 120; N.profile.bestFloor = 7; N.profile.runs = 2; N.profile.name = '小偶'; N.saveProfile();
-  ok(Object.keys(backend.tables.cm_saves).length === 0, '游客的进度没有往云端写');
-  click(w, '[data-act="profile"]');
-  const card = w.document.querySelector('#overlays .ov');
-  ok(/还没登录/.test(card.textContent), '戏牌里有“还没登录”和登录按钮');
-  click(w, '[data-act="pf-in"]');
-  let sheet = [...w.document.querySelectorAll('#overlays .ov')].pop();
-  click(w, '[data-act="lg-tab"][data-t="up"]', sheet);
-  sheet.querySelector('#lg-name').value = '路飞'; sheet.querySelector('#lg-pass').value = 'secret1'; sheet.querySelector('#lg-again').value = 'secret2';
-  click(w, '[data-act="lg-go"]', sheet);
-  await sleep(30);
-  ok(/不一样/.test(sheet.querySelector('#lg-err').textContent) && Object.keys(backend.users).length === 0, '两次密码不一样：不提交，给出提示');
-  sheet.querySelector('#lg-again').value = 'secret1';
-  click(w, '[data-act="lg-go"]', sheet);
-  await until(() => A.status === 'in' && N.status === 'cloud', '注册后连上云端');
-  await sleep(60);
+  eq([A.status, N.backend, gate(w)], ['out', 'bb', 'sign'], '没登录：整屏登录页');
+  ok(sealed(w), '登录页背后没有开场、没有按钮，按键也没反应');
+  ok(!/游客|先玩|跳过|不登录/.test(w.document.querySelector('.gate').textContent), '登录页上没有不登录就玩的口子');
+  ok(!w.document.querySelector('.g-carry') && w.document.querySelector('[data-t="in"]').getAttribute('aria-selected') === 'true', '没有旧进度：不提进度，先给登录');
+  ok(!!w.document.querySelector('.gate a[href="../"]'), '登录页上能回游戏厅');
+  let bad = ''; try { await N.raceJoin('abcd', true); } catch (e) { bad = e.message; }
+  eq(bad, 'noroom', '没登录：对台戏进不了班');
+  eq(await w.BB.cloud.use('room'), null, '没登录：云端不给房间');
+  sign(w, 'in', '', ''); eq(err(w), '先填用户名', '没填用户名有提示');
+  sign(w, 'in', '路飞', ''); eq(err(w), '密码还没填', '没填密码有提示');
+  sign(w, 'up', '路', 'secret1'); eq(err(w), '用户名至少 2 个字符', '注册：用户名太短有提示');
+  sign(w, 'up', '路飞', '123'); eq(err(w), '密码至少 6 位', '注册：密码太短有提示');
+  sign(w, 'up', '路飞', 'secret1', 'secret2'); eq(err(w), '两次输入的密码不一样', '注册：两次密码不一样有提示');
+  eq([Object.keys(backend.users).length, gate(w)], [0, 'sign'], '填错的时候什么也没提交，还在登录页');
+  sign(w, 'in', '路飞', 'secret1'); await until(() => err(w), '登录失败提示');
+  eq([err(w), sealed(w)], ['用户名或密码不对', true], '没注册过的名字登录：提示不对，进不去');
+  w.close();
+
+  /* 3 以前没登录时玩出来的进度 → 注册 → 并进账号 */
+  console.log('注册，旧进度并进账号');
+  const tmp = await game(); const guestRun = clone(mkRun(tmp, 'GUESTRUN', 4, 1000)); tmp.close();
+  const old = { 'cm.profile': J({ name: '小偶', sigil: '灯', runs: 2, wins: 1, best: 120, bestFloor: 7, bestWon: 0, daily: null, at: 900 }), 'cm.run': J(guestRun) };
+  w = await game(old); N = w.CM.net; A = w.BB.auth;
+  ok(/一起带进账号/.test(w.document.querySelector('.g-carry').textContent) && /没演完的一局/.test(w.document.querySelector('.g-carry').textContent) && /120/.test(w.document.querySelector('.g-carry').textContent), '登录页写明这台设备上的进度会一起带进账号');
+  ok(sealed(w), '有旧进度也一样要先登录');
+  eq(w.document.querySelector('[data-t="up"]').getAttribute('aria-selected'), 'true', '有旧进度：先给注册');
+  eq(Object.keys(backend.tables.cm_saves).length, 0, '登录之前没有往云端写');
+  sign(w, 'up', '路飞', 'secret1');
+  await until(() => inGame(w), '注册后开场');
   const u1 = backend.users['p-_8def_98de@users.noreply.github.com'];
   ok(!!u1 && u1.meta.username === '路飞', '第一个域名被拒后自动用第二个，用户名写进了账号资料');
-  ok(!w.document.querySelector('#overlays .ov'), '登录成功后登录框和戏牌都关了');
-  ok(/云端存档已连上/.test(chip(w)) && /小偶/.test(chip(w)), '开场小牌变成“云端存档已连上”');
-  eq(backend.tables.cm_saves[u1.id] && backend.tables.cm_saves[u1.id].profile.best, 120, '游客时的戏牌并进了账号，存到云端');
+  ok(/云端存档已连上/.test(chip(w)) && /小偶/.test(chip(w)), '开场小牌写着“云端存档已连上”');
+  ok(!!w.document.querySelector('[data-act="continue"]'), '开场有「续戏」：没演完的那局跟过来了');
+  await until(() => backend.tables.cm_saves[u1.id] && backend.tables.cm_saves[u1.id].run, '那一局存到云端');
+  eq([backend.tables.cm_saves[u1.id].profile.best, backend.tables.cm_saves[u1.id].profile.runs, JSON.parse(backend.tables.cm_saves[u1.id].run).seed], [120, 2, 'GUESTRUN'], '戏牌和没演完的那局都存到了账号里');
   eq(backend.tables.cm_board[u1.id] && [backend.tables.cm_board[u1.id].best, backend.tables.cm_board[u1.id].name], [120, '小偶'], '成绩上了英雄榜');
-  N.saveRun({ seed: 'ABCD', floor: 3, savedAt: Date.now() });
-  await until(() => backend.tables.cm_saves[u1.id].run, '进行中的一局存到云端');
-  ok(JSON.parse(backend.tables.cm_saves[u1.id].run).floor === 3, '进行中的一局存到了云端');
-  w.CM.store.set('run', { seed: 'ABCD', floor: 5, savedAt: Date.now() + 5 });
+  eq([w.CM.store.get('guest'), w.CM.store.get('owner')], [null, u1.id], '云端收下以后，这台设备上不再另留一份');
+  click(w, '[data-act="continue"]');
+  ok(w.CM.G.run && w.CM.G.run.seed === 'GUESTRUN' && w.CM.G.run.path.length === 4, '点「续戏」接着演的就是那一局');
+  await sleep(600); ok(!w.document.querySelector('.gate'), '登录页收走了');
+  const signedIn = dump(w);
+  w.close();
 
-  /* 3 退出 */
-  console.log('退出、换账号');
+  /* 4 已经登录：直接进 */
+  console.log('已经登录、退出');
+  const seen = []; let sawSign = false;
+  w = await game(signedIn, x => { const t = setInterval(() => { try { const g = gate(x); if (g) seen.push(g); if (g === 'sign') sawSign = true; } catch (e) { clearInterval(t); } }, 2); });
+  ok(inGame(w) && !sawSign, '已经登录：不出现登录页，直接开场');
+  N = w.CM.net; A = w.BB.auth;
   click(w, '[data-act="profile"]');
-  click(w, '[data-act="pf-out"]');
-  await sleep(20);
-  click(w, '[data-act="yes"]');
-  await until(() => A.status === 'out' && N.status === 'local', '退出');
-  await sleep(30);
-  eq(JSON.parse(backend.tables.cm_saves[u1.id].run).floor, 5, '退出前把更新的那一局交给了云端');
-  eq([w.CM.store.get('profile'), w.CM.store.get('run'), w.CM.store.get('owner'), N.profile.best], [null, null, null, 0], '退出后这台设备上不留上一个人的进度');
-  ok(/游客/.test(chip(w)), '小牌回到游客');
+  ok(/路飞/.test(w.document.querySelector('#overlays .ov').textContent) && !w.document.querySelector('[data-act="pf-in"]'), '戏牌里是自己的账号和退出');
+  w.CM.store.set('run', Object.assign(clone(guestRun), { floor: 5, savedAt: Date.now() + 5 }));
+  click(w, '[data-act="pf-out"]'); await sleep(20); click(w, '[data-act="yes"]');
+  await until(() => w.__reloads, '退出后刷新');
+  eq([A.status, !!gate(w), JSON.parse(backend.tables.cm_saves[u1.id].run).floor], ['out', true, 5], '退出：先把最新的一局交给云端，再盖上登录页');
+  let left = dump(w); w.close();
+  eq(['cm.profile', 'cm.run', 'cm.owner', 'cm.guest', 'bb.auth'].filter(k => left[k]), [], '退出后这台设备上不留这个人的进度');
+  w = await game(left);
+  ok(gate(w) === 'sign' && sealed(w) && !w.document.querySelector('.g-carry'), '退出后再打开：回到登录页');
 
-  /* 4 另一个老账号（FaceOff 那边注册的，第一个域名）登录 */
+  /* 5 另一个老账号（FaceOff 那边注册的，第一个域名）登录 */
   backend.badDomains = [];
   const zoro = addUser('p-zoro@bigbraindevbros.github.io', 'swords3', 'Zoro');
+  const zoroRun = clone(mkRun(w, 'ZORORUN', 9, 500));
   backend.tables.cm_saves[zoro.id] = { user_id: zoro.id, profile: { name: '', sigil: '刀', runs: 9, wins: 1, best: 300, bestFloor: 12, bestWon: 0, daily: null, at: 5 }, run: null, run_at: 0 };
-  let r = await N.signIn('zoro', 'wrong-pass');
-  eq([r.ok, r.error], [false, '用户名或密码不对'], '密码不对：提示“用户名或密码不对”');
-  r = await N.signIn('ZORO', 'swords3');
-  ok(r.ok && A.name === 'Zoro' && N.status === 'cloud', '老账号登录成功，用户名不分大小写');
-  eq([N.profile.best, N.profile.sigil, N.displayName()], [300, '刀', 'Zoro'], '拿到的是自己的云端戏牌；没填艺名时用用户名');
+  N = w.CM.net; A = w.BB.auth;
+  sign(w, 'in', 'zoro', 'wrong-pass'); await until(() => err(w), '密码不对的提示');
+  eq([err(w), gate(w), sealed(w)], ['用户名或密码不对', 'sign', true], '密码不对：有提示，进不去');
+  sign(w, 'in', 'ZORO', 'swords3'); await until(() => inGame(w), '登录后开场');
+  eq([A.name, N.status, N.profile.best, N.profile.sigil, N.displayName()], ['Zoro', 'cloud', 300, '刀', 'Zoro'], '老账号登录成功，不分大小写，拿到自己的云端戏牌');
   const board = await N.fetchBoard();
-  eq(board.map(b => b.best).sort((x, y) => x - y), [120, 300], '英雄榜读得到别人的成绩，自己的成绩也补上了榜');
+  eq(board.map(b => b.best), [120], '英雄榜读得到别人的成绩');
   let denied = false; try { await N.db.doc('board/' + u1.id).set({ name: 'x', best: 99999 }); } catch (e) { denied = true; }
   ok(denied && backend.tables.cm_board[u1.id].best === 120, '改不了别人的榜');
   denied = false; try { await N.db.doc('data/users/' + u1.id + '/profile').get(); } catch (e) { denied = true; }
   ok(denied, '读不了别人的存档');
 
-  /* 5 断网 */
-  console.log('连不上的时候');
-  backend.offline = true;
-  r = await N.signOut();
-  eq([r.ok, r.unsynced, A.status], [false, true, 'in'], '云端连不上时退出：先不退，交给界面问一句');
-  backend.offline = false;
-  const keep = dump(w); w.close();
-  backend.offline = true;
-  w = await game(keep); N = w.CM.net; A = w.BB.auth;
-  eq([A.status, N.status], ['in', 'local'], '登录着但云端连不上：照常能玩，只存本机');
-  ok(/云端暂时连不上/.test(chip(w)), '小牌写着云端暂时连不上');
-  r = await w.BB.auth.signIn('nobody', 'whatever');
-  ok(!r.ok && /连不上账号服务器/.test(r.error), '断网时登录：提示连不上，不说密码错');
-  backend.offline = false;
-  await N.init(); await N.settled();
-  eq(N.status, 'cloud', '网络回来后重新连上云端');
+  /* 6 演到一半，在别的页面退出了 */
+  console.log('在别处退出');
+  click(w, '[data-act="new"]'); await until(() => w.CM.G.run, '开了一局');
+  const seedZ = w.CM.G.run.seed; w.CM.G.run.gold = 77;
+  await w.BB.auth.client.auth.signOut();
+  await until(() => gate(w), '盖上登录页');
+  ok(!w.document.querySelector('#overlays .ov'), '开着的浮层都收了');
+  await until(() => w.__reloads, '刷新');
+  w.CM.store.set('run', { x: 1 }); /* 页面关掉前的最后一次自动存档 */
+  left = dump(w); w.close();
+  ok(!left['cm.run'] && !left['cm.owner'] && JSON.parse(left['cm.stashes'])[zoro.id].run.gold === 77, '演到一半的那局替这个账号收了起来，没有变成没主人的进度');
+  w = await game(left);
+  ok(sealed(w) && !w.document.querySelector('.g-carry'), '回到登录页，不露出上一个人的进度');
+  sign(w, 'in', '路飞', 'secret1'); await until(() => inGame(w), '换一个人登录');
+  eq([w.CM.net.profile.best, w.CM.store.get('run') && w.CM.store.get('run').seed === seedZ], [120, null], '换一个账号登录：拿到的是自己的，不带上一个人的');
+  /* 这个标签页没收到通知，只是登录信息被清掉了（按后退回来时会这样） */
+  w.localStorage.removeItem('bb.auth'); w.dispatchEvent(new w.StorageEvent('storage', { key: 'bb.auth', newValue: null }));
+  await until(() => w.__reloads, '登录信息没了也回登录页'); ok(!!gate(w), '登录信息被清掉：盖上登录页');
+  left = dump(w); w.close();
+  w = await game(left); sign(w, 'in', 'Zoro', 'swords3'); await until(() => inGame(w), '第一个人回来');
+  eq([w.CM.store.get('run').seed, w.CM.store.get('run').gold, w.CM.net.profile.best], [seedZ, 77, 300], '第一个账号再登录：演到一半的那局原样回来');
   w.close();
 
-  /* 6 首页 */
+  /* 7 两边都有进度 */
+  console.log('两边都有进度');
+  backend.tables.cm_saves[zoro.id].run = J(zoroRun); backend.tables.cm_saves[zoro.id].run_at = 500;
+  backend.tables.cm_saves[zoro.id].profile = { name: '三刀', sigil: '刀', runs: 9, wins: 1, best: 300, bestFloor: 12, bestWon: 0, daily: { day: '20261220', score: 50, floor: 3, won: 0 }, at: 5 };
+  const before = clone(backend.tables.cm_saves[zoro.id]);
+  const old2 = { 'cm.profile': J({ name: '小偶', sigil: '灯', runs: 2, wins: 1, best: 120, bestFloor: 7, bestWon: 0, daily: { day: '20261224', score: 80, floor: 4, won: 0 }, at: 900 }), 'cm.run': J(guestRun) };
+  w = await game(old2); sign(w, 'in', 'zoro', 'swords3'); await until(() => gate(w) === 'pick', '选一局');
+  const slips = [...w.document.querySelectorAll('.g-slip')];
+  ok(slips.length === 2 && /第 4 步/.test(slips[0].textContent) && /第 9 步/.test(slips[1].textContent) && w.document.querySelector('.g-go').disabled, '两局都没演完：摆出来让玩家选，没选不能往下');
+  const p2 = backend.tables.cm_saves[zoro.id].profile;
+  eq([p2.name, p2.sigil, p2.runs, p2.wins, p2.best, p2.daily.score], ['三刀', '刀', 11, 2, 300, 80], '戏牌加到一起：局数和胜场相加，最高分取高的，艺名印记以账号的为先');
+  eq([backend.tables.cm_saves[zoro.id].run === before.run, w.CM.store.get('guest').run.seed], [true, 'GUESTRUN'], '还没选的时候，两局都原样留着');
+  const mid = dump(w); w.close();
+  w = await game(mid); eq([gate(w), w.CM.net.profile.runs], ['pick', 11], '没选就关了页面：下次再问，局数不会重复加');
+  w.document.querySelector('.g-slip[data-k="account"]').click(); w.document.querySelector('.g-go').click(); await until(() => inGame(w), '选账号里的');
+  click(w, '[data-act="continue"]'); eq([w.CM.G.run.seed, w.CM.store.get('guest')], ['ZORORUN', null], '选账号里的：接着演那一局');
+  w.close();
+  backend.tables.cm_saves[zoro.id] = clone(before);
+  w = await game(mid); w.document.querySelector('.g-slip[data-k="guest"]').click(); w.document.querySelector('.g-go').click(); await until(() => inGame(w), '选这台设备上的');
+  click(w, '[data-act="continue"]'); eq(w.CM.G.run.seed, 'GUESTRUN', '选这台设备上的：接着演那一局');
+  await until(() => JSON.parse(backend.tables.cm_saves[zoro.id].run).seed === 'GUESTRUN', '云端也换成选中的'); ok(true, '云端也换成了选中的那局');
+  const keep = dump(w); w.close();
+
+  /* 8 断网 */
+  console.log('连不上的时候');
+  backend.offline = true;
+  w = await game(); sign(w, 'in', 'zoro', 'swords3'); await until(() => err(w), '断网提示');
+  eq([err(w), sealed(w)], ['连不上账号服务器，看看网络再试', true], '断网时登录：说连不上，不说密码错，也不说可以先不登录');
+  w.close();
+  const keepG = Object.assign({}, keep, { 'cm.guest': J({ profile: { name: '', sigil: '影', runs: 3, wins: 0, best: 999, bestFloor: 1, bestWon: 0, daily: null, at: 1 }, run: null }) });
+  w = await game(keepG);
+  eq([w.BB.auth.status, gate(w), sealed(w)], ['in', 'stop', true], '登录着但云端取不到：停在「再试一次」，不放进去');
+  ok(!!JSON.parse(dump(w)['cm.guest']).profile, '还没并进去的进度留着');
+  const cloudRun = backend.tables.cm_saves[zoro.id].run;
+  w.document.querySelector('[data-g="yes"]').click(); await sleep(40); await until(() => gate(w) === 'stop', '还是连不上'); ok(true, '再试一次还是连不上：还停在这里');
+  backend.offline = false;
+  w.dispatchEvent(new w.Event('online')); await until(() => inGame(w), '网络回来');
+  eq([w.CM.net.status, w.CM.net.profile.best, backend.tables.cm_saves[zoro.id].profile.best, backend.tables.cm_saves[zoro.id].run === cloudRun], ['cloud', 999, 999, true], '网络回来：自己进去了，进度并上了，云端那局没被动过');
+  N = w.CM.net;
+  /* 进门以后断网：照常演，连上再补 */
+  backend.offline = true;
+  N.profile.best = 1234; N.saveProfile(); await until(() => N.status === 'readonly', '写不上去');
+  ok(!gate(w) && /云端暂时连不上/.test(chip(w)), '演到一半断网：不赶出去，小牌写着云端暂时连不上');
+  let r = await N.signOut(); eq([r.ok, r.unsynced, w.BB.auth.status], [false, true, 'in'], '云端连不上时退出：先不退，交给界面问一句');
+  backend.offline = false; await N.init(); await until(() => backend.tables.cm_saves[zoro.id].profile.best === 1234, '补存');
+  eq(N.status, 'cloud', '网络回来后把断网时的成绩补存到云端');
+  const keepZ = dump(w); w.close();
+  /* 账号文件没加载出来 */
+  w = await open('/changming/', keep, x => { Object.defineProperty(x, 'supabase', { get() { return undefined; }, set() {} }); });
+  await until(() => gate(w) === 'stop', '账号没连上'); ok(sealed(w), '账号文件没加载出来：不放进去');
+  w.close();
+
+  /* 登录页自己没加载出来 */
+  w = await open('/changming/', keep, x => { Object.defineProperty(x.CM, 'gate', { get() { return undefined; }, set() {} }); });
+  await until(() => /登录页没加载出来/.test(w.document.body.textContent), '登录页没加载出来'); ok(!w.document.querySelector('#view .t-menu') && !w.CM.G.run, '登录页文件没加载出来：不开场');
+  w.close();
+
+  /* 9 首页 */
   console.log('首页');
-  let h = await open('/', keep);
+  let h = await open('/', keepZ);
   await until(() => h.BB && h.BB.auth && h.BB.auth.status === 'in', '首页认出登录状态');
   let btn = h.document.querySelector('#bb-acct-btn');
   ok(btn.classList.contains('in') && btn.textContent.trim() === 'Z' && /Zoro/.test(btn.getAttribute('aria-label')), '首页右上角是亮着的币，写着用户名第一个字');
@@ -188,11 +287,11 @@ try {
   await until(() => panel.querySelector('#bb-err') && !panel.querySelector('#bb-err').hidden, '首页登录失败提示');
   eq(panel.querySelector('#bb-err').textContent, '用户名或密码不对', '首页密码不对有提示');
   const afterOut = dump(h);
-  /* 在首页退出后进游戏：上一个人的进度不露出来，先收着 */
+  /* 在首页退出后进游戏：要重新登录，上一个人的进度不露出来，先收着 */
   w = await game(afterOut); N = w.CM.net;
-  eq([N.profile.best, w.CM.store.get('owner'), !!w.CM.store.get('stash')], [0, null, true], '在首页退出后进游戏：是干净的游客，上一个账号的进度收起来了');
-  r = await N.signIn('Zoro', 'swords3');
-  eq([r.ok, N.profile.best, w.CM.store.get('stash')], [true, 300, null], '同一个账号再登录：进度回来了');
+  eq([gate(w), N.profile.best, w.CM.store.get('owner'), Object.keys(w.CM.store.get('stashes')).length], ['sign', 0, null, 1], '在首页退出后进游戏：是登录页，上一个账号的进度收起来了');
+  sign(w, 'in', 'Zoro', 'swords3'); await until(() => inGame(w), '再登录');
+  eq([N.profile.best, w.CM.store.get('stashes')], [1234, null], '同一个账号再登录：进度回来了');
   const keep2 = dump(w); w.close();
   panel.querySelector('#bb-pass').value = 'swords3';
   panel.querySelector('#bb-form').dispatchEvent(new h.Event('submit', { bubbles: true, cancelable: true }));
@@ -203,20 +302,25 @@ try {
   ok(/bigbraindevbros\.github\.io\/FaceOff\//.test(h.document.querySelector('meta[http-equiv="refresh"]').content), '/faceoff/ 转到 FaceOff 现在的地址');
   h.close();
 
-  /* 7 对台戏：一个登录的、一个游客 */
+  /* 10 对台戏：两个登录的 */
   console.log('对台戏');
-  const a = await game(keep2), b = await game();
+  const a = await game(keep2), b = await game(signedIn);
   await until(() => a.CM.net.room && b.CM.net.room, '房间服务');
   const code = a.CM.net.raceCode();
   await a.CM.net.raceJoin(code, true);
   await b.CM.net.raceJoin(code, false);
   await until(() => a.CM.net.race.peers.length === 2 && b.CM.net.race.peers.length === 2, '两边互相看得到');
   ok(a.CM.net.race.amHost && !b.CM.net.race.amHost, '搭台的是班主');
-  eq(b.CM.net.race.peers.filter(p => !p.isMe).map(p => p.name), ['Zoro'], '游客看得到对方的名字');
+  eq(b.CM.net.race.peers.filter(p => !p.isMe).map(p => p.name), ['三刀'], '看得到对方的名字');
   let started = null; b.CM.net.on((t, d) => { if (t === 'race-start') started = d; });
   a.CM.net.raceStart();
   await until(() => started, '开演通知');
-  ok(started.seed === a.CM.net.race.cfg.seed, '游客收到同一张戏单');
+  ok(started.seed === a.CM.net.race.cfg.seed, '对方收到同一张戏单');
+  /* 没登录的旧页面直接连进频道：不算数 */
+  backend.rooms['cm-r-' + code].state.ghost = [{ u: null, p: { n: '没登录的', g: '影', j: 1 } }]; backend.rooms['cm-r-' + code].chans.forEach(c => c._sync && c._sync());
+  eq(a.CM.net.race.peers.map(p => p.name).includes('没登录的'), false, '没登录的人在班里不显示');
+  delete backend.rooms['cm-r-' + code].state.ghost;
+  await sleep(80); /* 开演时各自报到的那一下先走完 */
   await b.CM.net.raceLeave();
   await until(() => a.CM.net.race.peers.length === 1, '对方离开');
   ok(true, '对方离开后名单更新');

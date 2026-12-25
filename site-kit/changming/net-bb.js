@@ -2,7 +2,8 @@
    net.js 本身只改一行（有 BB.cloud 就用它，没有才用 Claude 页面的服务），其余逻辑不动；
    这里补上有了“登录 / 退出”之后才需要的事：
    - 登录状态一变就重新认人、重新取云端存档（一次只跑一遍，不会互相打架）
-   - 记住这台设备上的存档是谁的：游客的进度在登录时并进账号；换了别的账号登录，不会把上一个人的进度带过去
+   - 必须登录才能玩（见 gate.js）。以前没登录时留在这台设备上的进度，登录或注册时并进账号，云端收下了才算数
+   - 记住这台设备上的存档是谁的：换了别的账号登录，不会把上一个人的进度带过去，也不会把它弄丢
    - 主动退出时先把最新进度交给云端，再清掉这台设备上的那一份
    - 艺名没填时，用账号的用户名
    不在 bbarcade 上（没有 BB.cloud）时，这个文件什么也不做。 */
@@ -19,47 +20,113 @@
 
   N.displayName = () => N.profile.name || N.cleanName(A.name) || '无名氏';
 
-  /* 这台设备上的存档归谁：没记 = 游客的。返回 true 表示“游客的进度刚并进这个账号”。 */
+  /* ---------- 这台设备上的存档归谁 ----------
+     cm.owner   现在这份 cm.profile / cm.run 是哪个账号的；没记 = 以前没登录时留下的（游客的）
+     cm.guest   等着并进账号的游客进度 { profile, run }：云端确实收下了才删，中间断网、关页都不会丢
+     cm.stashes 每个账号一份“收起来的进度”：在别处退出、或者换了账号时放进来，同一个账号再登录时放回去 */
   const blank = p => !p || (!p.name && !p.runs && !p.best && !p.daily);
+  const okRun = r => !!r && (r.v === 1 || r.v === 2) && Array.isArray(r.deck) && !r.over && r.mode !== 'race';
+  const later = (a, b) => (!okRun(a) ? (okRun(b) ? b : null) : !okRun(b) ? a : (b.savedAt || 0) > (a.savedAt || 0) ? b : a);
+  const int = (x, hi) => { x = Math.round(Number(x)); return isFinite(x) ? Math.max(0, Math.min(hi, x)) : 0; };
+  const newerDaily = (a, b) => [a, b].filter(Boolean).sort((x, y) => (String(y.day) + String(y.score).padStart(6, '0')).localeCompare(String(x.day) + String(x.score).padStart(6, '0')))[0] || null;
+  /* 游客的戏牌加到账号的戏牌上：局数和胜场相加，最高分取高的那个，艺名和印记以账号的为先 */
+  function addProfile(p, g) {
+    const m = Object.assign({}, p), fresh = blank(p);
+    m.runs = int(p.runs + int(g.runs, 1e6), 1e6); m.wins = int(p.wins + int(g.wins, 1e6), 1e6);
+    if (int(g.best, 99999) > p.best) { m.best = int(g.best, 99999); m.bestFloor = int(g.bestFloor, 99); m.bestWon = g.bestWon ? 1 : 0; }
+    m.daily = newerDaily(p.daily, g.daily);
+    if (!m.name) m.name = N.cleanName(g.name);
+    if (fresh && N.SIGILS.indexOf(g.sigil) >= 0) m.sigil = g.sigil;
+    m.at = Date.now();
+    return m;
+  }
+
+  function stashes() {
+    const all = store.get('stashes') || {}, old = store.get('stash'); /* 旧版只记得住一份 */
+    if (old) { if (old.owner && !all[old.owner]) all[old.owner] = { profile: old.profile, run: old.run, at: Date.now() }; store.set('stashes', all); store.del('stash'); }
+    return all;
+  }
+  function putStash(uid, one) {
+    const all = stashes();
+    if (one) all[uid] = one; else delete all[uid];
+    const ids = Object.keys(all).sort((a, b) => (all[b].at || 0) - (all[a].at || 0));
+    ids.slice(6).forEach(k => delete all[k]);
+    if (ids.length) store.set('stashes', all); else store.del('stashes');
+  }
   function settleOwner(uid) {
     const owner = store.get('owner');
-    if (!uid) {
-      /* 在别处退出了（比如在首页）：这个账号留在这台设备上的进度先收起来，游客从头开始；
-         同一个账号再登录时放回去，免得没来得及存上云端的那部分丢了。 */
-      if (owner) { store.set('stash', { owner: owner, profile: store.get('profile'), run: store.get('run') }); store.del('profile'); store.del('run'); store.del('owner'); }
-      return false;
+    if (owner && owner !== uid) {
+      putStash(owner, { profile: store.get('profile'), run: store.get('run'), at: Date.now() });
+      store.del('profile'); store.del('run'); store.del('owner');
     }
-    if (owner && owner !== uid) { store.del('profile'); store.del('run'); }
-    const st = store.get('stash');
-    if (st) {
-      if (!owner && st.owner === uid) {
-        if (st.profile && blank(store.get('profile'))) store.set('profile', st.profile);
-        if (st.run && !store.get('run')) store.set('run', st.run);
-      }
-      store.del('stash');
+    if (!uid || owner === uid) return;
+    if (!owner) {
+      const p = store.get('profile'), r = store.get('run'), g = store.get('guest') || {};
+      if (!blank(p) || okRun(r)) store.set('guest', { profile: blank(p) ? g.profile || null : blank(g.profile) ? p : addProfile(p, g.profile), run: later(r, g.run) });
+      store.del('profile'); store.del('run');
     }
+    const st = stashes()[uid];
+    if (st) { if (st.profile) store.set('profile', st.profile); if (okRun(st.run)) store.set('run', st.run); store.set('behind', 1); putStash(uid, null); }
     store.set('owner', uid);
-    return !owner;
   }
+  /* 这台设备上有没有还没并进账号的进度：登录页用它告诉玩家“这些会一起带进去” → { best, runs, run } 或 null */
+  N.guestProgress = () => {
+    const g = store.get('guest') || {}, mine = store.get('owner') ? {} : { profile: store.get('profile'), run: store.get('run') };
+    const p = [g.profile, mine.profile].filter(x => !blank(x)), run = later(g.run, mine.run);
+    if (!p.length && !run) return null;
+    return { best: Math.max(0, ...p.map(x => int(x.best, 99999))), runs: p.reduce((a, x) => a + int(x.runs, 1e6), 0), run };
+  };
   const boardData = () => { const p = N.profile; return { name: N.displayName(), sigil: p.sigil, best: p.best, bestFloor: p.bestFloor, bestWon: p.bestWon, wins: p.wins, runs: p.runs, daily: p.daily, at: Date.now() }; };
+
+  /* 两边都有没演完的一局时，这里放着 { guest, account }，等玩家选一局；选之前两局都留着 */
+  N.runChoice = null;
+  function adopt(run) { run.savedAt = Date.now(); store.set('run', run); N.cloudRun = null; N.saveRun(run); }
+  N.chooseRun = which => {
+    const c = N.runChoice; if (!c) return;
+    N.runChoice = null;
+    if (which === 'guest') adopt(c.guest);
+    store.del('guest');
+  };
+  /* 云端存档取到以后，把游客的进度并进来。云端没收下就抛错，cm.guest 原样留着，下次再并 */
+  async function absorb(uid) {
+    const g = store.get('guest'); if (!g) return;
+    if (!blank(g.profile)) {
+      const m = addProfile(N.profile, g.profile);
+      await timeout(N.db.doc(path(uid, 'profile')).set(Object.assign({}, m)), 10000);
+      N.profile = m; store.set('profile', m);
+      g.profile = null; store.set('guest', g);
+      if (m.best > 0 || m.daily) N.db.doc('board/' + uid).set(boardData()).catch(() => {});
+    }
+    const mine = later(store.get('run'), N.cloudRun && N.cloudRun.run);
+    if (okRun(g.run) && mine) { N.runChoice = { guest: g.run, account: mine }; return; }
+    if (okRun(g.run)) adopt(g.run);
+    store.del('guest');
+  }
 
   const init0 = N.init;
   let chain = Promise.resolve(), lastUid, lastTry = 0;
-  N.init = () => (chain = chain.then(async () => {
+  N.init = () => (N.begun = true, chain = chain.then(async () => {
     await A.ready;
     const uid = A.user ? A.user.id : null;
-    N.uid = null; N.user = null; N.cloudRead = false; N.cloudRun = null; N.status = 'wait';
-    const merged = settleOwner(uid);
+    N.uid = null; N.user = null; N.cloudRead = false; N.cloudRun = null; N.runChoice = null; N.status = 'wait';
+    settleOwner(uid);
     lastUid = uid; lastTry = Date.now();
     await init0();
-    if (uid && merged && N.canCloud()) {
-      /* 游客时攒下的戏牌和成绩，交给账号 */
-      const p = N.profile;
-      if (p.name || p.runs || p.best) N.saveProfile();
-      if (p.best > 0 || p.daily) N.db.doc('board/' + uid).set(boardData()).catch(() => {});
-    }
+    if (!uid || !N.canCloud()) return;
+    try {
+      await absorb(uid);
+      /* 上次断网时没写上去的，现在补上 */
+      if (store.get('behind')) {
+        const l = store.get('run'), c = N.cloudRun && N.cloudRun.run;
+        await timeout(N.db.doc(path(uid, 'profile')).set(Object.assign({}, N.profile)), 10000);
+        if (N.profile.best > 0 || N.profile.daily) N.db.doc('board/' + uid).set(boardData()).catch(() => {});
+        if (okRun(l) && later(c, l) === l) N.saveRun(l);
+        store.del('behind');
+      }
+    } catch (e) { N.status = 'local'; }
   }).catch(e => { if (root.console) root.console.error(e); }));
   N.settled = () => chain;
+  N.on(() => { if (A.user && N.status === 'readonly') store.set('behind', 1); });
 
   A.on(() => { if ((A.user ? A.user.id : null) !== lastUid) N.init(); });
 
@@ -89,7 +156,8 @@
       if (!synced && !force) return { ok: false, unsynced: true };
     }
     if (N.race) { try { await N.raceLeave(); } catch (e) { /* 已经断了 */ } }
-    store.del('profile'); store.del('run'); store.del('owner'); store.del('stash');
+    N.leaving = true; /* 登录页那边看到这个，就不再把手上这一局存回这台设备 */
+    store.del('profile'); store.del('run'); store.del('owner'); store.del('behind');
     await A.signOut();
     await chain;
     if (lastUid !== null) await N.init();

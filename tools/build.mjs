@@ -13,6 +13,7 @@
 
    对两个页面的改动都写在下面的 PATCHES 里，每一处都按原文找，找不到或找到不止一处就停下来报错，
    不会悄悄改错地方；页面里已经有这处改动时会跳过。页面的原文件不动，只改输出文件夹里的那一份。 */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -68,6 +69,13 @@ const PATCHES = {
     { name: '网站图标', done: 'rel="icon"', find: '<meta name="viewport" content="width=device-width, initial-scale=1">\n', to: '<meta name="viewport" content="width=device-width, initial-scale=1">\n<link rel="icon" href="../favicon.ico" sizes="16x16 32x32 48x48">\n<link rel="icon" href="../icon/icon-192.png" sizes="192x192" type="image/png">\n<link rel="apple-touch-icon" href="../apple-touch-icon.png">\n' },
     { name: '加载账号和云端文件', done: 'cloud-bb.js', find: '<script src="net.js"></script>\n', to: '<script src="../bb/vendor/supabase.js"></script>\n<script src="../bb/bb-config.js"></script>\n<script src="../bb/bb-auth.js"></script>\n<script src="cloud-bb.js"></script>\n<script src="net.js"></script>\n<script src="net-bb.js"></script>\n' },
     { name: '加载登录界面', done: 'account-ui.js', find: '<script src="ui.js"></script>\n', to: '<script src="ui.js"></script>\n<script src="account-ui.js"></script>\n' },
+    { name: '加载进门的登录页', done: 'gate.js', find: /<script src="account-ui\.js[^"]*"><\/script>\n/, to: m => m + '<script src="gate.js"></script>\n' },
+    { name: '登录页的样式', done: 'gate.css', find: '<link rel="stylesheet" href="style.css">\n', to: '<link rel="stylesheet" href="style.css">\n<link rel="stylesheet" href="gate.css">\n' },
+  ],
+  /* 必须登录才能玩：开锣之前先等 CM.gate()。登录页没加载出来时不开锣，不会漏成“不登录也能玩” */
+  'changming/main.js': [
+    { name: '没登录不开锣', done: 'CM.gate', find: "  function start() {\n    const app = document.getElementById('app');\n", to: "  async function start() {\n    const app = document.getElementById('app');\n    if (!CM.gate) { document.getElementById('view').innerHTML = '<p style=\"margin:auto;font-size:1.3em;color:#3e1f0d\">登录页没加载出来，刷新一下再试。</p>'; return; }\n    await CM.gate();\n" },
+    { name: '认人和取存档在登录页里做完了，这里不再做一遍', done: '登录页里已经取好', find: /    \/\* 账号在后台慢慢认；[^\n]*\n    N\.init\(\)\.then\([^\n]*\n/, to: "    /* 账号和云端存档，登录页里已经取好 */\n" },
   ],
   /* ---------- 首页 ---------- */
   /* hub.js 不用改：12-16 起首页自己认域名，放在 bbarcade.fun（或 github.io）下时，
@@ -86,7 +94,7 @@ copyDir(path.resolve(args.changming), path.join(OUT, 'changming'));
 copy(path.join(KIT, 'vendor', 'supabase.js'), path.join(OUT, 'bb', 'vendor', 'supabase.js'));
 for (const f of ['bb-config.js', 'bb-auth.js']) copy(path.join(KIT, f), path.join(OUT, 'bb', f));
 for (const f of ['bb-account.js', 'bb-account.css']) copy(path.join(KIT, 'hub', f), path.join(OUT, 'bb', f));
-for (const f of ['cloud-bb.js', 'net-bb.js', 'account-ui.js']) copy(path.join(KIT, 'changming', f), path.join(OUT, 'changming', f));
+for (const f of ['cloud-bb.js', 'net-bb.js', 'account-ui.js', 'gate.js', 'gate.css']) copy(path.join(KIT, 'changming', f), path.join(OUT, 'changming', f));
 copy(path.join(KIT, '404.html'), path.join(OUT, '404.html'));
 /* 网站图标：标签页、苹果主屏幕和清单文件放在根目录，大图放 icon/（用 tools/icon.mjs 画的） */
 for (const f of ['favicon.ico', 'apple-touch-icon.png', 'site.webmanifest']) copy(path.join(KIT, 'icon', f), path.join(OUT, f));
@@ -103,6 +111,16 @@ if (args.faceoff) {
 for (const [rel, list] of Object.entries(PATCHES)) {
   console.log(rel);
   for (const line of patch(path.join(OUT, rel), list)) console.log(line);
+}
+/* 《长明》里和登录有关的文件带上版本号（按内容算）：浏览器里还留着旧文件的人，也会一起换成新的，不会新旧混用 */
+{
+  const page = path.join(OUT, 'changming', 'index.html');
+  let h = fs.readFileSync(page, 'utf8');
+  for (const f of ['cloud-bb.js', 'net-bb.js', 'account-ui.js', 'gate.js', 'gate.css', 'main.js']) {
+    const v = crypto.createHash('sha256').update(fs.readFileSync(path.join(OUT, 'changming', f))).digest('hex').slice(0, 8);
+    h = h.replace(new RegExp('((?:src|href)=")' + f.replace('.', '\\.') + '(?:\\?v=[0-9a-f]+)?"'), (_, x) => x + f + '?v=' + v + '"');
+  }
+  fs.writeFileSync(page, h);
 }
 let n = 0, bytes = 0;
 (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { n++; bytes += fs.statSync(p).size; } } })(OUT);
