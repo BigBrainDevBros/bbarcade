@@ -592,7 +592,7 @@ export function decorateMap(map, deco) {
     }
     if (/^house_/.test(p.frame)) {
       /* 门牌：门左边、邮箱右边，脚底比房子前沿靠前半格 */
-      const hp = { frame: 'home_sign_30', x: p.x - 30, y: p.y + 8, nofoot: true, homeSign: true, slot: p.slot };
+      const hp = { frame: 'home_sign_30', x: p.x + (p.side === 'r' ? 30 : -30), side: p.side, y: p.y + 8, nofoot: true, homeSign: true, slot: p.slot };
       add.push(hp); homes.push({ slot: p.slot, prop: hp, houseX: p.x, y: p.y + 8 });
     }
     if (deco.xmas) {

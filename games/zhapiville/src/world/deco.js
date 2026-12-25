@@ -130,7 +130,8 @@ function makeDeco(gfx, art, { xmas = false } = {}) {
     for (const h of pm.homes) {
       const m = bySlot.get(h.slot), mine = !!atHome && h.slot === mySlot;
       const s = homeSign(d, m && m.name, mine);
-      if (h.prop.frame !== s.frame || h.prop.x !== h.houseX + s.dx) { h.prop.frame = s.frame; h.prop.x = h.houseX + s.dx; changed = true; }
+      const sx = h.houseX + (h.prop.side === 'r' ? -s.dx : s.dx);   /* 连排房右半边那家，门牌立在右手边 */
+      if (h.prop.frame !== s.frame || h.prop.x !== sx) { h.prop.frame = s.frame; h.prop.x = sx; changed = true; }
       const f = d.frames[s.frame], t = { text: s.text, size: s.size, muted: s.muted, x: Math.round(h.prop.x - f.ax) + s.tx, y: Math.round(h.prop.y - f.ay) + s.ty, w: s.w, h: 12, footY: h.prop.y };
       if (!h.sign) { h.sign = signOf(t); pm.items.push(h.sign); continue; }
       const o = h.sign.t;

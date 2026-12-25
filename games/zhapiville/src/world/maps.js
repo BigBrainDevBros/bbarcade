@@ -18,10 +18,10 @@ export const WILD2_ORES = { gold: 4 };
 /* 怪的出生点（和 content.js 的 MOBS 一致）：level → { 种类: 只数 } */
 export const MOB_SPAWNS = { 1: { slime: 8, shroom: 5 }, 2: { shroom: 5, slimep: 6 }, 3: { puff: 6 } };
 
-function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const px = (t) => t * TILE;
+export function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export const px = (t) => t * TILE;
 
-function blank(id, w, h, fill) {
+export function blank(id, w, h, fill) {
   const m = { id, w, h, terrain: new Uint8Array(w * h).fill(fill), decals: [], props: [], plots: [], spots: [], exits: [], nodes: [], walkOver: new Uint8Array(w * h), occ: new Uint8Array(w * h) };
   m.at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : m.terrain[y * w + x]);
   m.set = (x, y, t) => { if (x >= 0 && y >= 0 && x < w && y < h) m.terrain[y * w + x] = t; };
@@ -36,9 +36,9 @@ function blank(id, w, h, fill) {
    一排的头和尾外面没有人接，横栏就得收在柱子上，不然会多伸出去一截（fence_h_l / fence_h_r 是同一张图裁掉那半边，props.json 里）。
    挡路的范围也跟着只到柱子为止：foot = [宽, 高, 中心往右挪几个像素]。柱子站的地方不变，星星落在哪儿、小地图都照旧 */
 const RAIL_L = [11, 4, 2.5], RAIL_R = [11, 4, -2.5];
-function rail(m, tx, ty, first, last) { return m.prop(first ? 'fence_h_l' : last ? 'fence_h_r' : 'fence_h', tx, ty, first ? { fence: 1, foot: RAIL_L, alt: 'fence_h' } : last ? { fence: 1, foot: RAIL_R, alt: 'fence_h' } : { fence: 1 }); }
+export function rail(m, tx, ty, first, last) { return m.prop(first ? 'fence_h_l' : last ? 'fence_h_r' : 'fence_h', tx, ty, first ? { fence: 1, foot: RAIL_L, alt: 'fence_h' } : last ? { fence: 1, foot: RAIL_R, alt: 'fence_h' } : { fence: 1 }); }
 /* 圆角的一块地形（比方角好看） */
-function blob(m, cx, cy, rx, ry, t, wob, rnd) {
+export function blob(m, cx, cy, rx, ry, t, wob, rnd) {
   for (let y = Math.floor(cy - ry - 2); y <= cy + ry + 2; y++) for (let x = Math.floor(cx - rx - 2); x <= cx + rx + 2; x++) {
     const a = Math.atan2(y - cy, x - cx);
     const k = 1 + (wob || 0) * (Math.sin(a * 3 + (rnd || 0)) * 0.5 + Math.sin(a * 5 + (rnd || 0) * 2) * 0.5);
@@ -462,7 +462,7 @@ export function buildPlaza(towns = 2) {
    节点、地、房子、出生点、怪一个不碰。 */
 const TREE_BOX = { tree_oak_a: [15, 46], tree_oak_b: [16, 46], tree_pine: [11, 46], tree_hard: [17, 54], tree_snow: [11, 46], ruin_pillar: [8, 31], mushroom_big: [10, 23] };
 /* 把 [x0,x1)×[y0,y1) 这块（格）清干净：树冠伸进来 slack 像素以内不算 */
-function clearBox(m, x0, y0, x1, y1, slack = 4) {
+export function clearBox(m, x0, y0, x1, y1, slack = 4) {
   const a = px(x0), b = px(y0), c = px(x1), d = px(y1);
   m.props = m.props.filter((p) => {
     if (p.node || p.kind || p.fence || p.fx || !/^(tree_|bush$|rock_|deco_|fern$|log_moss|mushroom_big|ruin_pillar)/.test(p.frame)) return true;
@@ -472,7 +472,7 @@ function clearBox(m, x0, y0, x1, y1, slack = 4) {
   });
 }
 /* 路口两边撒几朵花，像是有人打理过 */
-function verge(m, r, x0, y0, x1, y1, n) {
+export function verge(m, r, x0, y0, x1, y1, n) {
   for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), y = y0 + r() * (y1 - y0), t = m.at(Math.floor(x), Math.floor(y)); if (t === T.grass || t === T.forest) m.prop(r() < 0.55 ? 'deco_flower_' + 'abc'[(r() * 3) | 0] : 'deco_grass_' + 'ab'[(r() * 2) | 0], x, y, { deco: 1 }); }
 }
 /* 指路牌：木桩上钉一两块板子，箭头是画的，字是地名。way：'ud' 两块（上、下）| 'u' | 'd' | 'l' | 'r'；最后一个字母是板子长短 */
@@ -481,7 +481,7 @@ export function waySign(m, way, tx, ty, label) {
   return m.prop(f, tx, ty, { kind: 'way', label, foot: [6, 4], alt: 'plot_sign' });
 }
 /* 边上除了门口，两棵树中间还空着的格子补一丛灌木（沙地上放石头）：过不去的地方看着就过不去。只补一侧，接着的两张图就都严了 */
-function seal(m, r, side, lo, hi) {
+export function seal(m, r, side, lo, hi) {
   const across = side === 'w' || side === 'e', F = { bush: [16, 6], rock_a: [12, 6], rock_b: [12, 6], rock_snow: [12, 6] };
   for (let k = 0; k < (across ? m.h : m.w); k++) {
     if (k >= lo && k < hi) continue;

@@ -180,6 +180,33 @@ def houses(k):
         out['house_' + h] = (q, m)
     p, m = PROPS.get('gate_wild'); g = GATE[k]; q = Px(p.w, p.h); q.im = recolor(p.im, {'#F0A04B': g[0], '#C46F2A': g[1], '#A8352E': g[2], '#8D97A8': g[3], '#667085': g[4], '#3A3F4B': g[5]}); q.p = q.im.load(); out['gate_wild'] = (q, m)
     return out
+# ---------------- 两户连在一起的房子 ----------------
+# 一栋长屋切成左右两半（house_a_l、house_a_r），每半和单户的 house_a 一样大、锚点一样，所以挡路、门牌、花环、彩灯全照旧：物件还叫 house_a，只是换上这张皮。
+# 屋脊连成一条，正中间一根共用的大烟囱；门、窗、墙的颜色两家各是各的（左边 a 右边 c 这样岔开），一眼看得出是两户。
+DUO_R = dict(a='b', b='d', c='e', d='a', e='c')
+def duos(k):
+    H = houses(k); out = {}
+    for h in 'abcde':
+        L = H['house_' + h][0]; R = H['house_' + DUO_R[h]][0]; m = H['house_' + h][1]; w, hh = L.w, L.h; full = Px(w * 2, hh); lp = L.p; rp = R.p; f = full.p
+        for y in range(hh):
+            for x in range(w * 2):
+                if y < 5: c = lp[14 if x >= 14 else x, y] if x < 82 else ((0, 0, 0, 0) if y < 4 or x > w + 40 else lp[14, 4])        # 屋脊；原来右边那根烟囱不要
+                elif y < 26: c = lp[x, y] if x < 14 else lp[x - w, y] if x >= w + 26 else lp[14 + (x - 14) % 4, y]                # 屋瓦四格一轮，接得上
+                elif x < 41: c = lp[x, y]
+                elif x >= w + 7: c = rp[x - w, y]
+                elif y >= 51: c = lp[8, y]                                                                                          # 石头墙脚
+                elif 46 <= x <= 49: c = lp[4 if x in (46, 49) else 5, y] if y > 26 else lp[10, y]                                   # 两家中间的木柱
+                else: c = (lp if x < w else rp)[10 if y < 29 else 6, y]
+                f[x, y] = c
+        for y in range(7):                                       # 正中间一根共用的大烟囱（比单户的宽一倍）
+            for x in range(17):
+                c = lp[32 if x == 0 else 39 if x >= 15 else 33 + (x % 2 if x < 11 else 4), min(y, 4)] if y < 5 else None
+                if y < 3: c = lp[31 if x == 0 else 40 if x == 16 else 34, y] if y else (lp[34, 0] if 0 < x < 16 else (0, 0, 0, 0))
+                elif y < 7: c = lp[32, 3] if x in (1, 15) else (0, 0, 0, 0) if x in (0, 16) else lp[34 if x < 10 else 37, 3]
+                if c and c[3]: f[40 + x, y] = c
+        for i, n in enumerate('lr'):
+            q = Px(w, hh); q.im = full.im.crop((i * w, 0, i * w + w, hh)); q.p = q.im.load(); out['house_%s_%s' % (h, n)] = (q, dict(m))
+    return out
 GATE = [('#C9E08A', '#7FB24C', '#4C7A38', '#B8C6A0', '#6E8C62', '#3E5A40'), ('#F08A4B', '#C4452A', '#8E2A26', '#C98A6A', '#8E4A3A', '#5A2C2C'), ('#E6ECF0', '#A9B4C0', '#7F8C9B', '#8D97A8', '#5D6879', '#3A4350'), ('#FFF4DF', '#F1CFC8', '#D89AA0', '#F29A9A', '#C9505A', '#8A303E'), ('#D8F0E8', '#8CC4B8', '#5A9490', '#9ADAC8', '#4E9C98', '#2C6068'),
         ('#D8C6A0', '#A98F66', '#7A6446', '#C8B27A', '#8C7644', '#564628'), ('#DDEB9E', '#93B850', '#5E8A3C', '#B8C48A', '#6E8048', '#3E5030'), ('#FFC9DA', '#E8718F', '#B0466C', '#DDA886', '#A8644A', '#6B3A34'), ('#FFFFFF', '#CFE0EE', '#93B0CC', '#8CC0EE', '#3E7CC0', '#24508A'), ('#E0A070', '#A8623E', '#74402C', '#8FA070', '#566A48', '#334430')]
 # ---------------- 绿叶子的小东西：照着地面的颜色换 ----------------

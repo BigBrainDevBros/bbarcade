@@ -12,7 +12,7 @@ SEQ = dict(swing=[0, 1, 2, 1], spout=[0, 1, 0, 1, 0, 1, 2, 3])
 def frames(k):
     out = {}
     for n, (p, m) in zip(('tree_oak_a', 'tree_oak_b', 'tree_pine'), trees.trio(k)): out[n] = (p, m)
-    out.update(parts.greens(k)); out['lamp'] = parts.lamp(k); out.update(parts.fences(k)); out.update(parts.houses(k))
+    out.update(parts.greens(k)); out['lamp'] = parts.lamp(k); out.update(parts.fences(k)); out.update(parts.houses(k)); out.update(parts.duos(k))
     if parts.FACE[k]:
         for n, a in (('0', (0,)), ('1', (1,)), ('l', (0, 'l')), ('r', (1, 'r'))): out['ledge_' + n] = parts.ledge(k, *a)
         out['steps'] = parts.steps(k)

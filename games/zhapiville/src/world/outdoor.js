@@ -10,6 +10,7 @@ import * as maps from './maps.js';
 import * as atlas from './atlas.js';
 import { Ground } from './ground.js';
 import { createOutskirts } from './outskirts.js';
+import { buildStreet, openWest } from './streets.js';
 import { dress, flavour, toneInto } from './looks.js';
 
 const { T, TERRAIN_NAMES } = maps;
@@ -35,8 +36,11 @@ export function buildMap(key, towns) {
   const p = atlas.place(key), kind = p.kind; let m;
   if (kind === 'plaza') m = maps.buildPlaza(towns);
   else if (kind === 'road') m = maps.buildRoad(p.n, towns);
+  else if (kind === 'street') m = buildStreet(p.s, globalThis.ZV_PLAN);
   else { if (!master.has(kind)) master.set(kind, BUILD[kind]()); m = clone(master.get(kind), new Map()); }
-  m.key = key; m.town = p.town; return dress(m, p, towns);   /* 底图一样，每个镇再各自变装 */
+  m.key = key; m.town = p.town; dress(m, p, towns);
+  if (key === 'town:T1' && atlas.streetCount()) openWest(m);
+  return m;   /* 底图一样，每个镇再各自变装 */
 }
 /* 镇多了一个，这个地方的样子变不变（路修通了、尽头往前挪了） */
 const shape = (key, towns) => { const p = atlas.place(key); return p.kind === 'plaza' || p.kind === 'road' ? atlas.doors(key, towns).map((d) => d.side).join('') : ''; };

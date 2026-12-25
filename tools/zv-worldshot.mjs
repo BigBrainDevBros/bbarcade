@@ -12,11 +12,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), G = path.join(HERE, '..', 'games', 'zhapiville'), W = path.join(G, 'src', 'world');
 const { createCanvas, loadImage, GlobalFonts } = createRequire(path.join(process.env.NM || '/home/claude/nm/node_modules', 'x.js'))('@napi-rs/canvas');
 const at = (f) => import(pathToFileURL(path.join(W, f)).href);
-const maps = await at('maps.js'), atlas = await at('atlas.js'), art = await at('deco-art.js'), { createOutskirts } = await at('outskirts.js'), looks = await at('looks.js'), { buildMap } = await at('outdoor.js');
+const maps = await at('maps.js'), atlas = await at('atlas.js'), art = await at('deco-art.js'), { createOutskirts } = await at('outskirts.js'), looks = await at('looks.js'), homes = await at('../data/homes.js'), { buildMap } = await at('outdoor.js');
 const { T, TERRAIN_NAMES } = maps;
 
-const args = process.argv.slice(2), out = args.shift(), flags = new Set(), nums = []; let box = null, towns = 2, scale = 1;
-for (const a of args) { const m = /^(towns|scale)=(\d+)$/.exec(a), p = /^([a-z0-9]+(?::T?\d+)?)(?:\+(\d+))?$/i.exec(a); if (m) { if (m[1] === 'towns') towns = +m[2]; else scale = +m[2]; } else if (/^-?\d+$/.test(a)) nums.push(+a); else if (['snow', 'grid', 'walk'].includes(a)) flags.add(a); else if (p && atlas.place(p[1])) { const q = atlas.place(p[1]), k = +(p[2] || 0); box = [q.x - k, q.y - k, q.x + q.w + k, q.y + q.h + k]; } }
+const args = process.argv.slice(2), out = args.shift(), flags = new Set(), nums = []; let box = null, towns = 2, scale = 1, streets = 0;
+for (const a of args) { const m = /^(towns|scale|streets)=(\d+)$/.exec(a), p = /^([a-z0-9]+(?::T?\d+(?:-\d+)?)?)(?:\+(\d+))?$/i.exec(a); if (m) { if (m[1] === 'streets') atlas.setStreets(streets = +m[2]); else if (m[1] === 'towns') towns = +m[2]; else scale = +m[2]; } else if (/^-?\d+$/.test(a)) nums.push(+a); else if (['snow', 'grid', 'walk'].includes(a)) flags.add(a); else if (p && atlas.place(p[1])) { const q = atlas.place(p[1]), k = +(p[2] || 0); box = [q.x - k, q.y - k, q.x + q.w + k, q.y + q.h + k]; } }
+globalThis.ZV_PLAN = process.env.ZV_PLAN;
 if (nums.length >= 4) box = nums.slice(0, 4);
 if (!out || !box) { console.error('用法见文件开头'); process.exit(2); }
 const [X0, Y0, X1, Y1] = box, snow = flags.has('snow');
@@ -28,15 +29,16 @@ const frames = {}, sheets = {};
 async function sheet(name) { const im = await loadImage(path.join(G, 'assets', name + '.png')), c = createCanvas(im.width, im.height), g = c.getContext('2d'); g.drawImage(im, 0, 0); return (sheets[name] = { c, g, data: g.getImageData(0, 0, c.width, c.height), frames: JSON.parse(fs.readFileSync(path.join(G, 'assets', name + '.json'), 'utf8')).frames }); }
 for (const n of ['props', 'terrain', 'combat', 'party']) await sheet(n);
 /* 每个镇自己的画（assets/looks）：画面里碰得到的那几个镇的才读 */
-for (const p of atlas.regionsIn(X0 - 40, Y0 - 40, X1 + 40, Y1 + 40, towns)) { const k = p.n ? 'looks/' + looks.lookOf('T' + p.n) : ''; if (k && !sheets[k]) { const s = await sheet(k); if (snow) { art.snowCaps(s.data, s.frames, (n) => s.frames[n].cap, (n) => s.frames[n].cap); s.g.putImageData(s.data, 0, 0); } } }
+for (const p of atlas.regionsIn(X0 - 40, Y0 - 40, X1 + 40, Y1 + 40, towns)) { const k = p.kind === 'street' ? 'looks/' + homes.streetLook(p.s) : p.n ? 'looks/' + looks.lookOf('T' + p.n) : ''; if (k && !sheets[k]) { const s = await sheet(k); if (snow) { art.snowCaps(s.data, s.frames, (n) => s.frames[n].cap, (n) => s.frames[n].cap); s.g.putImageData(s.data, 0, 0); } } }
 const deco = art.buildDecoAtlas({ props: { img: sheets.props.data, frames: sheets.props.frames }, xmas: snow, measure });
 if (snow) { art.snowCaps(sheets.props.data, sheets.props.frames); art.snowTerrain(sheets.terrain.data, sheets.terrain.frames); art.snowCaps(deco.img, deco.frames); for (const n of ['props', 'terrain']) sheets[n].g.putImageData(sheets[n].data, 0, 0); }
 { const c = createCanvas(deco.img.width, deco.img.height), g = c.getContext('2d'), d = g.createImageData(c.width, c.height); d.data.set(deco.img.data); g.putImageData(d, 0, 0); sheets.deco = { c, frames: deco.frames }; }
 for (const s of Object.values(sheets)) for (const [k, f] of Object.entries(s.frames)) if (!frames[k]) frames[k] = Object.assign({}, f, { c: s.c, ax: f.ax == null ? f.w >> 1 : f.ax, ay: f.ay == null ? f.h - 1 : f.ay });
 
 /* ---------- 各个地方 ---------- */
+const NAMES = process.env.ZV_NAMES ? JSON.parse(fs.readFileSync(process.env.ZV_NAMES, 'utf8')) : {};   /* { 第几户: 名字 }：T1 的门牌上写谁 */
 const built = new Map();
-function region(p) { let r = built.get(p.key); if (!r) { const map = buildMap(p.key, towns); const d = art.decorateMap(map, deco); built.set(p.key, (r = { p, map, texts: d.texts })); } return r; }
+function region(p) { let r = built.get(p.key); if (!r) { const map = buildMap(p.key, towns); const d = art.decorateMap(map, deco); for (const o of d.homes) { const s = art.homeSign(deco, NAMES[o.slot], false), q = o.prop; if (p.town !== 'T1') continue; q.frame = s.frame; q.x = o.houseX + (q.side === 'r' ? -s.dx : s.dx); d.texts.push({ text: s.text, size: s.size, x: q.x - Math.floor(s.w / 2) + s.tx, y: q.y - 16 + s.ty, w: s.w, h: 12 }); } built.set(p.key, (r = { p, map, texts: d.texts })); } return r; }
 const regionTerrain = (x, y) => { const p = atlas.regionAt(x, y, towns); return p ? region(p).map.at(x - p.x, y - p.y) : -1; };
 const woods = createOutskirts({ towns: () => towns, regionTerrain });
 const memo = new Map(), terrain = (x, y) => { const k = x + ',' + y; let v = memo.get(k); if (v === undefined) { v = regionTerrain(x, y); if (v < 0) v = woods.terrainAt(x, y); memo.set(k, v); } return v; };
