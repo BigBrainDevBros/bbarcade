@@ -1,10 +1,10 @@
-# bbarcade 后台和网站文件
+# BBArcade 后台和网站文件
 
-2026-12-16 做的。bbarcade 的账号、《长明》的云存档、英雄榜和对台戏，后台都在 Supabase 的 **faceoff** 项目里。
+2026-12-16 做的。BBArcade 的账号、《长明》的云存档、英雄榜和对台戏，后台都在 Supabase 的 **faceoff** 项目里。
 
 ## 一句话说明
 
-- **账号**：bbarcade 账号就是 FaceOff 账号，同一个 Supabase 项目、同一套用户名规则。FaceOff 的老玩家用原来的用户名和密码直接登录；在 bbarcade 新注册的号也能登录 FaceOff。
+- **账号**：BBArcade 账号就是 FaceOff 账号，同一个 Supabase 项目、同一套用户名规则。FaceOff 的老玩家用原来的用户名和密码直接登录；在 BBArcade 新注册的号也能登录 FaceOff。
 - **Supabase 里只加了两张新表**：`cm_saves`（《长明》存档，只有本人读写）和 `cm_board`（英雄榜，谁都能读，只能写自己那一行）。FaceOff 原有的 8 张表、9 个账号和它们的数据都没动。
 - **网址**：首页 `bbarcade.fun/`，游戏在 `/changming/`、`/faceoff/`。同一个域名下登录一次，首页和每个游戏都认得。
 
@@ -40,7 +40,7 @@ node tests/run.mjs <拼好的文件夹> <装有 jsdom 的 node_modules>
 
 ## 对两个页面的改动（都由 build.mjs 在拼好的那一份上做，原页面不动）
 
-改动很小，而且不在 bbarcade 上时不起作用，所以也可以直接并进页面本身：
+改动很小，而且不在 BBArcade 上时不起作用，所以也可以直接并进页面本身：
 
 1. `changming/net.js` 一行：`const cl = root.claude;` → `const cl = (root.BB && root.BB.cloud) || root.claude;`
 2. `changming/ui.js` 五个小口子：`chipHTML`、`accountNote`、`showProfile` 开头各加一行“有 `UI.xxx` 就用它”；开场右下角的 Claude 分享按钮和对台戏大厅里“要登录 Claude”的提示，换成“有 `UI.footExtra` / `UI.raceNote` 就用它”。
@@ -63,7 +63,7 @@ node tests/run.mjs <拼好的文件夹> <装有 jsdom 的 node_modules>
 旧地址 `/cozyville/` 是一页转过去的（`site-kit/cozyville/moved.html`），会带上网址后面的邀请参数；那个文件夹里其他旧文件先留着，改名前打开、还没刷新的页面还在用。
 游戏源码在 `games/zhapiville/`。标志由 `python3 -I tools/zhapiville-logo.py games/zhapiville site-kit/cozyville/art` 画出来（四个字是按笔画搭的像素字，不是字库里的）。
 
-《扎啤小镇》是像素小镇游戏，页面原样放在 `/zhapiville/`，**必须登录 bbarcade 账号才能玩**，进度存在账号里，换设备登录也在。
+《扎啤小镇》是像素小镇游戏，页面原样放在 `/zhapiville/`，**必须登录 BBArcade 账号才能玩**，进度存在账号里，换设备登录也在。
 
 | 文件 | 用处 |
 | --- | --- |
